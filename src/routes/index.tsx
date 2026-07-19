@@ -841,7 +841,7 @@ function Game() {
               <span className="text-2xl">💀</span>
               <div>
                 <div className="text-xl font-black leading-none">{defeats}</div>
-                <div className="text-[10px] tracking-widest text-white/70">DEFEATS</div>
+                <div className="text-[10px] tracking-widest text-white/70">KILLS</div>
               </div>
             </div>
           </div>
