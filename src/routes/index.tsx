@@ -397,6 +397,7 @@ function Game() {
         } else {
           s.alive = false;
           dropFood(s);
+          if (s.isPlayer) playSfxRef.current("death");
           return;
         }
       }
@@ -412,6 +413,7 @@ function Game() {
           } else {
             s.alive = false;
             dropFood(s);
+            if (s.isPlayer) playSfxRef.current("death");
             return;
           }
         }
