@@ -166,11 +166,29 @@ const POWER_LABEL: Record<PowerType, string> = {
   shield: "🛡",
 };
 
+const TOP_PLAYER_NAMES = ["Aurora", "Zenith", "Phantom", "Vortex", "Mystic", "Titan", "Nova", "Blaze", "Echo", "Orbit"];
+const TOP_PLAYER_COLORS = ["#fbbf24", "#22d3ee", "#4ade80", "#c084fc", "#f87171", "#60a5fa", "#34d399", "#a78bfa", "#facc15", "#38bdf8"];
+
 function Game() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [score, setScore] = useState(0);
   const [dead, setDead] = useState(false);
   const [started, setStarted] = useState(false);
+  const [showSkins, setShowSkins] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [nickname, setNickname] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    return localStorage.getItem("slitherNick") || "";
+  });
+  const [soundVol, setSoundVol] = useState<number>(() => {
+    if (typeof window === "undefined") return 70;
+    return Number(localStorage.getItem("slitherSound") ?? 70);
+  });
+  const [musicVol, setMusicVol] = useState<number>(() => {
+    if (typeof window === "undefined") return 50;
+    return Number(localStorage.getItem("slitherMusic") ?? 50);
+  });
+  const [defeats, setDefeats] = useState(0);
   const [skinId, setSkinId] = useState<string>(() => {
     if (typeof window === "undefined") return "cyan";
     return localStorage.getItem("slitherSkin") || "cyan";
@@ -182,18 +200,25 @@ function Game() {
   const [stats, setStats] = useState<Stats>(() => loadStats());
   const [activePowers, setActivePowers] = useState<Partial<Record<PowerType, number>>>({});
 
-  const stateRef = useRef<{
-    player: Snake;
-    enemies: Snake[];
-    food: Food[];
-    powerups: PowerUp[];
-    obstacles: Obstacle[];
-    mapSize: number;
-    mouse: Vec;
-    steer: Vec | null; // touch steering vector (normalized)
-    boost: boolean;
-    cam: Vec;
-  } | null>(null);
+  // fake top players scoreboard (increments over time so it feels live)
+  const [topPlayers, setTopPlayers] = useState(() =>
+    TOP_PLAYER_NAMES.map((n, i) => ({
+      name: n,
+      color: TOP_PLAYER_COLORS[i],
+      score: Math.round(25000 - i * 1700 + Math.random() * 400),
+    })),
+  );
+  useEffect(() => {
+    if (!started || dead) return;
+    const t = setInterval(() => {
+      setTopPlayers((prev) =>
+        prev
+          .map((p) => ({ ...p, score: p.score + Math.floor(Math.random() * 40) }))
+          .sort((a, b) => b.score - a.score),
+      );
+    }, 1500);
+    return () => clearInterval(t);
+  }, [started, dead]);
 
   useEffect(() => {
     if (!started) return;
