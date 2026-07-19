@@ -620,15 +620,7 @@ function Game() {
       for (let i = 0; i < st.enemies.length; i++) {
         if (!st.enemies[i].alive) st.enemies[i] = makeSnake(mapSize, false);
       }
-      while (food.length < foodCount) {
-        food.push({
-          x: rand(0, mapSize),
-          y: rand(0, mapSize),
-          r: rand(3, 5),
-          color: COLORS[Math.floor(Math.random() * COLORS.length)][0],
-          value: 1,
-        });
-      }
+      while (food.length < foodCount) food.push(makeFood());
       while (powerups.length < 6) spawnPower();
 
       const head = st.player.segments[0];
