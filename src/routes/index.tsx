@@ -8,12 +8,12 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Play a slither-style snake game in your browser. Eat glowing orbs, grow longer, and outmaneuver rival snakes.",
+          "Play a slither-style snake game in your browser with touch controls, power-ups, country skins, and multiple maps.",
       },
       { property: "og:title", content: "Slither Clone — Snake Game" },
       {
         property: "og:description",
-        content: "Eat orbs, grow, and dodge enemies in this browser snake game.",
+        content: "Eat orbs, grow, and dodge enemies with power-ups, skins, and multiple maps.",
       },
     ],
   }),
@@ -21,6 +21,7 @@ export const Route = createFileRoute("/")({
 });
 
 type Vec = { x: number; y: number };
+type PowerType = "speed" | "magnet" | "shield";
 type Snake = {
   segments: Vec[];
   angle: number;
@@ -34,19 +35,23 @@ type Snake = {
   alive: boolean;
   isPlayer?: boolean;
   ai?: { changeIn: number };
+  powers: Partial<Record<PowerType, number>>; // ms remaining
+  flag?: string;
 };
 type Food = { x: number; y: number; r: number; color: string; value: number };
+type PowerUp = { x: number; y: number; type: PowerType };
+type Obstacle = { x: number; y: number; r: number };
 
-const WORLD = 4000;
 const BASE_SPEED = 2.4;
 const BOOST_SPEED = 4.4;
 const SEG_SPACING = 6;
 const START_LEN = 30;
+const POWER_DURATION = 8000;
 
 function rand(a: number, b: number) {
   return a + Math.random() * (b - a);
 }
-const COLORS = [
+const COLORS: [string, string][] = [
   ["#22d3ee", "#0ea5b7"],
   ["#f472b6", "#db2777"],
   ["#facc15", "#ca8a04"],
@@ -56,10 +61,66 @@ const COLORS = [
   ["#60a5fa", "#2563eb"],
 ];
 
-function makeSnake(isPlayer: boolean, color?: [string, string]): Snake {
-  const [c, g] = color ?? COLORS[Math.floor(Math.random() * COLORS.length)];
-  const x = rand(400, WORLD - 400);
-  const y = rand(400, WORLD - 400);
+type Skin = { id: string; name: string; flag: string; colors: [string, string] };
+const SKINS: Skin[] = [
+  { id: "cyan", name: "Cyan", flag: "🐍", colors: ["#22d3ee", "#0ea5b7"] },
+  { id: "usa", name: "USA", flag: "🇺🇸", colors: ["#ef4444", "#1e3a8a"] },
+  { id: "jp", name: "Japan", flag: "🇯🇵", colors: ["#f8fafc", "#dc2626"] },
+  { id: "br", name: "Brazil", flag: "🇧🇷", colors: ["#22c55e", "#facc15"] },
+  { id: "fr", name: "France", flag: "🇫🇷", colors: ["#2563eb", "#ef4444"] },
+  { id: "de", name: "Germany", flag: "🇩🇪", colors: ["#111827", "#f59e0b"] },
+  { id: "in", name: "India", flag: "🇮🇳", colors: ["#f97316", "#16a34a"] },
+  { id: "za", name: "S. Africa", flag: "🇿🇦", colors: ["#16a34a", "#f59e0b"] },
+  { id: "mx", name: "Mexico", flag: "🇲🇽", colors: ["#16a34a", "#dc2626"] },
+  { id: "kr", name: "Korea", flag: "🇰🇷", colors: ["#f8fafc", "#1e40af"] },
+];
+
+type MapDef = {
+  id: string;
+  name: string;
+  size: number;
+  obstacles: (size: number) => Obstacle[];
+};
+const MAPS: MapDef[] = [
+  { id: "open", name: "Open Field", size: 4000, obstacles: () => [] },
+  {
+    id: "small",
+    name: "Small Arena",
+    size: 2200,
+    obstacles: () => [],
+  },
+  {
+    id: "asteroids",
+    name: "Asteroids",
+    size: 4000,
+    obstacles: (size) => {
+      const arr: Obstacle[] = [];
+      for (let i = 0; i < 22; i++) {
+        arr.push({ x: rand(300, size - 300), y: rand(300, size - 300), r: rand(40, 90) });
+      }
+      return arr;
+    },
+  },
+  {
+    id: "cross",
+    name: "Cross Maze",
+    size: 4000,
+    obstacles: (size) => {
+      const arr: Obstacle[] = [];
+      const c = size / 2;
+      for (let i = -8; i <= 8; i++) {
+        arr.push({ x: c + i * 55, y: c, r: 28 });
+        arr.push({ x: c, y: c + i * 55, r: 28 });
+      }
+      return arr;
+    },
+  },
+];
+
+function makeSnake(mapSize: number, isPlayer: boolean, colors?: [string, string], flag?: string): Snake {
+  const [c, g] = colors ?? COLORS[Math.floor(Math.random() * COLORS.length)];
+  const x = rand(400, mapSize - 400);
+  const y = rand(400, mapSize - 400);
   const segs: Vec[] = [];
   for (let i = 0; i < START_LEN; i++) segs.push({ x: x - i * SEG_SPACING, y });
   return {
@@ -75,22 +136,63 @@ function makeSnake(isPlayer: boolean, color?: [string, string]): Snake {
     alive: true,
     isPlayer,
     ai: isPlayer ? undefined : { changeIn: 0 },
+    powers: {},
+    flag: isPlayer ? flag : undefined,
   };
 }
+
+type Stats = { best: number; longest: number; games: number };
+function loadStats(): Stats {
+  if (typeof window === "undefined") return { best: 0, longest: 0, games: 0 };
+  try {
+    return {
+      best: Number(localStorage.getItem("slitherBest") || 0),
+      longest: Number(localStorage.getItem("slitherLongest") || 0),
+      games: Number(localStorage.getItem("slitherGames") || 0),
+    };
+  } catch {
+    return { best: 0, longest: 0, games: 0 };
+  }
+}
+
+const POWER_COLORS: Record<PowerType, string> = {
+  speed: "#fbbf24",
+  magnet: "#a855f7",
+  shield: "#38bdf8",
+};
+const POWER_LABEL: Record<PowerType, string> = {
+  speed: "⚡",
+  magnet: "🧲",
+  shield: "🛡",
+};
 
 function Game() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [score, setScore] = useState(0);
   const [dead, setDead] = useState(false);
   const [started, setStarted] = useState(false);
+  const [skinId, setSkinId] = useState<string>(() => {
+    if (typeof window === "undefined") return "cyan";
+    return localStorage.getItem("slitherSkin") || "cyan";
+  });
+  const [mapId, setMapId] = useState<string>(() => {
+    if (typeof window === "undefined") return "open";
+    return localStorage.getItem("slitherMap") || "open";
+  });
+  const [stats, setStats] = useState<Stats>(() => loadStats());
+  const [activePowers, setActivePowers] = useState<Partial<Record<PowerType, number>>>({});
+
   const stateRef = useRef<{
     player: Snake;
     enemies: Snake[];
     food: Food[];
+    powerups: PowerUp[];
+    obstacles: Obstacle[];
+    mapSize: number;
     mouse: Vec;
+    steer: Vec | null; // touch steering vector (normalized)
     boost: boolean;
     cam: Vec;
-    highScore: number;
   } | null>(null);
 
   useEffect(() => {
@@ -106,28 +208,48 @@ function Game() {
     resize();
     window.addEventListener("resize", resize);
 
-    const player = makeSnake(true, ["#22d3ee", "#0ea5b7"]);
+    const map = MAPS.find((m) => m.id === mapId) ?? MAPS[0];
+    const skin = SKINS.find((s) => s.id === skinId) ?? SKINS[0];
+    const mapSize = map.size;
+    const obstacles = map.obstacles(mapSize);
+
+    const player = makeSnake(mapSize, true, skin.colors, skin.flag);
     const enemies: Snake[] = [];
-    for (let i = 0; i < 12; i++) enemies.push(makeSnake(false));
+    const enemyCount = mapSize < 3000 ? 6 : 12;
+    for (let i = 0; i < enemyCount; i++) enemies.push(makeSnake(mapSize, false));
     const food: Food[] = [];
-    for (let i = 0; i < 500; i++) {
+    const foodCount = Math.round((mapSize * mapSize) / 32000);
+    for (let i = 0; i < foodCount; i++) {
       food.push({
-        x: rand(0, WORLD),
-        y: rand(0, WORLD),
+        x: rand(0, mapSize),
+        y: rand(0, mapSize),
         r: rand(3, 5),
         color: COLORS[Math.floor(Math.random() * COLORS.length)][0],
         value: 1,
       });
     }
-    const highScore = Number(localStorage.getItem("slitherHigh") || 0);
+    const powerups: PowerUp[] = [];
+    const spawnPower = () => {
+      const types: PowerType[] = ["speed", "magnet", "shield"];
+      powerups.push({
+        x: rand(100, mapSize - 100),
+        y: rand(100, mapSize - 100),
+        type: types[Math.floor(Math.random() * types.length)],
+      });
+    };
+    for (let i = 0; i < 6; i++) spawnPower();
+
     stateRef.current = {
       player,
       enemies,
       food,
+      powerups,
+      obstacles,
+      mapSize,
       mouse: { x: 0, y: 0 },
+      steer: null,
       boost: false,
       cam: { x: player.segments[0].x, y: player.segments[0].y },
-      highScore,
     };
 
     const onMove = (e: MouseEvent) => {
@@ -153,42 +275,60 @@ function Game() {
 
     const updateSnake = (s: Snake, dt: number) => {
       if (!s.alive) return;
-      // steer
+      // decrement power timers
+      for (const k of Object.keys(s.powers) as PowerType[]) {
+        s.powers[k] = (s.powers[k] ?? 0) - dt;
+        if ((s.powers[k] ?? 0) <= 0) delete s.powers[k];
+      }
+
       let d = s.targetAngle - s.angle;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
       const turn = 0.08;
       s.angle += Math.max(-turn, Math.min(turn, d));
 
-      s.speed = s.boosting && s.length > START_LEN ? BOOST_SPEED : BASE_SPEED;
+      const speedMult = s.powers.speed ? 1.35 : 1;
+      s.speed = (s.boosting && s.length > START_LEN ? BOOST_SPEED : BASE_SPEED) * speedMult;
 
       const head = s.segments[0];
       const nx = head.x + Math.cos(s.angle) * s.speed;
       const ny = head.y + Math.sin(s.angle) * s.speed;
       s.segments.unshift({ x: nx, y: ny });
-
-      // follow spacing — trim tail
       while (s.segments.length > s.length) s.segments.pop();
 
-      // boost drains length
       if (s.boosting && s.length > START_LEN) {
         if (Math.random() < 0.08) {
           s.length -= 1;
           const tail = s.segments[s.segments.length - 1];
-          food.push({
-            x: tail.x,
-            y: tail.y,
-            r: 5,
-            color: s.color,
-            value: 2,
-          });
+          food.push({ x: tail.x, y: tail.y, r: 5, color: s.color, value: 2 });
         }
       }
 
-      // wall
-      if (nx < 0 || ny < 0 || nx > WORLD || ny > WORLD) {
-        s.alive = false;
-        dropFood(s);
+      if (nx < 0 || ny < 0 || nx > mapSize || ny > mapSize) {
+        if (s.powers.shield) {
+          // bounce back
+          s.angle += Math.PI;
+        } else {
+          s.alive = false;
+          dropFood(s);
+          return;
+        }
+      }
+
+      // obstacles
+      for (const o of obstacles) {
+        const dx = nx - o.x;
+        const dy = ny - o.y;
+        const r = o.r + s.size;
+        if (dx * dx + dy * dy < r * r) {
+          if (s.powers.shield) {
+            s.angle += Math.PI;
+          } else {
+            s.alive = false;
+            dropFood(s);
+            return;
+          }
+        }
       }
     };
 
@@ -196,7 +336,6 @@ function Game() {
       if (!s.ai) return;
       s.ai.changeIn -= 1;
       const head = s.segments[0];
-      // find nearest food
       let best: Food | null = null;
       let bestD = 300 * 300;
       for (const f of food) {
@@ -214,27 +353,42 @@ function Game() {
         s.targetAngle = rand(-Math.PI, Math.PI);
         s.ai.changeIn = 120;
       }
-      // avoid walls
       const margin = 200;
       if (head.x < margin) s.targetAngle = 0;
-      else if (head.x > WORLD - margin) s.targetAngle = Math.PI;
+      else if (head.x > mapSize - margin) s.targetAngle = Math.PI;
       if (head.y < margin) s.targetAngle = Math.PI / 2;
-      else if (head.y > WORLD - margin) s.targetAngle = -Math.PI / 2;
+      else if (head.y > mapSize - margin) s.targetAngle = -Math.PI / 2;
       s.boosting = false;
     };
 
     const eatCheck = (s: Snake) => {
       if (!s.alive) return;
       const head = s.segments[0];
+      const magnetR = s.powers.magnet ? 140 : 0;
       const range = s.size + 12;
       for (let i = food.length - 1; i >= 0; i--) {
         const f = food[i];
         const dx = f.x - head.x;
         const dy = f.y - head.y;
-        if (dx * dx + dy * dy < range * range) {
+        const d2 = dx * dx + dy * dy;
+        if (d2 < range * range) {
           s.length += f.value;
           s.size = Math.min(22, 8 + s.length / 40);
           food.splice(i, 1);
+        } else if (magnetR && d2 < magnetR * magnetR) {
+          const d = Math.sqrt(d2) || 1;
+          f.x -= (dx / d) * 6;
+          f.y -= (dy / d) * 6;
+        }
+      }
+      // powerups
+      for (let i = powerups.length - 1; i >= 0; i--) {
+        const p = powerups[i];
+        const dx = p.x - head.x;
+        const dy = p.y - head.y;
+        if (dx * dx + dy * dy < (s.size + 14) * (s.size + 14)) {
+          s.powers[p.type] = POWER_DURATION;
+          powerups.splice(i, 1);
         }
       }
     };
@@ -252,8 +406,13 @@ function Game() {
             const dy = seg.y - head.y;
             const r = s.size + other.size;
             if (dx * dx + dy * dy < r * r) {
-              s.alive = false;
-              dropFood(s);
+              if (s.powers.shield) {
+                s.angle += Math.PI;
+                delete s.powers.shield;
+              } else {
+                s.alive = false;
+                dropFood(s);
+              }
               break;
             }
           }
@@ -285,8 +444,16 @@ function Game() {
       const offX = canvas.width / 2 - cam.x;
       const offY = canvas.height / 2 - cam.y;
 
-      // glow
-      ctx.shadowBlur = s.boosting ? 30 : 14;
+      if (s.powers.shield) {
+        const h = s.segments[0];
+        ctx.strokeStyle = "rgba(56,189,248,0.7)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(h.x + offX, h.y + offY, s.size + 10, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.shadowBlur = s.boosting || s.powers.speed ? 30 : 14;
       ctx.shadowColor = s.glow;
 
       for (let i = s.segments.length - 1; i >= 0; i--) {
@@ -299,10 +466,19 @@ function Game() {
       }
       ctx.shadowBlur = 0;
 
-      // eyes
       const head = s.segments[0];
       const hx = head.x + offX;
       const hy = head.y + offY;
+
+      // flag keychain on tail
+      if (s.flag && s.segments.length > 4) {
+        const tail = s.segments[s.segments.length - 1];
+        ctx.font = `${Math.round(s.size * 1.8)}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(s.flag, tail.x + offX, tail.y + offY);
+      }
+
       const ex = Math.cos(s.angle + Math.PI / 2) * s.size * 0.5;
       const ey = Math.sin(s.angle + Math.PI / 2) * s.size * 0.5;
       const fx = Math.cos(s.angle) * s.size * 0.4;
@@ -326,15 +502,20 @@ function Game() {
     };
 
     let last = performance.now();
+    let uiTick = 0;
     const loop = (t: number) => {
       const dt = Math.min(32, t - last);
       last = t;
       const st = stateRef.current!;
 
       // player target angle
-      const dx = st.mouse.x - canvas.width / 2;
-      const dy = st.mouse.y - canvas.height / 2;
-      st.player.targetAngle = Math.atan2(dy, dx);
+      if (st.steer) {
+        st.player.targetAngle = Math.atan2(st.steer.y, st.steer.x);
+      } else {
+        const dx = st.mouse.x - canvas.width / 2;
+        const dy = st.mouse.y - canvas.height / 2;
+        if (dx !== 0 || dy !== 0) st.player.targetAngle = Math.atan2(dy, dx);
+      }
       st.player.boosting = st.boost;
 
       for (const e of st.enemies) aiSteer(e);
@@ -345,37 +526,47 @@ function Game() {
       for (const e of st.enemies) eatCheck(e);
       collisionCheck();
 
-      // respawn dead enemies
       for (let i = 0; i < st.enemies.length; i++) {
-        if (!st.enemies[i].alive) st.enemies[i] = makeSnake(false);
+        if (!st.enemies[i].alive) st.enemies[i] = makeSnake(mapSize, false);
       }
-      // keep food topped up
-      while (food.length < 500) {
+      while (food.length < foodCount) {
         food.push({
-          x: rand(0, WORLD),
-          y: rand(0, WORLD),
+          x: rand(0, mapSize),
+          y: rand(0, mapSize),
           r: rand(3, 5),
           color: COLORS[Math.floor(Math.random() * COLORS.length)][0],
           value: 1,
         });
       }
+      while (powerups.length < 6) spawnPower();
 
-      // camera
       const head = st.player.segments[0];
       st.cam.x += (head.x - st.cam.x) * 0.15;
       st.cam.y += (head.y - st.cam.y) * 0.15;
 
-      // render
       ctx.fillStyle = "#050814";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       drawGrid(st.cam);
 
-      // world border
       const offX = canvas.width / 2 - st.cam.x;
       const offY = canvas.height / 2 - st.cam.y;
       ctx.strokeStyle = "rgba(255,80,120,0.6)";
       ctx.lineWidth = 4;
-      ctx.strokeRect(offX, offY, WORLD, WORLD);
+      ctx.strokeRect(offX, offY, mapSize, mapSize);
+
+      // obstacles
+      for (const o of obstacles) {
+        const ox = o.x + offX;
+        const oy = o.y + offY;
+        if (ox < -100 || oy < -100 || ox > canvas.width + 100 || oy > canvas.height + 100) continue;
+        ctx.fillStyle = "#1f2937";
+        ctx.strokeStyle = "rgba(148,163,184,0.6)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ox, oy, o.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
 
       // food
       for (const f of food) {
@@ -389,19 +580,52 @@ function Game() {
         ctx.arc(fx, fy, f.r, 0, Math.PI * 2);
         ctx.fill();
       }
+      // powerups
+      for (const p of powerups) {
+        const px = p.x + offX;
+        const py = p.y + offY;
+        if (px < -40 || py < -40 || px > canvas.width + 40 || py > canvas.height + 40) continue;
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = POWER_COLORS[p.type];
+        ctx.fillStyle = POWER_COLORS[p.type];
+        ctx.beginPath();
+        ctx.arc(px, py, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#0b1220";
+        ctx.font = "bold 14px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(POWER_LABEL[p.type], px, py + 1);
+      }
       ctx.shadowBlur = 0;
 
       for (const e of st.enemies) drawSnake(e, st.cam);
       drawSnake(st.player, st.cam);
 
       setScore(st.player.length - START_LEN);
+      uiTick += dt;
+      if (uiTick > 120) {
+        uiTick = 0;
+        setActivePowers({ ...st.player.powers });
+      }
 
       if (!st.player.alive) {
         const s = st.player.length - START_LEN;
-        if (s > st.highScore) {
-          st.highScore = s;
-          localStorage.setItem("slitherHigh", String(s));
+        const prev = loadStats();
+        const next: Stats = {
+          best: Math.max(prev.best, s),
+          longest: Math.max(prev.longest, st.player.length),
+          games: prev.games + 1,
+        };
+        try {
+          localStorage.setItem("slitherBest", String(next.best));
+          localStorage.setItem("slitherLongest", String(next.longest));
+          localStorage.setItem("slitherGames", String(next.games));
+        } catch {
+          /* ignore */
         }
+        setStats(next);
         setDead(true);
         return;
       }
@@ -417,62 +641,270 @@ function Game() {
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [started]);
+  }, [started, skinId, mapId]);
+
+  // touch joystick
+  const joyRef = useRef<HTMLDivElement>(null);
+  const [joy, setJoy] = useState<{ base: Vec; knob: Vec } | null>(null);
+  const touchIdRef = useRef<number | null>(null);
+
+  const handleJoyStart = (e: React.TouchEvent) => {
+    const t = e.changedTouches[0];
+    touchIdRef.current = t.identifier;
+    setJoy({ base: { x: t.clientX, y: t.clientY }, knob: { x: t.clientX, y: t.clientY } });
+  };
+  const handleJoyMove = (e: React.TouchEvent) => {
+    if (touchIdRef.current == null) return;
+    const t = Array.from(e.changedTouches).find((tt) => tt.identifier === touchIdRef.current);
+    if (!t || !joy) return;
+    const dx = t.clientX - joy.base.x;
+    const dy = t.clientY - joy.base.y;
+    const max = 60;
+    const d = Math.hypot(dx, dy) || 1;
+    const cx = (dx / d) * Math.min(d, max);
+    const cy = (dy / d) * Math.min(d, max);
+    setJoy({ base: joy.base, knob: { x: joy.base.x + cx, y: joy.base.y + cy } });
+    if (stateRef.current) stateRef.current.steer = { x: dx, y: dy };
+  };
+  const handleJoyEnd = () => {
+    touchIdRef.current = null;
+    setJoy(null);
+    if (stateRef.current) stateRef.current.steer = null;
+  };
+
+  const setBoost = (b: boolean) => {
+    if (stateRef.current) stateRef.current.boost = b;
+  };
 
   const restart = () => {
     setDead(false);
     setStarted(false);
+    setActivePowers({});
     setTimeout(() => setStarted(true), 50);
   };
 
-  const high = typeof window !== "undefined" ? Number(localStorage.getItem("slitherHigh") || 0) : 0;
+  const selectedSkin = SKINS.find((s) => s.id === skinId) ?? SKINS[0];
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#050814] text-white">
+    <div
+      className="relative h-screen w-screen overflow-hidden bg-[#050814] text-white select-none"
+      style={{ touchAction: "none" }}
+    >
       <canvas ref={canvasRef} className="block h-full w-full cursor-crosshair" />
 
       {started && !dead && (
-        <div className="pointer-events-none absolute left-4 top-4 rounded-lg bg-black/40 px-4 py-2 backdrop-blur">
-          <div className="text-xs uppercase tracking-widest text-cyan-300">Length</div>
-          <div className="text-2xl font-bold">{score}</div>
-          <div className="mt-1 text-[10px] text-white/60">Best: {high}</div>
-        </div>
-      )}
-      {started && !dead && (
-        <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-black/40 px-4 py-2 text-xs text-white/70 backdrop-blur">
-          Move: mouse · Boost: hold left click
-        </div>
+        <>
+          <div className="pointer-events-none absolute left-4 top-4 rounded-lg bg-black/40 px-4 py-2 backdrop-blur">
+            <div className="text-xs uppercase tracking-widest text-cyan-300">Length</div>
+            <div className="text-2xl font-bold">{score}</div>
+            <div className="mt-1 text-[10px] text-white/60">Best: {stats.best}</div>
+          </div>
+
+          {/* active powers */}
+          <div className="pointer-events-none absolute right-4 top-4 flex flex-col gap-1">
+            {(Object.keys(activePowers) as PowerType[]).map((k) => (
+              <div
+                key={k}
+                className="flex items-center gap-2 rounded-full bg-black/50 px-3 py-1 text-xs backdrop-blur"
+                style={{ boxShadow: `0 0 12px ${POWER_COLORS[k]}` }}
+              >
+                <span>{POWER_LABEL[k]}</span>
+                <span className="text-white/80 capitalize">{k}</span>
+                <span className="text-white/60">
+                  {Math.max(0, Math.ceil((activePowers[k] ?? 0) / 1000))}s
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {/* touch joystick */}
+          <div
+            ref={joyRef}
+            onTouchStart={handleJoyStart}
+            onTouchMove={handleJoyMove}
+            onTouchEnd={handleJoyEnd}
+            onTouchCancel={handleJoyEnd}
+            className="absolute bottom-0 left-0 z-10 h-1/2 w-1/2"
+          />
+          {joy && (
+            <>
+              <div
+                className="pointer-events-none absolute rounded-full border-2 border-white/30 bg-white/5"
+                style={{
+                  left: joy.base.x - 60,
+                  top: joy.base.y - 60,
+                  width: 120,
+                  height: 120,
+                }}
+              />
+              <div
+                className="pointer-events-none absolute rounded-full bg-cyan-400/70"
+                style={{
+                  left: joy.knob.x - 25,
+                  top: joy.knob.y - 25,
+                  width: 50,
+                  height: 50,
+                }}
+              />
+            </>
+          )}
+
+          {/* boost button */}
+          <button
+            onTouchStart={(e) => {
+              e.preventDefault();
+              setBoost(true);
+            }}
+            onTouchEnd={(e) => {
+              e.preventDefault();
+              setBoost(false);
+            }}
+            onMouseDown={() => setBoost(true)}
+            onMouseUp={() => setBoost(false)}
+            className="absolute bottom-8 right-8 z-10 h-24 w-24 rounded-full bg-cyan-400/80 text-lg font-black text-slate-900 shadow-[0_0_30px_rgba(34,211,238,0.6)] active:scale-95"
+          >
+            BOOST
+          </button>
+
+          <div className="pointer-events-none absolute top-1/2 left-1/2 hidden -translate-x-1/2 text-xs text-white/50 sm:block">
+            {/* spacer */}
+          </div>
+        </>
       )}
 
       {!started && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-gradient-to-br from-[#050814] via-[#0a1030] to-[#050814]">
-          <h1 className="bg-gradient-to-r from-cyan-300 via-fuchsia-400 to-yellow-300 bg-clip-text text-6xl font-black tracking-tight text-transparent">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 overflow-y-auto bg-gradient-to-br from-[#050814] via-[#0a1030] to-[#050814] p-6">
+          <h1 className="bg-gradient-to-r from-cyan-300 via-fuchsia-400 to-yellow-300 bg-clip-text text-5xl font-black tracking-tight text-transparent sm:text-6xl">
             SLITHER
           </h1>
-          <p className="max-w-md text-center text-white/70">
-            Eat glowing orbs to grow. Cross another snake and you're done. Hold click to boost —
-            it costs length.
+          <p className="max-w-md text-center text-sm text-white/70">
+            Eat orbs, grab power-ups (⚡ speed, 🧲 magnet, 🛡 shield), and outmaneuver rivals.
+            Mouse or touch joystick to steer, hold to boost.
           </p>
+
+          {/* stats */}
+          <div className="grid w-full max-w-md grid-cols-3 gap-2 text-center">
+            <div className="rounded-lg bg-white/5 px-3 py-2">
+              <div className="text-[10px] uppercase text-white/50">Best score</div>
+              <div className="text-lg font-bold text-cyan-300">{stats.best}</div>
+            </div>
+            <div className="rounded-lg bg-white/5 px-3 py-2">
+              <div className="text-[10px] uppercase text-white/50">Longest</div>
+              <div className="text-lg font-bold text-fuchsia-300">{stats.longest}</div>
+            </div>
+            <div className="rounded-lg bg-white/5 px-3 py-2">
+              <div className="text-[10px] uppercase text-white/50">Games</div>
+              <div className="text-lg font-bold text-yellow-300">{stats.games}</div>
+            </div>
+          </div>
+
+          {/* skins */}
+          <div className="w-full max-w-md">
+            <div className="mb-2 text-xs uppercase tracking-widest text-white/60">
+              Skin — {selectedSkin.name} {selectedSkin.flag}
+            </div>
+            <div className="flex flex-wrap justify-center gap-2">
+              {SKINS.map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => {
+                    setSkinId(s.id);
+                    try {
+                      localStorage.setItem("slitherSkin", s.id);
+                    } catch {
+                      /* ignore */
+                    }
+                  }}
+                  className={`flex items-center gap-1 rounded-full px-3 py-1 text-sm transition ${
+                    skinId === s.id
+                      ? "ring-2 ring-cyan-300 bg-white/10"
+                      : "bg-white/5 hover:bg-white/10"
+                  }`}
+                  style={{
+                    boxShadow: skinId === s.id ? `0 0 16px ${s.colors[0]}` : undefined,
+                  }}
+                >
+                  <span className="text-lg">{s.flag}</span>
+                  <span
+                    className="inline-block h-3 w-3 rounded-full"
+                    style={{ background: s.colors[0] }}
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* maps */}
+          <div className="w-full max-w-md">
+            <div className="mb-2 text-xs uppercase tracking-widest text-white/60">Map</div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {MAPS.map((m) => (
+                <button
+                  key={m.id}
+                  onClick={() => {
+                    setMapId(m.id);
+                    try {
+                      localStorage.setItem("slitherMap", m.id);
+                    } catch {
+                      /* ignore */
+                    }
+                  }}
+                  className={`rounded-lg px-3 py-2 text-xs transition ${
+                    mapId === m.id
+                      ? "bg-cyan-400/20 ring-2 ring-cyan-300"
+                      : "bg-white/5 hover:bg-white/10"
+                  }`}
+                >
+                  {m.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <button
             onClick={() => setStarted(true)}
-            className="rounded-full bg-cyan-400 px-8 py-3 font-bold text-slate-900 shadow-[0_0_40px_rgba(34,211,238,0.6)] transition hover:scale-105 hover:bg-cyan-300"
+            className="rounded-full bg-cyan-400 px-10 py-3 font-bold text-slate-900 shadow-[0_0_40px_rgba(34,211,238,0.6)] transition hover:scale-105 hover:bg-cyan-300"
           >
             PLAY
           </button>
-          {high > 0 && <div className="text-sm text-white/50">Best length: {high}</div>}
         </div>
       )}
 
       {dead && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/70 backdrop-blur">
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-black/70 p-6 backdrop-blur">
           <h2 className="text-5xl font-black text-red-400">You died</h2>
           <p className="text-lg text-white/80">Length: {score}</p>
-          <button
-            onClick={restart}
-            className="rounded-full bg-cyan-400 px-8 py-3 font-bold text-slate-900 transition hover:bg-cyan-300"
-          >
-            Play again
-          </button>
+          <div className="grid w-full max-w-md grid-cols-3 gap-2 text-center">
+            <div className="rounded-lg bg-white/5 px-3 py-2">
+              <div className="text-[10px] uppercase text-white/50">Best</div>
+              <div className="text-lg font-bold text-cyan-300">{stats.best}</div>
+            </div>
+            <div className="rounded-lg bg-white/5 px-3 py-2">
+              <div className="text-[10px] uppercase text-white/50">Longest</div>
+              <div className="text-lg font-bold text-fuchsia-300">{stats.longest}</div>
+            </div>
+            <div className="rounded-lg bg-white/5 px-3 py-2">
+              <div className="text-[10px] uppercase text-white/50">Games</div>
+              <div className="text-lg font-bold text-yellow-300">{stats.games}</div>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={restart}
+              className="rounded-full bg-cyan-400 px-8 py-3 font-bold text-slate-900 transition hover:bg-cyan-300"
+            >
+              Play again
+            </button>
+            <button
+              onClick={() => {
+                setDead(false);
+                setStarted(false);
+              }}
+              className="rounded-full bg-white/10 px-8 py-3 font-bold text-white transition hover:bg-white/20"
+            >
+              Menu
+            </button>
+          </div>
         </div>
       )}
     </div>
