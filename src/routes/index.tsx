@@ -460,6 +460,7 @@ function Game() {
         if (d2 < range * range) {
           s.length += f.value;
           s.size = Math.min(22, 8 + s.length / 40);
+          if (s.isPlayer) playSfxRef.current(f.value >= 8 ? "bigEat" : "eat");
           food.splice(i, 1);
         } else if (magnetR && d2 < magnetR * magnetR) {
           const d = Math.sqrt(d2) || 1;
