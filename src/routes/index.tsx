@@ -763,7 +763,12 @@ function Game() {
     setDead(false);
     setStarted(false);
     setActivePowers({});
+    setDefeats(0);
     setTimeout(() => setStarted(true), 50);
+  };
+  const startGame = () => {
+    setDefeats(0);
+    setStarted(true);
   };
 
   const selectedSkin = SKINS.find((s) => s.id === skinId) ?? SKINS[0];
