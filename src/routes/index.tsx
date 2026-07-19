@@ -422,21 +422,17 @@ function Game() {
     };
 
     const drawGrid = (cam: Vec) => {
-      const step = 100;
-      ctx.strokeStyle = "rgba(255,255,255,0.04)";
-      ctx.lineWidth = 1;
-      const startX = -((cam.x - canvas.width / 2) % step);
-      const startY = -((cam.y - canvas.height / 2) % step);
-      ctx.beginPath();
-      for (let x = startX; x < canvas.width; x += step) {
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, canvas.height);
+      const step = 64;
+      const ox = -(((cam.x - canvas.width / 2) % (step * 2)) + step * 2);
+      const oy = -(((cam.y - canvas.height / 2) % (step * 2)) + step * 2);
+      for (let y = oy; y < canvas.height + step * 2; y += step) {
+        for (let x = ox; x < canvas.width + step * 2; x += step) {
+          const gx = Math.round((x - ox) / step);
+          const gy = Math.round((y - oy) / step);
+          ctx.fillStyle = (gx + gy) % 2 === 0 ? "#57ae4e" : "#4fa347";
+          ctx.fillRect(x, y, step, step);
+        }
       }
-      for (let y = startY; y < canvas.height; y += step) {
-        ctx.moveTo(0, y);
-        ctx.lineTo(canvas.width, y);
-      }
-      ctx.stroke();
     };
 
     const drawSnake = (s: Snake, cam: Vec) => {
