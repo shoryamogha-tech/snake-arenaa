@@ -540,14 +540,14 @@ function Game() {
       st.cam.x += (head.x - st.cam.x) * 0.15;
       st.cam.y += (head.y - st.cam.y) * 0.15;
 
-      ctx.fillStyle = "#050814";
+      ctx.fillStyle = "#4fa347";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       drawGrid(st.cam);
 
       const offX = canvas.width / 2 - st.cam.x;
       const offY = canvas.height / 2 - st.cam.y;
-      ctx.strokeStyle = "rgba(255,80,120,0.6)";
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = "rgba(20,60,20,0.8)";
+      ctx.lineWidth = 6;
       ctx.strokeRect(offX, offY, mapSize, mapSize);
 
       // obstacles
