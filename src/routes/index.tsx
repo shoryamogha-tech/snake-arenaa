@@ -302,15 +302,18 @@ function Game() {
     for (let i = 0; i < enemyCount; i++) enemies.push(makeSnake(mapSize, false));
     const food: Food[] = [];
     const foodCount = Math.round((mapSize * mapSize) / 32000);
-    for (let i = 0; i < foodCount; i++) {
-      food.push({
-        x: rand(0, mapSize),
-        y: rand(0, mapSize),
-        r: rand(3, 5),
-        color: COLORS[Math.floor(Math.random() * COLORS.length)][0],
-        value: 1,
-      });
-    }
+    const makeFood = (): Food => {
+      const roll = Math.random();
+      // 8% big orbs (worth 8, radius 10), 20% medium (worth 3, radius 7), rest small (worth 1)
+      if (roll < 0.08) {
+        return { x: rand(0, mapSize), y: rand(0, mapSize), r: rand(9, 12), color: "#fde047", value: 8 };
+      }
+      if (roll < 0.28) {
+        return { x: rand(0, mapSize), y: rand(0, mapSize), r: rand(6, 8), color: COLORS[Math.floor(Math.random() * COLORS.length)][0], value: 3 };
+      }
+      return { x: rand(0, mapSize), y: rand(0, mapSize), r: rand(3, 5), color: COLORS[Math.floor(Math.random() * COLORS.length)][0], value: 1 };
+    };
+    for (let i = 0; i < foodCount; i++) food.push(makeFood());
     const powerups: PowerUp[] = [];
     const spawnPower = () => {
       const types: PowerType[] = ["speed", "magnet", "shield"];
