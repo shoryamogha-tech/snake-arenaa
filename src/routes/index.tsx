@@ -1154,13 +1154,13 @@ function Game() {
           </div>
           <div className="flex gap-2">
             <button
-              onClick={() => { setDefeats((d) => d + 1); restart(); }}
+              onClick={restart}
               className="rounded-full bg-yellow-400 px-8 py-3 font-black text-green-900 shadow-[0_4px_0_#a16207] active:translate-y-0.5"
             >
               Play again
             </button>
             <button
-              onClick={() => { setDefeats((d) => d + 1); setDead(false); setStarted(false); }}
+              onClick={() => { setDead(false); setStarted(false); }}
               className="rounded-full bg-white/20 px-8 py-3 font-black text-white ring-2 ring-white/40"
             >
               Menu
