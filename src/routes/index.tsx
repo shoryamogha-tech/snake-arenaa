@@ -220,6 +220,20 @@ function Game() {
     return () => clearInterval(t);
   }, [started, dead]);
 
+  const stateRef = useRef<{
+    player: Snake;
+    enemies: Snake[];
+    food: Food[];
+    powerups: PowerUp[];
+    obstacles: Obstacle[];
+    mapSize: number;
+    mouse: Vec;
+    steer: Vec | null;
+    boost: boolean;
+    cam: Vec;
+  } | null>(null);
+
+
   useEffect(() => {
     if (!started) return;
     const canvas = canvasRef.current!;
