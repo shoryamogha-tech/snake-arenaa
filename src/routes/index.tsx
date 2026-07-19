@@ -499,6 +499,12 @@ function Game() {
               } else {
                 s.alive = false;
                 dropFood(s);
+                if (other.isPlayer) {
+                  setDefeats((k) => k + 1);
+                  playSfxRef.current("kill");
+                } else if (s.isPlayer) {
+                  playSfxRef.current("death");
+                }
               }
               break;
             }
