@@ -1103,14 +1103,14 @@ function Game() {
 
           {/* Play buttons */}
           <button
-            onClick={() => setStarted(true)}
+            onClick={startGame}
             className="mt-6 flex items-center gap-3 rounded-full bg-gradient-to-b from-yellow-300 to-amber-500 px-8 py-4 text-xl font-black text-white shadow-[0_6px_0_#a16207] ring-2 ring-white/50 active:translate-y-1 active:shadow-[0_2px_0_#a16207]"
             style={{ WebkitTextStroke: "1.5px #78350f" }}
           >
             🌍 PLAY ONLINE!
           </button>
           <button
-            onClick={() => setStarted(true)}
+            onClick={startGame}
             className="mt-3 flex items-center gap-2 rounded-full bg-purple-500 px-6 py-3 text-base font-black text-white shadow-[0_5px_0_#6b21a8] ring-2 ring-white/40 active:translate-y-0.5"
             style={{ WebkitTextStroke: "1px #3b0764" }}
           >
