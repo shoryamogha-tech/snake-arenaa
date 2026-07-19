@@ -1042,18 +1042,13 @@ function Game() {
               <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">OPTIONS</div>
             </button>
             <button
-              onClick={() => setMapId((id) => {
-                const idx = MAPS.findIndex((m) => m.id === id);
-                const next = MAPS[(idx + 1) % MAPS.length];
-                try { localStorage.setItem("slitherMap", next.id); } catch { /* ignore */ }
-                return next.id;
-              })}
+              onClick={() => setShowServers(true)}
               className="flex flex-col items-center gap-1"
             >
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-500 text-3xl shadow-[0_5px_0_#1e40af] ring-2 ring-white/30 active:translate-y-0.5">
                 🌍
               </div>
-              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">SERVERS</div>
+              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">{server.toUpperCase()}</div>
             </button>
             <button
               onClick={() => setShowSkins(true)}
