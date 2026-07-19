@@ -722,21 +722,35 @@ function Game() {
 
   return (
     <div
-      className="relative h-screen w-screen overflow-hidden bg-[#050814] text-white select-none"
+      className="relative h-screen w-screen overflow-hidden bg-[#4fa347] text-white select-none"
       style={{ touchAction: "none" }}
     >
       <canvas ref={canvasRef} className="block h-full w-full cursor-crosshair" />
 
       {started && !dead && (
         <>
-          <div className="pointer-events-none absolute left-4 top-4 rounded-lg bg-black/40 px-4 py-2 backdrop-blur">
-            <div className="text-xs uppercase tracking-widest text-cyan-300">Length</div>
-            <div className="text-2xl font-bold">{score}</div>
-            <div className="mt-1 text-[10px] text-white/60">Best: {stats.best}</div>
+          {/* Top players board */}
+          <div className="pointer-events-none absolute left-3 top-3 rounded-2xl bg-[#0d3b1c]/90 px-4 py-3 text-xs shadow-lg ring-2 ring-black/30 backdrop-blur">
+            <div className="mb-1 text-[11px] font-black tracking-widest text-white/90">TOP PLAYERS</div>
+            <div className="space-y-0.5 font-mono">
+              {topPlayers.slice(0, 10).map((p, i) => (
+                <div key={p.name} className="flex items-center gap-2">
+                  <span className="w-8 text-yellow-300">#{i + 1}</span>
+                  <span className="w-16 font-bold" style={{ color: p.color }}>{p.name}</span>
+                  <span className="ml-auto tabular-nums text-white/90">{p.score}</span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-2 border-t border-white/10 pt-1 font-mono">
+              <div className="flex items-center gap-2">
+                <span className="w-8 text-white/60">YOU</span>
+                <span className="ml-auto tabular-nums font-bold text-green-300">{score}</span>
+              </div>
+            </div>
           </div>
 
-          {/* active powers */}
-          <div className="pointer-events-none absolute right-4 top-4 flex flex-col gap-1">
+          {/* Active powers */}
+          <div className="pointer-events-none absolute right-4 top-24 flex flex-col gap-1">
             {(Object.keys(activePowers) as PowerType[]).map((k) => (
               <div
                 key={k}
@@ -752,6 +766,33 @@ function Game() {
             ))}
           </div>
 
+          {/* Settings button */}
+          <button
+            onClick={() => setShowSettings(true)}
+            className="absolute right-3 top-3 z-20 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#0d3b1c]/90 text-3xl shadow-lg ring-2 ring-black/30 backdrop-blur active:scale-95"
+            aria-label="Settings"
+          >
+            ⚙️
+          </button>
+
+          {/* Bottom stats: LENGTH & DEFEATS */}
+          <div className="pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-3">
+            <div className="flex items-center gap-3 rounded-2xl bg-[#0d3b1c]/90 px-5 py-3 shadow-lg ring-2 ring-black/30 backdrop-blur">
+              <span className="text-2xl">📏</span>
+              <div>
+                <div className="text-xl font-black leading-none">{score}</div>
+                <div className="text-[10px] tracking-widest text-white/70">LENGTH</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 rounded-2xl bg-[#0d3b1c]/90 px-5 py-3 shadow-lg ring-2 ring-black/30 backdrop-blur">
+              <span className="text-2xl">💀</span>
+              <div>
+                <div className="text-xl font-black leading-none">{defeats}</div>
+                <div className="text-[10px] tracking-widest text-white/70">DEFEATS</div>
+              </div>
+            </div>
+          </div>
+
           {/* touch joystick */}
           <div
             ref={joyRef}
@@ -764,178 +805,310 @@ function Game() {
           {joy && (
             <>
               <div
-                className="pointer-events-none absolute rounded-full border-2 border-white/30 bg-white/5"
-                style={{
-                  left: joy.base.x - 60,
-                  top: joy.base.y - 60,
-                  width: 120,
-                  height: 120,
-                }}
+                className="pointer-events-none absolute rounded-full border-2 border-white/40 bg-white/10"
+                style={{ left: joy.base.x - 60, top: joy.base.y - 60, width: 120, height: 120 }}
               />
               <div
-                className="pointer-events-none absolute rounded-full bg-cyan-400/70"
-                style={{
-                  left: joy.knob.x - 25,
-                  top: joy.knob.y - 25,
-                  width: 50,
-                  height: 50,
-                }}
+                className="pointer-events-none absolute rounded-full bg-yellow-300/80"
+                style={{ left: joy.knob.x - 25, top: joy.knob.y - 25, width: 50, height: 50 }}
               />
             </>
           )}
 
-          {/* boost button */}
           <button
-            onTouchStart={(e) => {
-              e.preventDefault();
-              setBoost(true);
-            }}
-            onTouchEnd={(e) => {
-              e.preventDefault();
-              setBoost(false);
-            }}
+            onTouchStart={(e) => { e.preventDefault(); setBoost(true); }}
+            onTouchEnd={(e) => { e.preventDefault(); setBoost(false); }}
             onMouseDown={() => setBoost(true)}
             onMouseUp={() => setBoost(false)}
-            className="absolute bottom-8 right-8 z-10 h-24 w-24 rounded-full bg-cyan-400/80 text-lg font-black text-slate-900 shadow-[0_0_30px_rgba(34,211,238,0.6)] active:scale-95"
+            className="absolute bottom-24 right-6 z-10 h-20 w-20 rounded-full bg-yellow-400 text-sm font-black text-green-900 shadow-[0_6px_0_#a16207] active:translate-y-1 active:shadow-[0_2px_0_#a16207]"
           >
             BOOST
           </button>
-
-          <div className="pointer-events-none absolute top-1/2 left-1/2 hidden -translate-x-1/2 text-xs text-white/50 sm:block">
-            {/* spacer */}
-          </div>
         </>
       )}
 
-      {!started && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 overflow-y-auto bg-gradient-to-br from-[#050814] via-[#0a1030] to-[#050814] p-6">
-          <h1 className="bg-gradient-to-r from-cyan-300 via-fuchsia-400 to-yellow-300 bg-clip-text text-5xl font-black tracking-tight text-transparent sm:text-6xl">
-            SLITHER
-          </h1>
-          <p className="max-w-md text-center text-sm text-white/70">
-            Eat orbs, grab power-ups (⚡ speed, 🧲 magnet, 🛡 shield), and outmaneuver rivals.
-            Mouse or touch joystick to steer, hold to boost.
-          </p>
+      {/* Settings modal (available always) */}
+      {showSettings && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/60 p-4 backdrop-blur">
+          <div className="w-full max-w-sm rounded-3xl bg-gradient-to-b from-[#7fc94a] to-[#4fa347] p-6 shadow-2xl ring-4 ring-[#2b6b23]">
+            <h2 className="mb-4 text-center text-2xl font-black text-white drop-shadow">SETTINGS</h2>
+            <div className="space-y-4">
+              <div>
+                <div className="mb-1 flex justify-between text-sm font-bold text-white">
+                  <span>🔊 Sound</span><span>{soundVol}%</span>
+                </div>
+                <input
+                  type="range" min={0} max={100} value={soundVol}
+                  onChange={(e) => {
+                    const v = Number(e.target.value); setSoundVol(v);
+                    try { localStorage.setItem("slitherSound", String(v)); } catch { /* ignore */ }
+                  }}
+                  className="w-full accent-yellow-400"
+                />
+              </div>
+              <div>
+                <div className="mb-1 flex justify-between text-sm font-bold text-white">
+                  <span>🎵 Music</span><span>{musicVol}%</span>
+                </div>
+                <input
+                  type="range" min={0} max={100} value={musicVol}
+                  onChange={(e) => {
+                    const v = Number(e.target.value); setMusicVol(v);
+                    try { localStorage.setItem("slitherMusic", String(v)); } catch { /* ignore */ }
+                  }}
+                  className="w-full accent-yellow-400"
+                />
+              </div>
+              <div>
+                <div className="mb-1 text-sm font-bold text-white">🗺 Map</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {MAPS.map((m) => (
+                    <button
+                      key={m.id}
+                      onClick={() => {
+                        setMapId(m.id);
+                        try { localStorage.setItem("slitherMap", m.id); } catch { /* ignore */ }
+                      }}
+                      className={`rounded-lg px-3 py-2 text-xs font-bold transition ${
+                        mapId === m.id ? "bg-yellow-400 text-green-900" : "bg-white/20 text-white hover:bg-white/30"
+                      }`}
+                    >
+                      {m.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={() => setShowSettings(false)}
+              className="mt-6 w-full rounded-full bg-yellow-400 py-3 font-black text-green-900 shadow-[0_4px_0_#a16207] active:translate-y-0.5 active:shadow-[0_2px_0_#a16207]"
+            >
+              DONE
+            </button>
+          </div>
+        </div>
+      )}
 
-          {/* stats */}
-          <div className="grid w-full max-w-md grid-cols-3 gap-2 text-center">
-            <div className="rounded-lg bg-white/5 px-3 py-2">
-              <div className="text-[10px] uppercase text-white/50">Best score</div>
-              <div className="text-lg font-bold text-cyan-300">{stats.best}</div>
-            </div>
-            <div className="rounded-lg bg-white/5 px-3 py-2">
-              <div className="text-[10px] uppercase text-white/50">Longest</div>
-              <div className="text-lg font-bold text-fuchsia-300">{stats.longest}</div>
-            </div>
-            <div className="rounded-lg bg-white/5 px-3 py-2">
-              <div className="text-[10px] uppercase text-white/50">Games</div>
-              <div className="text-lg font-bold text-yellow-300">{stats.games}</div>
-            </div>
+      {/* Skins panel */}
+      {showSkins && !started && (
+        <div className="absolute inset-0 z-30 flex flex-col overflow-y-auto bg-gradient-to-b from-[#7fc94a] to-[#4fa347] p-4">
+          <div className="mb-4 grid grid-cols-4 gap-2">
+            {[
+              { icon: "🎨", label: "THEMES" },
+              { icon: "🐍", label: "SKINS" },
+              { icon: "✨", label: "EFFECTS" },
+              { icon: "😊", label: "AVATARS" },
+            ].map((tab, i) => (
+              <div
+                key={tab.label}
+                className={`flex flex-col items-center rounded-2xl border-2 border-[#2b6b23] p-2 shadow-[0_3px_0_#2b6b23] ${
+                  i === 1 ? "bg-[#7fc94a]" : "bg-[#5cb340]"
+                }`}
+              >
+                <div className="text-2xl">{tab.icon}</div>
+                <div className="text-[10px] font-black text-white">{tab.label}</div>
+              </div>
+            ))}
           </div>
 
-          {/* skins */}
-          <div className="w-full max-w-md">
-            <div className="mb-2 text-xs uppercase tracking-widest text-white/60">
-              Skin — {selectedSkin.name} {selectedSkin.flag}
-            </div>
-            <div className="flex flex-wrap justify-center gap-2">
-              {SKINS.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => {
-                    setSkinId(s.id);
-                    try {
-                      localStorage.setItem("slitherSkin", s.id);
-                    } catch {
-                      /* ignore */
-                    }
-                  }}
-                  className={`flex items-center gap-1 rounded-full px-3 py-1 text-sm transition ${
-                    skinId === s.id
-                      ? "ring-2 ring-cyan-300 bg-white/10"
-                      : "bg-white/5 hover:bg-white/10"
-                  }`}
-                  style={{
-                    boxShadow: skinId === s.id ? `0 0 16px ${s.colors[0]}` : undefined,
-                  }}
-                >
-                  <span className="text-lg">{s.flag}</span>
-                  <span
-                    className="inline-block h-3 w-3 rounded-full"
-                    style={{ background: s.colors[0] }}
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* maps */}
-          <div className="w-full max-w-md">
-            <div className="mb-2 text-xs uppercase tracking-widest text-white/60">Map</div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {MAPS.map((m) => (
-                <button
-                  key={m.id}
-                  onClick={() => {
-                    setMapId(m.id);
-                    try {
-                      localStorage.setItem("slitherMap", m.id);
-                    } catch {
-                      /* ignore */
-                    }
-                  }}
-                  className={`rounded-lg px-3 py-2 text-xs transition ${
-                    mapId === m.id
-                      ? "bg-cyan-400/20 ring-2 ring-cyan-300"
-                      : "bg-white/5 hover:bg-white/10"
-                  }`}
-                >
-                  {m.name}
-                </button>
-              ))}
+          <div className="rounded-3xl bg-[#5cb340] p-4 shadow-inner ring-4 ring-[#2b6b23]">
+            <h2 className="mb-3 text-center text-lg font-black text-white drop-shadow">
+              🌿 CHOOSE YOUR CREATURE 🌿
+            </h2>
+            <div className="space-y-2">
+              {SKINS.map((s) => {
+                const selected = skinId === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    onClick={() => {
+                      setSkinId(s.id);
+                      try { localStorage.setItem("slitherSkin", s.id); } catch { /* ignore */ }
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-2xl border-2 p-2 text-left transition ${
+                      selected ? "border-yellow-300 bg-white/20" : "border-transparent bg-white/5 hover:bg-white/10"
+                    }`}
+                  >
+                    {/* mini snake preview */}
+                    <div className="flex flex-1 items-center">
+                      {[...Array(9)].map((_, i) => (
+                        <div
+                          key={i}
+                          className="h-5 w-5 -ml-1.5 rounded-full ring-2 ring-black/20"
+                          style={{
+                            background: i % 2 === 0 ? s.colors[0] : s.colors[1],
+                            transform: `translateY(${Math.sin(i * 0.7) * 4}px)`,
+                          }}
+                        />
+                      ))}
+                      <div className="ml-1 flex h-6 w-6 items-center justify-center rounded-full bg-white text-xs">
+                        {s.flag}
+                      </div>
+                    </div>
+                    <span className="text-sm font-bold text-white">{s.name}</span>
+                    <div
+                      className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${
+                        selected ? "border-yellow-200 bg-green-500" : "border-white/60 bg-transparent"
+                      }`}
+                    >
+                      {selected && <span className="text-white">✓</span>}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <button
-            onClick={() => setStarted(true)}
-            className="rounded-full bg-cyan-400 px-10 py-3 font-bold text-slate-900 shadow-[0_0_40px_rgba(34,211,238,0.6)] transition hover:scale-105 hover:bg-cyan-300"
+            onClick={() => setShowSkins(false)}
+            className="mt-4 self-center rounded-full bg-green-500 px-10 py-3 font-black text-white shadow-[0_5px_0_#166534] ring-2 ring-white/40 active:translate-y-1 active:shadow-[0_2px_0_#166534]"
           >
-            PLAY
+            ✓ CONFIRM
           </button>
         </div>
       )}
 
+      {/* Home screen */}
+      {!started && !showSkins && (
+        <div
+          className="absolute inset-0 flex flex-col items-center overflow-y-auto p-6"
+          style={{
+            background:
+              "repeating-conic-gradient(from 0deg at 50% 42%, #6dc142 0deg 12deg, #5cb340 12deg 24deg)",
+          }}
+        >
+          {/* Top row: Options / Servers / Skins */}
+          <div className="mt-2 flex w-full max-w-md items-start justify-around">
+            <button
+              onClick={() => setShowSettings(true)}
+              className="flex flex-col items-center gap-1"
+            >
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-purple-500 text-3xl shadow-[0_5px_0_#6b21a8] ring-2 ring-white/30 active:translate-y-0.5">
+                ⚙️
+              </div>
+              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">OPTIONS</div>
+            </button>
+            <button
+              onClick={() => setMapId((id) => {
+                const idx = MAPS.findIndex((m) => m.id === id);
+                const next = MAPS[(idx + 1) % MAPS.length];
+                try { localStorage.setItem("slitherMap", next.id); } catch { /* ignore */ }
+                return next.id;
+              })}
+              className="flex flex-col items-center gap-1"
+            >
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-500 text-3xl shadow-[0_5px_0_#1e40af] ring-2 ring-white/30 active:translate-y-0.5">
+                🌍
+              </div>
+              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">SERVERS</div>
+            </button>
+            <button
+              onClick={() => setShowSkins(true)}
+              className="flex flex-col items-center gap-1"
+            >
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-purple-500 text-3xl shadow-[0_5px_0_#6b21a8] ring-2 ring-white/30 active:translate-y-0.5">
+                🐍
+              </div>
+              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">SKINS</div>
+            </button>
+          </div>
+
+          {/* Title */}
+          <div className="mt-8 flex flex-col items-center">
+            <div className="relative">
+              <h1
+                className="text-6xl font-black italic tracking-tight sm:text-7xl"
+                style={{
+                  color: "#fbbf24",
+                  WebkitTextStroke: "3px #000",
+                  textShadow: "0 6px 0 #000, 0 8px 20px rgba(0,0,0,0.4)",
+                }}
+              >
+                snake<span style={{ color: "#e879f9" }}>.io</span>
+              </h1>
+            </div>
+            <p className="mt-3 max-w-xs text-center text-sm font-bold text-white/90 drop-shadow">
+              Eat orbs, grow big, and slither past rivals!
+            </p>
+          </div>
+
+          {/* Stats */}
+          <div className="mt-4 grid w-full max-w-xs grid-cols-3 gap-2 text-center">
+            <div className="rounded-xl bg-black/30 px-2 py-2 ring-2 ring-white/20">
+              <div className="text-[9px] uppercase text-white/70">Best</div>
+              <div className="text-lg font-black text-yellow-300">{stats.best}</div>
+            </div>
+            <div className="rounded-xl bg-black/30 px-2 py-2 ring-2 ring-white/20">
+              <div className="text-[9px] uppercase text-white/70">Longest</div>
+              <div className="text-lg font-black text-pink-300">{stats.longest}</div>
+            </div>
+            <div className="rounded-xl bg-black/30 px-2 py-2 ring-2 ring-white/20">
+              <div className="text-[9px] uppercase text-white/70">Games</div>
+              <div className="text-lg font-black text-cyan-300">{stats.games}</div>
+            </div>
+          </div>
+
+          {/* Play buttons */}
+          <button
+            onClick={() => setStarted(true)}
+            className="mt-6 flex items-center gap-3 rounded-full bg-gradient-to-b from-yellow-300 to-amber-500 px-8 py-4 text-xl font-black text-white shadow-[0_6px_0_#a16207] ring-2 ring-white/50 active:translate-y-1 active:shadow-[0_2px_0_#a16207]"
+            style={{ WebkitTextStroke: "1.5px #78350f" }}
+          >
+            🌍 PLAY ONLINE!
+          </button>
+          <button
+            onClick={() => setStarted(true)}
+            className="mt-3 flex items-center gap-2 rounded-full bg-purple-500 px-6 py-3 text-base font-black text-white shadow-[0_5px_0_#6b21a8] ring-2 ring-white/40 active:translate-y-0.5"
+            style={{ WebkitTextStroke: "1px #3b0764" }}
+          >
+            🐍 PLAY VS AI
+          </button>
+
+          {/* Nickname */}
+          <div className="mt-5 flex w-full max-w-xs items-center gap-2 rounded-full bg-black/30 px-4 py-2 ring-2 ring-white/20">
+            <span className="text-white/70">👤</span>
+            <input
+              value={nickname}
+              onChange={(e) => {
+                setNickname(e.target.value);
+                try { localStorage.setItem("slitherNick", e.target.value); } catch { /* ignore */ }
+              }}
+              placeholder="Enter Nickname"
+              className="flex-1 bg-transparent text-sm text-white placeholder-white/60 outline-none"
+              maxLength={16}
+            />
+          </div>
+        </div>
+      )}
+
       {dead && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-black/70 p-6 backdrop-blur">
-          <h2 className="text-5xl font-black text-red-400">You died</h2>
+        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-black/70 p-6 backdrop-blur">
+          <h2 className="text-5xl font-black text-red-400 drop-shadow">You died!</h2>
           <p className="text-lg text-white/80">Length: {score}</p>
           <div className="grid w-full max-w-md grid-cols-3 gap-2 text-center">
-            <div className="rounded-lg bg-white/5 px-3 py-2">
-              <div className="text-[10px] uppercase text-white/50">Best</div>
-              <div className="text-lg font-bold text-cyan-300">{stats.best}</div>
+            <div className="rounded-lg bg-white/10 px-3 py-2">
+              <div className="text-[10px] uppercase text-white/60">Best</div>
+              <div className="text-lg font-bold text-yellow-300">{stats.best}</div>
             </div>
-            <div className="rounded-lg bg-white/5 px-3 py-2">
-              <div className="text-[10px] uppercase text-white/50">Longest</div>
-              <div className="text-lg font-bold text-fuchsia-300">{stats.longest}</div>
+            <div className="rounded-lg bg-white/10 px-3 py-2">
+              <div className="text-[10px] uppercase text-white/60">Longest</div>
+              <div className="text-lg font-bold text-pink-300">{stats.longest}</div>
             </div>
-            <div className="rounded-lg bg-white/5 px-3 py-2">
-              <div className="text-[10px] uppercase text-white/50">Games</div>
-              <div className="text-lg font-bold text-yellow-300">{stats.games}</div>
+            <div className="rounded-lg bg-white/10 px-3 py-2">
+              <div className="text-[10px] uppercase text-white/60">Games</div>
+              <div className="text-lg font-bold text-cyan-300">{stats.games}</div>
             </div>
           </div>
           <div className="flex gap-2">
             <button
-              onClick={restart}
-              className="rounded-full bg-cyan-400 px-8 py-3 font-bold text-slate-900 transition hover:bg-cyan-300"
+              onClick={() => { setDefeats((d) => d + 1); restart(); }}
+              className="rounded-full bg-yellow-400 px-8 py-3 font-black text-green-900 shadow-[0_4px_0_#a16207] active:translate-y-0.5"
             >
               Play again
             </button>
             <button
-              onClick={() => {
-                setDead(false);
-                setStarted(false);
-              }}
-              className="rounded-full bg-white/10 px-8 py-3 font-bold text-white transition hover:bg-white/20"
+              onClick={() => { setDefeats((d) => d + 1); setDead(false); setStarted(false); }}
+              className="rounded-full bg-white/20 px-8 py-3 font-black text-white ring-2 ring-white/40"
             >
               Menu
             </button>
@@ -945,3 +1118,4 @@ function Game() {
     </div>
   );
 }
+
