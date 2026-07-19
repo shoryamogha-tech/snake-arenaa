@@ -199,6 +199,50 @@ function Game() {
   });
   const [stats, setStats] = useState<Stats>(() => loadStats());
   const [activePowers, setActivePowers] = useState<Partial<Record<PowerType, number>>>({});
+  const [showServers, setShowServers] = useState(false);
+  const [server, setServer] = useState<string>(() => {
+    if (typeof window === "undefined") return "Asia";
+    return localStorage.getItem("slitherServer") || "Asia";
+  });
+
+  // ---- SFX ----
+  const soundVolRef = useRef(soundVol);
+  useEffect(() => { soundVolRef.current = soundVol; }, [soundVol]);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const playSfx = (kind: "eat" | "bigEat" | "kill" | "death") => {
+    if (typeof window === "undefined") return;
+    const vol = soundVolRef.current / 100;
+    if (vol <= 0) return;
+    try {
+      let ctx = audioCtxRef.current;
+      if (!ctx) {
+        const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AC) return;
+        ctx = new AC();
+        audioCtxRef.current = ctx;
+      }
+      if (ctx.state === "suspended") ctx.resume();
+      const now = ctx.currentTime;
+      const cfg = {
+        eat:    { f1: 660,  f2: 990,  dur: 0.09, type: "square"   as OscillatorType, g: 0.14 },
+        bigEat: { f1: 440,  f2: 1320, dur: 0.22, type: "square"   as OscillatorType, g: 0.22 },
+        kill:   { f1: 220,  f2: 880,  dur: 0.32, type: "sawtooth" as OscillatorType, g: 0.26 },
+        death:  { f1: 380,  f2: 60,   dur: 0.6,  type: "triangle" as OscillatorType, g: 0.3  },
+      }[kind];
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain).connect(ctx.destination);
+      osc.type = cfg.type;
+      osc.frequency.setValueAtTime(cfg.f1, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, cfg.f2), now + cfg.dur);
+      gain.gain.setValueAtTime(cfg.g * vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + cfg.dur);
+      osc.start(now);
+      osc.stop(now + cfg.dur + 0.02);
+    } catch { /* ignore */ }
+  };
+  const playSfxRef = useRef(playSfx);
+  playSfxRef.current = playSfx;
 
   // fake top players scoreboard (increments over time so it feels live)
   const [topPlayers, setTopPlayers] = useState(() =>
@@ -258,15 +302,18 @@ function Game() {
     for (let i = 0; i < enemyCount; i++) enemies.push(makeSnake(mapSize, false));
     const food: Food[] = [];
     const foodCount = Math.round((mapSize * mapSize) / 32000);
-    for (let i = 0; i < foodCount; i++) {
-      food.push({
-        x: rand(0, mapSize),
-        y: rand(0, mapSize),
-        r: rand(3, 5),
-        color: COLORS[Math.floor(Math.random() * COLORS.length)][0],
-        value: 1,
-      });
-    }
+    const makeFood = (): Food => {
+      const roll = Math.random();
+      // 8% big orbs (worth 8, radius 10), 20% medium (worth 3, radius 7), rest small (worth 1)
+      if (roll < 0.08) {
+        return { x: rand(0, mapSize), y: rand(0, mapSize), r: rand(9, 12), color: "#fde047", value: 8 };
+      }
+      if (roll < 0.28) {
+        return { x: rand(0, mapSize), y: rand(0, mapSize), r: rand(6, 8), color: COLORS[Math.floor(Math.random() * COLORS.length)][0], value: 3 };
+      }
+      return { x: rand(0, mapSize), y: rand(0, mapSize), r: rand(3, 5), color: COLORS[Math.floor(Math.random() * COLORS.length)][0], value: 1 };
+    };
+    for (let i = 0; i < foodCount; i++) food.push(makeFood());
     const powerups: PowerUp[] = [];
     const spawnPower = () => {
       const types: PowerType[] = ["speed", "magnet", "shield"];
@@ -350,6 +397,7 @@ function Game() {
         } else {
           s.alive = false;
           dropFood(s);
+          if (s.isPlayer) playSfxRef.current("death");
           return;
         }
       }
@@ -365,6 +413,7 @@ function Game() {
           } else {
             s.alive = false;
             dropFood(s);
+            if (s.isPlayer) playSfxRef.current("death");
             return;
           }
         }
@@ -413,6 +462,7 @@ function Game() {
         if (d2 < range * range) {
           s.length += f.value;
           s.size = Math.min(22, 8 + s.length / 40);
+          if (s.isPlayer) playSfxRef.current(f.value >= 8 ? "bigEat" : "eat");
           food.splice(i, 1);
         } else if (magnetR && d2 < magnetR * magnetR) {
           const d = Math.sqrt(d2) || 1;
@@ -451,6 +501,12 @@ function Game() {
               } else {
                 s.alive = false;
                 dropFood(s);
+                if (other.isPlayer) {
+                  setDefeats((k) => k + 1);
+                  playSfxRef.current("kill");
+                } else if (s.isPlayer) {
+                  playSfxRef.current("death");
+                }
               }
               break;
             }
@@ -564,15 +620,7 @@ function Game() {
       for (let i = 0; i < st.enemies.length; i++) {
         if (!st.enemies[i].alive) st.enemies[i] = makeSnake(mapSize, false);
       }
-      while (food.length < foodCount) {
-        food.push({
-          x: rand(0, mapSize),
-          y: rand(0, mapSize),
-          r: rand(3, 5),
-          color: COLORS[Math.floor(Math.random() * COLORS.length)][0],
-          value: 1,
-        });
-      }
+      while (food.length < foodCount) food.push(makeFood());
       while (powerups.length < 6) spawnPower();
 
       const head = st.player.segments[0];
@@ -715,7 +763,12 @@ function Game() {
     setDead(false);
     setStarted(false);
     setActivePowers({});
+    setDefeats(0);
     setTimeout(() => setStarted(true), 50);
+  };
+  const startGame = () => {
+    setDefeats(0);
+    setStarted(true);
   };
 
   const selectedSkin = SKINS.find((s) => s.id === skinId) ?? SKINS[0];
@@ -788,7 +841,7 @@ function Game() {
               <span className="text-2xl">💀</span>
               <div>
                 <div className="text-xl font-black leading-none">{defeats}</div>
-                <div className="text-[10px] tracking-widest text-white/70">DEFEATS</div>
+                <div className="text-[10px] tracking-widest text-white/70">KILLS</div>
               </div>
             </div>
           </div>
@@ -825,6 +878,46 @@ function Game() {
             BOOST
           </button>
         </>
+      )}
+
+      {/* Servers modal */}
+      {showServers && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/60 p-4 backdrop-blur">
+          <div className="w-full max-w-sm rounded-3xl bg-gradient-to-b from-[#7fc94a] to-[#4fa347] p-6 shadow-2xl ring-4 ring-[#2b6b23]">
+            <h2 className="mb-4 text-center text-2xl font-black text-white drop-shadow">🌍 SERVERS</h2>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { id: "Asia", flag: "🌏", ping: 24 },
+                { id: "Europe", flag: "🇪🇺", ping: 42 },
+                { id: "N. America", flag: "🌎", ping: 78 },
+                { id: "S. America", flag: "🌎", ping: 96 },
+                { id: "Africa", flag: "🌍", ping: 110 },
+                { id: "Oceania", flag: "🇦🇺", ping: 130 },
+              ].map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => {
+                    setServer(s.id);
+                    try { localStorage.setItem("slitherServer", s.id); } catch { /* ignore */ }
+                  }}
+                  className={`flex flex-col items-center gap-1 rounded-xl px-2 py-3 text-xs font-bold transition ${
+                    server === s.id ? "bg-yellow-400 text-green-900 ring-2 ring-white" : "bg-white/20 text-white hover:bg-white/30"
+                  }`}
+                >
+                  <span className="text-2xl">{s.flag}</span>
+                  <span>{s.id}</span>
+                  <span className="opacity-70">{s.ping}ms</span>
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => setShowServers(false)}
+              className="mt-6 w-full rounded-full bg-yellow-400 py-3 font-black text-green-900 shadow-[0_4px_0_#a16207] active:translate-y-0.5 active:shadow-[0_2px_0_#a16207]"
+            >
+              DONE
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Settings modal (available always) */}
@@ -989,18 +1082,13 @@ function Game() {
               <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">OPTIONS</div>
             </button>
             <button
-              onClick={() => setMapId((id) => {
-                const idx = MAPS.findIndex((m) => m.id === id);
-                const next = MAPS[(idx + 1) % MAPS.length];
-                try { localStorage.setItem("slitherMap", next.id); } catch { /* ignore */ }
-                return next.id;
-              })}
+              onClick={() => setShowServers(true)}
               className="flex flex-col items-center gap-1"
             >
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-500 text-3xl shadow-[0_5px_0_#1e40af] ring-2 ring-white/30 active:translate-y-0.5">
                 🌍
               </div>
-              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">SERVERS</div>
+              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">{server.toUpperCase()}</div>
             </button>
             <button
               onClick={() => setShowSkins(true)}
@@ -1050,14 +1138,14 @@ function Game() {
 
           {/* Play buttons */}
           <button
-            onClick={() => setStarted(true)}
+            onClick={startGame}
             className="mt-6 flex items-center gap-3 rounded-full bg-gradient-to-b from-yellow-300 to-amber-500 px-8 py-4 text-xl font-black text-white shadow-[0_6px_0_#a16207] ring-2 ring-white/50 active:translate-y-1 active:shadow-[0_2px_0_#a16207]"
             style={{ WebkitTextStroke: "1.5px #78350f" }}
           >
             🌍 PLAY ONLINE!
           </button>
           <button
-            onClick={() => setStarted(true)}
+            onClick={startGame}
             className="mt-3 flex items-center gap-2 rounded-full bg-purple-500 px-6 py-3 text-base font-black text-white shadow-[0_5px_0_#6b21a8] ring-2 ring-white/40 active:translate-y-0.5"
             style={{ WebkitTextStroke: "1px #3b0764" }}
           >
@@ -1101,13 +1189,13 @@ function Game() {
           </div>
           <div className="flex gap-2">
             <button
-              onClick={() => { setDefeats((d) => d + 1); restart(); }}
+              onClick={restart}
               className="rounded-full bg-yellow-400 px-8 py-3 font-black text-green-900 shadow-[0_4px_0_#a16207] active:translate-y-0.5"
             >
               Play again
             </button>
             <button
-              onClick={() => { setDefeats((d) => d + 1); setDead(false); setStarted(false); }}
+              onClick={() => { setDead(false); setStarted(false); }}
               className="rounded-full bg-white/20 px-8 py-3 font-black text-white ring-2 ring-white/40"
             >
               Menu
