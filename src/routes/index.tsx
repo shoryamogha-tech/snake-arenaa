@@ -199,6 +199,50 @@ function Game() {
   });
   const [stats, setStats] = useState<Stats>(() => loadStats());
   const [activePowers, setActivePowers] = useState<Partial<Record<PowerType, number>>>({});
+  const [showServers, setShowServers] = useState(false);
+  const [server, setServer] = useState<string>(() => {
+    if (typeof window === "undefined") return "Asia";
+    return localStorage.getItem("slitherServer") || "Asia";
+  });
+
+  // ---- SFX ----
+  const soundVolRef = useRef(soundVol);
+  useEffect(() => { soundVolRef.current = soundVol; }, [soundVol]);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const playSfx = (kind: "eat" | "bigEat" | "kill" | "death") => {
+    if (typeof window === "undefined") return;
+    const vol = soundVolRef.current / 100;
+    if (vol <= 0) return;
+    try {
+      let ctx = audioCtxRef.current;
+      if (!ctx) {
+        const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AC) return;
+        ctx = new AC();
+        audioCtxRef.current = ctx;
+      }
+      if (ctx.state === "suspended") ctx.resume();
+      const now = ctx.currentTime;
+      const cfg = {
+        eat:    { f1: 660,  f2: 990,  dur: 0.09, type: "square"   as OscillatorType, g: 0.14 },
+        bigEat: { f1: 440,  f2: 1320, dur: 0.22, type: "square"   as OscillatorType, g: 0.22 },
+        kill:   { f1: 220,  f2: 880,  dur: 0.32, type: "sawtooth" as OscillatorType, g: 0.26 },
+        death:  { f1: 380,  f2: 60,   dur: 0.6,  type: "triangle" as OscillatorType, g: 0.3  },
+      }[kind];
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain).connect(ctx.destination);
+      osc.type = cfg.type;
+      osc.frequency.setValueAtTime(cfg.f1, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, cfg.f2), now + cfg.dur);
+      gain.gain.setValueAtTime(cfg.g * vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + cfg.dur);
+      osc.start(now);
+      osc.stop(now + cfg.dur + 0.02);
+    } catch { /* ignore */ }
+  };
+  const playSfxRef = useRef(playSfx);
+  playSfxRef.current = playSfx;
 
   // fake top players scoreboard (increments over time so it feels live)
   const [topPlayers, setTopPlayers] = useState(() =>
