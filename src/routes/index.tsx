@@ -880,6 +880,46 @@ function Game() {
         </>
       )}
 
+      {/* Servers modal */}
+      {showServers && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/60 p-4 backdrop-blur">
+          <div className="w-full max-w-sm rounded-3xl bg-gradient-to-b from-[#7fc94a] to-[#4fa347] p-6 shadow-2xl ring-4 ring-[#2b6b23]">
+            <h2 className="mb-4 text-center text-2xl font-black text-white drop-shadow">🌍 SERVERS</h2>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { id: "Asia", flag: "🌏", ping: 24 },
+                { id: "Europe", flag: "🇪🇺", ping: 42 },
+                { id: "N. America", flag: "🌎", ping: 78 },
+                { id: "S. America", flag: "🌎", ping: 96 },
+                { id: "Africa", flag: "🌍", ping: 110 },
+                { id: "Oceania", flag: "🇦🇺", ping: 130 },
+              ].map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => {
+                    setServer(s.id);
+                    try { localStorage.setItem("slitherServer", s.id); } catch { /* ignore */ }
+                  }}
+                  className={`flex flex-col items-center gap-1 rounded-xl px-2 py-3 text-xs font-bold transition ${
+                    server === s.id ? "bg-yellow-400 text-green-900 ring-2 ring-white" : "bg-white/20 text-white hover:bg-white/30"
+                  }`}
+                >
+                  <span className="text-2xl">{s.flag}</span>
+                  <span>{s.id}</span>
+                  <span className="opacity-70">{s.ping}ms</span>
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => setShowServers(false)}
+              className="mt-6 w-full rounded-full bg-yellow-400 py-3 font-black text-green-900 shadow-[0_4px_0_#a16207] active:translate-y-0.5 active:shadow-[0_2px_0_#a16207]"
+            >
+              DONE
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Settings modal (available always) */}
       {showSettings && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/60 p-4 backdrop-blur">
