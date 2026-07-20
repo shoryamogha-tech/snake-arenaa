@@ -942,14 +942,15 @@ function Game() {
             </div>
           </div>
 
-          {/* touch joystick */}
+          {/* touch surface: first finger steers (joystick), any extra finger = boost */}
           <div
             ref={joyRef}
             onTouchStart={handleJoyStart}
             onTouchMove={handleJoyMove}
             onTouchEnd={handleJoyEnd}
             onTouchCancel={handleJoyEnd}
-            className="absolute bottom-0 left-0 z-10 h-1/2 w-1/2"
+            className="absolute inset-0 z-10"
+            style={{ touchAction: "none" }}
           />
           {joy && (
             <>
@@ -961,18 +962,12 @@ function Game() {
                 className="pointer-events-none absolute rounded-full bg-yellow-300/80"
                 style={{ left: joy.knob.x - 25, top: joy.knob.y - 25, width: 50, height: 50 }}
               />
+              <div className="pointer-events-none absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-[10px] font-bold text-white/80">
+                tap with a 2nd finger to BOOST
+              </div>
             </>
           )}
 
-          <button
-            onTouchStart={(e) => { e.preventDefault(); setBoost(true); }}
-            onTouchEnd={(e) => { e.preventDefault(); setBoost(false); }}
-            onMouseDown={() => setBoost(true)}
-            onMouseUp={() => setBoost(false)}
-            className="absolute bottom-24 right-6 z-10 h-20 w-20 rounded-full bg-yellow-400 text-sm font-black text-green-900 shadow-[0_6px_0_#a16207] active:translate-y-1 active:shadow-[0_2px_0_#a16207]"
-          >
-            BOOST
-          </button>
         </>
       )}
 
