@@ -851,9 +851,6 @@ function Game() {
     if (e.touches.length < 2 && stateRef.current) stateRef.current.boost = false;
   };
 
-  const setBoost = (b: boolean) => {
-    if (stateRef.current) stateRef.current.boost = b;
-  };
 
   const restart = () => {
     setDead(false);
