@@ -686,29 +686,39 @@ function Game() {
       for (const e of st.enemies) drawSnake(e, st.cam);
       drawSnake(st.player, st.cam);
 
-      // ---- Minimap with rush heatmap ----
-      const mmSize = Math.min(160, Math.max(110, canvas.width * 0.18));
-      const mmPad = 12;
-      const mmX = canvas.width - mmSize - mmPad;
-      const mmY = 96; // below settings gear
+      // ---- Circular Minimap (bottom-left, aesthetic) ----
+      const mmSize = Math.min(180, Math.max(120, canvas.width * 0.16));
+      const mmPad = 16;
+      const mmCx = mmPad + mmSize / 2;
+      const mmCy = canvas.height - mmPad - mmSize / 2;
+      const mmR = mmSize / 2;
       const scale = mmSize / mapSize;
-      // background
-      ctx.fillStyle = "rgba(13,59,28,0.85)";
-      ctx.strokeStyle = "rgba(0,0,0,0.5)";
-      ctx.lineWidth = 2;
+
+      ctx.save();
+      // soft outer shadow
       ctx.beginPath();
-      ctx.roundRect(mmX - 4, mmY - 4, mmSize + 8, mmSize + 8, 8);
+      ctx.arc(mmCx, mmCy, mmR + 4, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
       ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "rgba(79,163,71,0.6)";
-      ctx.fillRect(mmX, mmY, mmSize, mmSize);
-      // rush heatmap: bin all snake segments into a grid
-      const bins = 12;
+
+      // clip to circle
+      ctx.beginPath();
+      ctx.arc(mmCx, mmCy, mmR, 0, Math.PI * 2);
+      ctx.clip();
+
+      // translucent background
+      ctx.fillStyle = "rgba(10,25,15,0.42)";
+      ctx.fillRect(mmCx - mmR, mmCy - mmR, mmSize, mmSize);
+
+      const mmX = mmCx - mmR;
+      const mmY = mmCy - mmR;
+
+      // rush heatmap
+      const bins = 14;
       const grid = new Array(bins * bins).fill(0);
       const allSnakes = [st.player, ...st.enemies];
       for (const sn of allSnakes) {
         if (!sn.alive) continue;
-        // sample every 4th segment for speed
         for (let i = 0; i < sn.segments.length; i += 4) {
           const seg = sn.segments[i];
           const gx = Math.min(bins - 1, Math.max(0, Math.floor((seg.x / mapSize) * bins)));
@@ -724,15 +734,15 @@ function Game() {
           const v = grid[gy * bins + gx];
           if (!v) continue;
           const t = v / maxDen;
-          // green -> yellow -> red
           const r = Math.round(255 * Math.min(1, t * 1.8));
           const g = Math.round(220 * (1 - Math.min(1, Math.max(0, t - 0.2) * 1.4)));
-          ctx.fillStyle = `rgba(${r},${g},40,${0.25 + t * 0.6})`;
+          ctx.fillStyle = `rgba(${r},${g},60,${0.18 + t * 0.55})`;
           ctx.fillRect(mmX + gx * cellW, mmY + gy * cellW, cellW + 0.5, cellW + 0.5);
         }
       }
-      // obstacles as dark dots
-      ctx.fillStyle = "rgba(20,20,20,0.7)";
+
+      // obstacles
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
       for (const o of obstacles) {
         ctx.fillRect(mmX + o.x * scale - 1, mmY + o.y * scale - 1, 2, 2);
       }
@@ -742,22 +752,13 @@ function Game() {
         const h = e.segments[0];
         ctx.fillStyle = e.color;
         ctx.beginPath();
-        ctx.arc(mmX + h.x * scale, mmY + h.y * scale, 2, 0, Math.PI * 2);
+        ctx.arc(mmX + h.x * scale, mmY + h.y * scale, 1.8, 0, Math.PI * 2);
         ctx.fill();
       }
-      // player
-      const ph = st.player.segments[0];
-      ctx.fillStyle = "#fbbf24";
-      ctx.strokeStyle = "#000";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(mmX + ph.x * scale, mmY + ph.y * scale, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
       // viewport rect
       const vw = canvas.width * scale;
       const vh = canvas.height * scale;
-      ctx.strokeStyle = "rgba(255,255,255,0.7)";
+      ctx.strokeStyle = "rgba(255,255,255,0.3)";
       ctx.lineWidth = 1;
       ctx.strokeRect(
         mmX + (st.cam.x - canvas.width / 2) * scale,
@@ -765,10 +766,51 @@ function Game() {
         vw,
         vh,
       );
-      // border
-      ctx.strokeStyle = "rgba(0,0,0,0.6)";
+      // player tracker with pulse
+      const ph = st.player.segments[0];
+      const pulse = 5 + Math.sin(now / 200) * 2;
+      ctx.fillStyle = "rgba(251,191,36,0.28)";
+      ctx.beginPath();
+      ctx.arc(mmX + ph.x * scale, mmY + ph.y * scale, pulse + 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fbbf24";
+      ctx.strokeStyle = "#000";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(mmX + ph.x * scale, mmY + ph.y * scale, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // sweep radar line
+      const sweepAng = (now / 1800) % (Math.PI * 2);
+      const grad = ctx.createLinearGradient(
+        mmCx,
+        mmCy,
+        mmCx + Math.cos(sweepAng) * mmR,
+        mmCy + Math.sin(sweepAng) * mmR,
+      );
+      grad.addColorStop(0, "rgba(160,255,180,0)");
+      grad.addColorStop(1, "rgba(160,255,180,0.35)");
+      ctx.strokeStyle = grad;
       ctx.lineWidth = 2;
-      ctx.strokeRect(mmX, mmY, mmSize, mmSize);
+      ctx.beginPath();
+      ctx.moveTo(mmCx, mmCy);
+      ctx.lineTo(mmCx + Math.cos(sweepAng) * mmR, mmCy + Math.sin(sweepAng) * mmR);
+      ctx.stroke();
+
+      ctx.restore();
+
+      // aesthetic ring border
+      ctx.beginPath();
+      ctx.arc(mmCx, mmCy, mmR, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255,255,255,0.28)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(mmCx, mmCy, mmR + 2, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(0,0,0,0.35)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
 
       setScore(st.player.length - START_LEN);
       uiTick += dt;
