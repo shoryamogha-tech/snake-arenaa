@@ -298,7 +298,7 @@ function Game() {
 
     const player = makeSnake(mapSize, true, skin.colors, skin.flag);
     const enemies: Snake[] = [];
-    const enemyCount = mapSize < 3000 ? 6 : 12;
+    const enemyCount = mapSize < 3500 ? 8 : mapSize < 5500 ? 18 : 28;
     for (let i = 0; i < enemyCount; i++) enemies.push(makeSnake(mapSize, false));
     const food: Food[] = [];
     const foodCount = Math.round((mapSize * mapSize) / 32000);
