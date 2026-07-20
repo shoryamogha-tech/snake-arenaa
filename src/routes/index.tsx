@@ -686,29 +686,39 @@ function Game() {
       for (const e of st.enemies) drawSnake(e, st.cam);
       drawSnake(st.player, st.cam);
 
-      // ---- Minimap with rush heatmap ----
-      const mmSize = Math.min(160, Math.max(110, canvas.width * 0.18));
-      const mmPad = 12;
-      const mmX = canvas.width - mmSize - mmPad;
-      const mmY = 96; // below settings gear
+      // ---- Circular Minimap (bottom-left, aesthetic) ----
+      const mmSize = Math.min(180, Math.max(120, canvas.width * 0.16));
+      const mmPad = 16;
+      const mmCx = mmPad + mmSize / 2;
+      const mmCy = canvas.height - mmPad - mmSize / 2;
+      const mmR = mmSize / 2;
       const scale = mmSize / mapSize;
-      // background
-      ctx.fillStyle = "rgba(13,59,28,0.85)";
-      ctx.strokeStyle = "rgba(0,0,0,0.5)";
-      ctx.lineWidth = 2;
+
+      ctx.save();
+      // soft outer shadow
       ctx.beginPath();
-      ctx.roundRect(mmX - 4, mmY - 4, mmSize + 8, mmSize + 8, 8);
+      ctx.arc(mmCx, mmCy, mmR + 4, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
       ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "rgba(79,163,71,0.6)";
-      ctx.fillRect(mmX, mmY, mmSize, mmSize);
-      // rush heatmap: bin all snake segments into a grid
-      const bins = 12;
+
+      // clip to circle
+      ctx.beginPath();
+      ctx.arc(mmCx, mmCy, mmR, 0, Math.PI * 2);
+      ctx.clip();
+
+      // translucent background
+      ctx.fillStyle = "rgba(10,25,15,0.42)";
+      ctx.fillRect(mmCx - mmR, mmCy - mmR, mmSize, mmSize);
+
+      const mmX = mmCx - mmR;
+      const mmY = mmCy - mmR;
+
+      // rush heatmap
+      const bins = 14;
       const grid = new Array(bins * bins).fill(0);
       const allSnakes = [st.player, ...st.enemies];
       for (const sn of allSnakes) {
         if (!sn.alive) continue;
-        // sample every 4th segment for speed
         for (let i = 0; i < sn.segments.length; i += 4) {
           const seg = sn.segments[i];
           const gx = Math.min(bins - 1, Math.max(0, Math.floor((seg.x / mapSize) * bins)));
@@ -724,15 +734,15 @@ function Game() {
           const v = grid[gy * bins + gx];
           if (!v) continue;
           const t = v / maxDen;
-          // green -> yellow -> red
           const r = Math.round(255 * Math.min(1, t * 1.8));
           const g = Math.round(220 * (1 - Math.min(1, Math.max(0, t - 0.2) * 1.4)));
-          ctx.fillStyle = `rgba(${r},${g},40,${0.25 + t * 0.6})`;
+          ctx.fillStyle = `rgba(${r},${g},60,${0.18 + t * 0.55})`;
           ctx.fillRect(mmX + gx * cellW, mmY + gy * cellW, cellW + 0.5, cellW + 0.5);
         }
       }
-      // obstacles as dark dots
-      ctx.fillStyle = "rgba(20,20,20,0.7)";
+
+      // obstacles
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
       for (const o of obstacles) {
         ctx.fillRect(mmX + o.x * scale - 1, mmY + o.y * scale - 1, 2, 2);
       }
@@ -742,22 +752,13 @@ function Game() {
         const h = e.segments[0];
         ctx.fillStyle = e.color;
         ctx.beginPath();
-        ctx.arc(mmX + h.x * scale, mmY + h.y * scale, 2, 0, Math.PI * 2);
+        ctx.arc(mmX + h.x * scale, mmY + h.y * scale, 1.8, 0, Math.PI * 2);
         ctx.fill();
       }
-      // player
-      const ph = st.player.segments[0];
-      ctx.fillStyle = "#fbbf24";
-      ctx.strokeStyle = "#000";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(mmX + ph.x * scale, mmY + ph.y * scale, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
       // viewport rect
       const vw = canvas.width * scale;
       const vh = canvas.height * scale;
-      ctx.strokeStyle = "rgba(255,255,255,0.7)";
+      ctx.strokeStyle = "rgba(255,255,255,0.3)";
       ctx.lineWidth = 1;
       ctx.strokeRect(
         mmX + (st.cam.x - canvas.width / 2) * scale,
@@ -765,10 +766,51 @@ function Game() {
         vw,
         vh,
       );
-      // border
-      ctx.strokeStyle = "rgba(0,0,0,0.6)";
+      // player tracker with pulse
+      const ph = st.player.segments[0];
+      const nowT = performance.now(); const pulse = 5 + Math.sin(nowT / 200) * 2;
+      ctx.fillStyle = "rgba(251,191,36,0.28)";
+      ctx.beginPath();
+      ctx.arc(mmX + ph.x * scale, mmY + ph.y * scale, pulse + 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fbbf24";
+      ctx.strokeStyle = "#000";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(mmX + ph.x * scale, mmY + ph.y * scale, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // sweep radar line
+      const sweepAng = (nowT / 1800) % (Math.PI * 2);
+      const grad = ctx.createLinearGradient(
+        mmCx,
+        mmCy,
+        mmCx + Math.cos(sweepAng) * mmR,
+        mmCy + Math.sin(sweepAng) * mmR,
+      );
+      grad.addColorStop(0, "rgba(160,255,180,0)");
+      grad.addColorStop(1, "rgba(160,255,180,0.35)");
+      ctx.strokeStyle = grad;
       ctx.lineWidth = 2;
-      ctx.strokeRect(mmX, mmY, mmSize, mmSize);
+      ctx.beginPath();
+      ctx.moveTo(mmCx, mmCy);
+      ctx.lineTo(mmCx + Math.cos(sweepAng) * mmR, mmCy + Math.sin(sweepAng) * mmR);
+      ctx.stroke();
+
+      ctx.restore();
+
+      // aesthetic ring border
+      ctx.beginPath();
+      ctx.arc(mmCx, mmCy, mmR, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255,255,255,0.28)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(mmCx, mmCy, mmR + 2, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(0,0,0,0.35)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
 
       setScore(st.player.length - START_LEN);
       uiTick += dt;
@@ -875,36 +917,35 @@ function Game() {
 
       {started && !dead && (
         <>
-          {/* Top players board */}
-          <div className="pointer-events-none absolute left-3 top-3 rounded-2xl bg-[#0d3b1c]/90 px-4 py-3 text-xs shadow-lg ring-2 ring-black/30 backdrop-blur">
-            <div className="mb-1 text-[11px] font-black tracking-widest text-white/90">TOP PLAYERS</div>
+          {/* Top players board — top-right, small, transparent */}
+          <div className="pointer-events-none absolute right-3 top-3 rounded-xl bg-black/25 px-3 py-2 text-[10px] shadow-md ring-1 ring-white/10 backdrop-blur-md">
+            <div className="mb-1 text-[9px] font-black tracking-widest text-white/80">TOP PLAYERS</div>
             <div className="space-y-0.5 font-mono">
-              {topPlayers.slice(0, 10).map((p, i) => (
+              {topPlayers.slice(0, 8).map((p, i) => (
                 <div key={p.name} className="flex items-center gap-2">
-                  <span className="w-8 text-yellow-300">#{i + 1}</span>
-                  <span className="w-16 font-bold" style={{ color: p.color }}>{p.name}</span>
-                  <span className="ml-auto tabular-nums text-white/90">{p.score}</span>
+                  <span className="w-5 text-yellow-300/90">#{i + 1}</span>
+                  <span className="w-14 truncate font-bold" style={{ color: p.color }}>{p.name}</span>
+                  <span className="ml-auto tabular-nums text-white/85">{p.score}</span>
                 </div>
               ))}
             </div>
-            <div className="mt-2 border-t border-white/10 pt-1 font-mono">
+            <div className="mt-1 border-t border-white/10 pt-1 font-mono">
               <div className="flex items-center gap-2">
-                <span className="w-8 text-white/60">YOU</span>
+                <span className="w-5 text-white/60">YOU</span>
                 <span className="ml-auto tabular-nums font-bold text-green-300">{score}</span>
               </div>
             </div>
           </div>
 
           {/* Active powers */}
-          <div className="pointer-events-none absolute right-4 top-24 flex flex-col gap-1">
+          <div className="pointer-events-none absolute left-16 top-3 flex flex-row gap-1">
             {(Object.keys(activePowers) as PowerType[]).map((k) => (
               <div
                 key={k}
-                className="flex items-center gap-2 rounded-full bg-black/50 px-3 py-1 text-xs backdrop-blur"
-                style={{ boxShadow: `0 0 12px ${POWER_COLORS[k]}` }}
+                className="flex items-center gap-1.5 rounded-full bg-black/40 px-2 py-1 text-[10px] backdrop-blur"
+                style={{ boxShadow: `0 0 10px ${POWER_COLORS[k]}` }}
               >
                 <span>{POWER_LABEL[k]}</span>
-                <span className="text-white/80 capitalize">{k}</span>
                 <span className="text-white/60">
                   {Math.max(0, Math.ceil((activePowers[k] ?? 0) / 1000))}s
                 </span>
@@ -912,10 +953,10 @@ function Game() {
             ))}
           </div>
 
-          {/* Settings button */}
+          {/* Settings button — top-left, smaller */}
           <button
             onClick={() => setShowSettings(true)}
-            className="absolute right-3 top-3 z-20 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#0d3b1c]/90 text-3xl shadow-lg ring-2 ring-black/30 backdrop-blur active:scale-95"
+            className="absolute left-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/30 text-lg shadow-md ring-1 ring-white/15 backdrop-blur-md active:scale-95"
             aria-label="Settings"
           >
             ⚙️
