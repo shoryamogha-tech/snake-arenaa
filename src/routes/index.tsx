@@ -82,20 +82,20 @@ type MapDef = {
   obstacles: (size: number) => Obstacle[];
 };
 const MAPS: MapDef[] = [
-  { id: "open", name: "Open Field", size: 4000, obstacles: () => [] },
+  { id: "open", name: "Open Field", size: 7000, obstacles: () => [] },
   {
     id: "small",
     name: "Small Arena",
-    size: 2200,
+    size: 3200,
     obstacles: () => [],
   },
   {
     id: "asteroids",
     name: "Asteroids",
-    size: 4000,
+    size: 7000,
     obstacles: (size) => {
       const arr: Obstacle[] = [];
-      for (let i = 0; i < 22; i++) {
+      for (let i = 0; i < 40; i++) {
         arr.push({ x: rand(300, size - 300), y: rand(300, size - 300), r: rand(40, 90) });
       }
       return arr;
@@ -104,11 +104,11 @@ const MAPS: MapDef[] = [
   {
     id: "cross",
     name: "Cross Maze",
-    size: 4000,
+    size: 7000,
     obstacles: (size) => {
       const arr: Obstacle[] = [];
       const c = size / 2;
-      for (let i = -8; i <= 8; i++) {
+      for (let i = -14; i <= 14; i++) {
         arr.push({ x: c + i * 55, y: c, r: 28 });
         arr.push({ x: c, y: c + i * 55, r: 28 });
       }
@@ -298,7 +298,7 @@ function Game() {
 
     const player = makeSnake(mapSize, true, skin.colors, skin.flag);
     const enemies: Snake[] = [];
-    const enemyCount = mapSize < 3000 ? 6 : 12;
+    const enemyCount = mapSize < 3500 ? 8 : mapSize < 5500 ? 18 : 28;
     for (let i = 0; i < enemyCount; i++) enemies.push(makeSnake(mapSize, false));
     const food: Food[] = [];
     const foodCount = Math.round((mapSize * mapSize) / 32000);
@@ -686,6 +686,90 @@ function Game() {
       for (const e of st.enemies) drawSnake(e, st.cam);
       drawSnake(st.player, st.cam);
 
+      // ---- Minimap with rush heatmap ----
+      const mmSize = Math.min(160, Math.max(110, canvas.width * 0.18));
+      const mmPad = 12;
+      const mmX = canvas.width - mmSize - mmPad;
+      const mmY = 96; // below settings gear
+      const scale = mmSize / mapSize;
+      // background
+      ctx.fillStyle = "rgba(13,59,28,0.85)";
+      ctx.strokeStyle = "rgba(0,0,0,0.5)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(mmX - 4, mmY - 4, mmSize + 8, mmSize + 8, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(79,163,71,0.6)";
+      ctx.fillRect(mmX, mmY, mmSize, mmSize);
+      // rush heatmap: bin all snake segments into a grid
+      const bins = 12;
+      const grid = new Array(bins * bins).fill(0);
+      const allSnakes = [st.player, ...st.enemies];
+      for (const sn of allSnakes) {
+        if (!sn.alive) continue;
+        // sample every 4th segment for speed
+        for (let i = 0; i < sn.segments.length; i += 4) {
+          const seg = sn.segments[i];
+          const gx = Math.min(bins - 1, Math.max(0, Math.floor((seg.x / mapSize) * bins)));
+          const gy = Math.min(bins - 1, Math.max(0, Math.floor((seg.y / mapSize) * bins)));
+          grid[gy * bins + gx] += 1;
+        }
+      }
+      let maxDen = 1;
+      for (const v of grid) if (v > maxDen) maxDen = v;
+      const cellW = mmSize / bins;
+      for (let gy = 0; gy < bins; gy++) {
+        for (let gx = 0; gx < bins; gx++) {
+          const v = grid[gy * bins + gx];
+          if (!v) continue;
+          const t = v / maxDen;
+          // green -> yellow -> red
+          const r = Math.round(255 * Math.min(1, t * 1.8));
+          const g = Math.round(220 * (1 - Math.min(1, Math.max(0, t - 0.2) * 1.4)));
+          ctx.fillStyle = `rgba(${r},${g},40,${0.25 + t * 0.6})`;
+          ctx.fillRect(mmX + gx * cellW, mmY + gy * cellW, cellW + 0.5, cellW + 0.5);
+        }
+      }
+      // obstacles as dark dots
+      ctx.fillStyle = "rgba(20,20,20,0.7)";
+      for (const o of obstacles) {
+        ctx.fillRect(mmX + o.x * scale - 1, mmY + o.y * scale - 1, 2, 2);
+      }
+      // enemies
+      for (const e of st.enemies) {
+        if (!e.alive) continue;
+        const h = e.segments[0];
+        ctx.fillStyle = e.color;
+        ctx.beginPath();
+        ctx.arc(mmX + h.x * scale, mmY + h.y * scale, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // player
+      const ph = st.player.segments[0];
+      ctx.fillStyle = "#fbbf24";
+      ctx.strokeStyle = "#000";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(mmX + ph.x * scale, mmY + ph.y * scale, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // viewport rect
+      const vw = canvas.width * scale;
+      const vh = canvas.height * scale;
+      ctx.strokeStyle = "rgba(255,255,255,0.7)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(
+        mmX + (st.cam.x - canvas.width / 2) * scale,
+        mmY + (st.cam.y - canvas.height / 2) * scale,
+        vw,
+        vh,
+      );
+      // border
+      ctx.strokeStyle = "rgba(0,0,0,0.6)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mmX, mmY, mmSize, mmSize);
+
       setScore(st.player.length - START_LEN);
       uiTick += dt;
       if (uiTick > 120) {
@@ -732,9 +816,15 @@ function Game() {
   const touchIdRef = useRef<number | null>(null);
 
   const handleJoyStart = (e: React.TouchEvent) => {
-    const t = e.changedTouches[0];
-    touchIdRef.current = t.identifier;
-    setJoy({ base: { x: t.clientX, y: t.clientY }, knob: { x: t.clientX, y: t.clientY } });
+    // first touch steers; any additional simultaneous touch = boost
+    for (const t of Array.from(e.changedTouches)) {
+      if (touchIdRef.current == null) {
+        touchIdRef.current = t.identifier;
+        setJoy({ base: { x: t.clientX, y: t.clientY }, knob: { x: t.clientX, y: t.clientY } });
+      } else if (t.identifier !== touchIdRef.current) {
+        if (stateRef.current) stateRef.current.boost = true;
+      }
+    }
   };
   const handleJoyMove = (e: React.TouchEvent) => {
     if (touchIdRef.current == null) return;
@@ -749,15 +839,18 @@ function Game() {
     setJoy({ base: joy.base, knob: { x: joy.base.x + cx, y: joy.base.y + cy } });
     if (stateRef.current) stateRef.current.steer = { x: dx, y: dy };
   };
-  const handleJoyEnd = () => {
-    touchIdRef.current = null;
-    setJoy(null);
-    if (stateRef.current) stateRef.current.steer = null;
+  const handleJoyEnd = (e: React.TouchEvent) => {
+    for (const t of Array.from(e.changedTouches)) {
+      if (t.identifier === touchIdRef.current) {
+        touchIdRef.current = null;
+        setJoy(null);
+        if (stateRef.current) stateRef.current.steer = null;
+      }
+    }
+    // if no extra touches remain, turn boost off
+    if (e.touches.length < 2 && stateRef.current) stateRef.current.boost = false;
   };
 
-  const setBoost = (b: boolean) => {
-    if (stateRef.current) stateRef.current.boost = b;
-  };
 
   const restart = () => {
     setDead(false);
@@ -846,14 +939,15 @@ function Game() {
             </div>
           </div>
 
-          {/* touch joystick */}
+          {/* touch surface: first finger steers (joystick), any extra finger = boost */}
           <div
             ref={joyRef}
             onTouchStart={handleJoyStart}
             onTouchMove={handleJoyMove}
             onTouchEnd={handleJoyEnd}
             onTouchCancel={handleJoyEnd}
-            className="absolute bottom-0 left-0 z-10 h-1/2 w-1/2"
+            className="absolute inset-0 z-10"
+            style={{ touchAction: "none" }}
           />
           {joy && (
             <>
@@ -865,18 +959,12 @@ function Game() {
                 className="pointer-events-none absolute rounded-full bg-yellow-300/80"
                 style={{ left: joy.knob.x - 25, top: joy.knob.y - 25, width: 50, height: 50 }}
               />
+              <div className="pointer-events-none absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-[10px] font-bold text-white/80">
+                tap with a 2nd finger to BOOST
+              </div>
             </>
           )}
 
-          <button
-            onTouchStart={(e) => { e.preventDefault(); setBoost(true); }}
-            onTouchEnd={(e) => { e.preventDefault(); setBoost(false); }}
-            onMouseDown={() => setBoost(true)}
-            onMouseUp={() => setBoost(false)}
-            className="absolute bottom-24 right-6 z-10 h-20 w-20 rounded-full bg-yellow-400 text-sm font-black text-green-900 shadow-[0_6px_0_#a16207] active:translate-y-1 active:shadow-[0_2px_0_#a16207]"
-          >
-            BOOST
-          </button>
         </>
       )}
 
