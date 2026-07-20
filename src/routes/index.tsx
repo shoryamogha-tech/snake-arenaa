@@ -816,9 +816,15 @@ function Game() {
   const touchIdRef = useRef<number | null>(null);
 
   const handleJoyStart = (e: React.TouchEvent) => {
-    const t = e.changedTouches[0];
-    touchIdRef.current = t.identifier;
-    setJoy({ base: { x: t.clientX, y: t.clientY }, knob: { x: t.clientX, y: t.clientY } });
+    // first touch steers; any additional simultaneous touch = boost
+    for (const t of Array.from(e.changedTouches)) {
+      if (touchIdRef.current == null) {
+        touchIdRef.current = t.identifier;
+        setJoy({ base: { x: t.clientX, y: t.clientY }, knob: { x: t.clientX, y: t.clientY } });
+      } else if (t.identifier !== touchIdRef.current) {
+        if (stateRef.current) stateRef.current.boost = true;
+      }
+    }
   };
   const handleJoyMove = (e: React.TouchEvent) => {
     if (touchIdRef.current == null) return;
@@ -833,10 +839,16 @@ function Game() {
     setJoy({ base: joy.base, knob: { x: joy.base.x + cx, y: joy.base.y + cy } });
     if (stateRef.current) stateRef.current.steer = { x: dx, y: dy };
   };
-  const handleJoyEnd = () => {
-    touchIdRef.current = null;
-    setJoy(null);
-    if (stateRef.current) stateRef.current.steer = null;
+  const handleJoyEnd = (e: React.TouchEvent) => {
+    for (const t of Array.from(e.changedTouches)) {
+      if (t.identifier === touchIdRef.current) {
+        touchIdRef.current = null;
+        setJoy(null);
+        if (stateRef.current) stateRef.current.steer = null;
+      }
+    }
+    // if no extra touches remain, turn boost off
+    if (e.touches.length < 2 && stateRef.current) stateRef.current.boost = false;
   };
 
   const setBoost = (b: boolean) => {
