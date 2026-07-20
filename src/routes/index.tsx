@@ -917,36 +917,35 @@ function Game() {
 
       {started && !dead && (
         <>
-          {/* Top players board */}
-          <div className="pointer-events-none absolute left-3 top-3 rounded-2xl bg-[#0d3b1c]/90 px-4 py-3 text-xs shadow-lg ring-2 ring-black/30 backdrop-blur">
-            <div className="mb-1 text-[11px] font-black tracking-widest text-white/90">TOP PLAYERS</div>
+          {/* Top players board — top-right, small, transparent */}
+          <div className="pointer-events-none absolute right-3 top-3 rounded-xl bg-black/25 px-3 py-2 text-[10px] shadow-md ring-1 ring-white/10 backdrop-blur-md">
+            <div className="mb-1 text-[9px] font-black tracking-widest text-white/80">TOP PLAYERS</div>
             <div className="space-y-0.5 font-mono">
-              {topPlayers.slice(0, 10).map((p, i) => (
+              {topPlayers.slice(0, 8).map((p, i) => (
                 <div key={p.name} className="flex items-center gap-2">
-                  <span className="w-8 text-yellow-300">#{i + 1}</span>
-                  <span className="w-16 font-bold" style={{ color: p.color }}>{p.name}</span>
-                  <span className="ml-auto tabular-nums text-white/90">{p.score}</span>
+                  <span className="w-5 text-yellow-300/90">#{i + 1}</span>
+                  <span className="w-14 truncate font-bold" style={{ color: p.color }}>{p.name}</span>
+                  <span className="ml-auto tabular-nums text-white/85">{p.score}</span>
                 </div>
               ))}
             </div>
-            <div className="mt-2 border-t border-white/10 pt-1 font-mono">
+            <div className="mt-1 border-t border-white/10 pt-1 font-mono">
               <div className="flex items-center gap-2">
-                <span className="w-8 text-white/60">YOU</span>
+                <span className="w-5 text-white/60">YOU</span>
                 <span className="ml-auto tabular-nums font-bold text-green-300">{score}</span>
               </div>
             </div>
           </div>
 
           {/* Active powers */}
-          <div className="pointer-events-none absolute right-4 top-24 flex flex-col gap-1">
+          <div className="pointer-events-none absolute left-16 top-3 flex flex-row gap-1">
             {(Object.keys(activePowers) as PowerType[]).map((k) => (
               <div
                 key={k}
-                className="flex items-center gap-2 rounded-full bg-black/50 px-3 py-1 text-xs backdrop-blur"
-                style={{ boxShadow: `0 0 12px ${POWER_COLORS[k]}` }}
+                className="flex items-center gap-1.5 rounded-full bg-black/40 px-2 py-1 text-[10px] backdrop-blur"
+                style={{ boxShadow: `0 0 10px ${POWER_COLORS[k]}` }}
               >
                 <span>{POWER_LABEL[k]}</span>
-                <span className="text-white/80 capitalize">{k}</span>
                 <span className="text-white/60">
                   {Math.max(0, Math.ceil((activePowers[k] ?? 0) / 1000))}s
                 </span>
@@ -954,10 +953,10 @@ function Game() {
             ))}
           </div>
 
-          {/* Settings button */}
+          {/* Settings button — top-left, smaller */}
           <button
             onClick={() => setShowSettings(true)}
-            className="absolute right-3 top-3 z-20 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#0d3b1c]/90 text-3xl shadow-lg ring-2 ring-black/30 backdrop-blur active:scale-95"
+            className="absolute left-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/30 text-lg shadow-md ring-1 ring-white/15 backdrop-blur-md active:scale-95"
             aria-label="Settings"
           >
             ⚙️
