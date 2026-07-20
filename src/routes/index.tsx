@@ -768,7 +768,7 @@ function Game() {
       );
       // player tracker with pulse
       const ph = st.player.segments[0];
-      const pulse = 5 + Math.sin(now / 200) * 2;
+      const nowT = performance.now(); const pulse = 5 + Math.sin(nowT / 200) * 2;
       ctx.fillStyle = "rgba(251,191,36,0.28)";
       ctx.beginPath();
       ctx.arc(mmX + ph.x * scale, mmY + ph.y * scale, pulse + 3, 0, Math.PI * 2);
@@ -782,7 +782,7 @@ function Game() {
       ctx.stroke();
 
       // sweep radar line
-      const sweepAng = (now / 1800) % (Math.PI * 2);
+      const sweepAng = (nowT / 1800) % (Math.PI * 2);
       const grad = ctx.createLinearGradient(
         mmCx,
         mmCy,
