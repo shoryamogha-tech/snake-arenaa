@@ -1035,12 +1035,16 @@ function Game() {
         <>
           {/* Top players board — top-right, small, transparent */}
           <div className="pointer-events-none absolute right-3 top-3 rounded-xl bg-black/25 px-3 py-2 text-[10px] shadow-md ring-1 ring-white/10 backdrop-blur-md">
-            <div className="mb-1 text-[9px] font-black tracking-widest text-white/80">TOP PLAYERS</div>
+            <div className="mb-1 flex items-center justify-between gap-3 text-[9px] font-black tracking-widest text-white/80">
+              <span>🌍 {server.toUpperCase()}</span>
+              <span className="text-green-300">● LIVE</span>
+            </div>
             <div className="space-y-0.5 font-mono">
               {topPlayers.slice(0, 8).map((p, i) => (
-                <div key={p.name} className="flex items-center gap-2">
-                  <span className="w-5 text-yellow-300/90">#{i + 1}</span>
-                  <span className="w-14 truncate font-bold" style={{ color: p.color }}>{p.name}</span>
+                <div key={p.name + i} className="flex items-center gap-1.5">
+                  <span className="w-4 text-yellow-300/90">#{i + 1}</span>
+                  <span>{p.flag}</span>
+                  <span className="w-16 truncate font-bold" style={{ color: p.color }}>{p.name}</span>
                   <span className="ml-auto tabular-nums text-white/85">{p.score}</span>
                 </div>
               ))}
@@ -1051,6 +1055,15 @@ function Game() {
                 <span className="ml-auto tabular-nums font-bold text-green-300">{score}</span>
               </div>
             </div>
+          </div>
+
+          {/* Live join feed — persistent world feel */}
+          <div className="pointer-events-none absolute right-3 top-40 flex flex-col gap-1">
+            {joinFeed.map((j) => (
+              <div key={j.id} className="rounded-full bg-black/40 px-3 py-1 text-[10px] font-bold text-white/90 ring-1 ring-white/10 backdrop-blur animate-in fade-in slide-in-from-right">
+                {j.text}
+              </div>
+            ))}
           </div>
 
           {/* Active powers */}
