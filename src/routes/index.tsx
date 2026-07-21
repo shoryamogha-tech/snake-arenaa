@@ -279,22 +279,37 @@ function Game() {
   const playSfxRef = useRef(playSfx);
   playSfxRef.current = playSfx;
 
-  // fake top players scoreboard (increments over time so it feels live)
-  const [topPlayers, setTopPlayers] = useState(() =>
-    TOP_PLAYER_NAMES.map((n, i) => ({
-      name: n,
-      color: TOP_PLAYER_COLORS[i],
-      score: Math.round(25000 - i * 1700 + Math.random() * 400),
-    })),
-  );
+  // live-feeling scoreboard populated with real-sounding world player names
+  type TopPlayer = { name: string; flag: string; color: string; score: number };
+  const [topPlayers, setTopPlayers] = useState<TopPlayer[]>(() => {
+    const pool = [...WORLD_PLAYERS].sort(() => Math.random() - 0.5).slice(0, 10);
+    return pool.map((p, i) => ({
+      name: p.name,
+      flag: p.flag,
+      color: TOP_PLAYER_COLORS[i % TOP_PLAYER_COLORS.length],
+      score: Math.round(28000 - i * 1900 + Math.random() * 500),
+    }));
+  });
+  const [joinFeed, setJoinFeed] = useState<{ id: number; text: string }[]>([]);
   useEffect(() => {
     if (!started || dead) return;
     const t = setInterval(() => {
-      setTopPlayers((prev) =>
-        prev
-          .map((p) => ({ ...p, score: p.score + Math.floor(Math.random() * 40) }))
-          .sort((a, b) => b.score - a.score),
-      );
+      setTopPlayers((prev) => {
+        const next = prev.map((p) => ({ ...p, score: p.score + Math.floor(Math.random() * 60) }));
+        // occasionally a new player joins the top ranks (persistent world feel)
+        if (Math.random() < 0.18) {
+          const np = pickPlayer();
+          const nId = Date.now();
+          setJoinFeed((f) => [{ id: nId, text: `${np.flag} ${np.name} joined` }, ...f].slice(0, 3));
+          setTimeout(() => setJoinFeed((f) => f.filter((x) => x.id !== nId)), 3500);
+          next[next.length - 1] = {
+            name: np.name, flag: np.flag,
+            color: TOP_PLAYER_COLORS[Math.floor(Math.random() * TOP_PLAYER_COLORS.length)],
+            score: Math.round(1000 + Math.random() * 3000),
+          };
+        }
+        return next.sort((a, b) => b.score - a.score);
+      });
     }, 1500);
     return () => clearInterval(t);
   }, [started, dead]);
