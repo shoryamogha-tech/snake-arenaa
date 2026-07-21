@@ -202,7 +202,6 @@ const POWER_LABEL: Record<PowerType, string> = {
   shield: "🛡",
 };
 
-const TOP_PLAYER_NAMES = ["Aurora", "Zenith", "Phantom", "Vortex", "Mystic", "Titan", "Nova", "Blaze", "Echo", "Orbit"];
 const TOP_PLAYER_COLORS = ["#fbbf24", "#22d3ee", "#4ade80", "#c084fc", "#f87171", "#60a5fa", "#34d399", "#a78bfa", "#facc15", "#38bdf8"];
 
 function Game() {
