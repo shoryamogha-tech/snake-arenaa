@@ -458,33 +458,67 @@ function Game() {
       }
     };
 
-    const aiSteer = (s: Snake) => {
+    const aiSteer = (s: Snake, dt: number) => {
       if (!s.ai) return;
       s.ai.changeIn -= 1;
+      s.ai.boostCd -= dt;
       const head = s.segments[0];
+
+      // 1. Threat avoidance: sense nearby enemy heads/bodies and steer away (+50% smarter)
+      let avoidX = 0, avoidY = 0, danger = 0;
+      const senseR = 180 + s.size * 4;
+      for (const other of [player, ...enemies]) {
+        if (other === s || !other.alive) continue;
+        for (let i = 0; i < other.segments.length; i += 3) {
+          const seg = other.segments[i];
+          const dx = head.x - seg.x;
+          const dy = head.y - seg.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < senseR * senseR && d2 > 1) {
+            const w = 1 / d2;
+            avoidX += dx * w;
+            avoidY += dy * w;
+            danger += w;
+          }
+        }
+      }
+
+      // 2. Prefer big food; weight by value/distance
       let best: Food | null = null;
-      let bestD = 300 * 300;
+      let bestScore = 0;
       for (const f of food) {
         const dx = f.x - head.x;
         const dy = f.y - head.y;
         const d = dx * dx + dy * dy;
-        if (d < bestD) {
-          bestD = d;
-          best = f;
-        }
+        if (d > 500 * 500) continue;
+        const score = f.value / (d + 100);
+        if (score > bestScore) { bestScore = score; best = f; }
       }
-      if (best) {
+
+      if (danger > 0.00015) {
+        s.targetAngle = Math.atan2(avoidY, avoidX);
+        // opportunistic boost to escape
+        if (s.length > START_LEN + 15 && s.ai.boostCd <= 0) {
+          s.boosting = true;
+          s.ai.boostCd = 1200;
+        }
+      } else if (best) {
         s.targetAngle = Math.atan2(best.y - head.y, best.x - head.x);
+        s.boosting = false;
       } else if (s.ai.changeIn <= 0) {
         s.targetAngle = rand(-Math.PI, Math.PI);
-        s.ai.changeIn = 120;
+        s.ai.changeIn = 90;
+        s.boosting = false;
       }
-      const margin = 200;
+
+      // hard wall avoidance
+      const margin = 260;
       if (head.x < margin) s.targetAngle = 0;
       else if (head.x > mapSize - margin) s.targetAngle = Math.PI;
       if (head.y < margin) s.targetAngle = Math.PI / 2;
       else if (head.y > mapSize - margin) s.targetAngle = -Math.PI / 2;
-      s.boosting = false;
+
+      if (s.boosting && s.length <= START_LEN + 5) s.boosting = false;
     };
 
     const eatCheck = (s: Snake) => {
