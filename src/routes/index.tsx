@@ -633,6 +633,22 @@ function Game() {
       const hx = head.x + offX;
       const hy = head.y + offY;
 
+      // name tag above head (flag + name)
+      if (s.name) {
+        const label = `${s.flag ?? ""} ${s.name}`.trim();
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const w = ctx.measureText(label).width + 12;
+        const ly = hy - s.size - 14;
+        ctx.fillStyle = "rgba(0,0,0,0.45)";
+        ctx.beginPath();
+        (ctx as CanvasRenderingContext2D).roundRect?.(hx - w / 2, ly - 9, w, 18, 9);
+        ctx.fill();
+        ctx.fillStyle = s.isPlayer ? "#fde047" : "#ffffff";
+        ctx.fillText(label, hx, ly);
+      }
+
       // flag keychain on tail
       if (s.flag && s.segments.length > 4) {
         const tail = s.segments[s.segments.length - 1];
