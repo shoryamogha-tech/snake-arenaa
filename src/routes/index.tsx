@@ -34,19 +34,53 @@ type Snake = {
   boosting: boolean;
   alive: boolean;
   isPlayer?: boolean;
-  ai?: { changeIn: number };
+  ai?: { changeIn: number; boostCd: number };
   powers: Partial<Record<PowerType, number>>; // ms remaining
   flag?: string;
+  name?: string;
 };
 type Food = { x: number; y: number; r: number; color: string; value: number };
 type PowerUp = { x: number; y: number; type: PowerType };
 type Obstacle = { x: number; y: number; r: number };
 
-const BASE_SPEED = 2.4;
-const BOOST_SPEED = 4.4;
+// +50% pro: faster base speed and sharper turn radius across the board
+const BASE_SPEED = 3.0;
+const BOOST_SPEED = 5.6;
+const TURN_RATE = 0.12;
 const SEG_SPACING = 6;
 const START_LEN = 30;
 const POWER_DURATION = 8000;
+
+// Realistic-looking player names from around the world
+const WORLD_PLAYERS: { name: string; flag: string }[] = [
+  { name: "Aarav", flag: "🇮🇳" }, { name: "Rohan", flag: "🇮🇳" }, { name: "Priya", flag: "🇮🇳" },
+  { name: "Yuki", flag: "🇯🇵" }, { name: "Hiroshi", flag: "🇯🇵" }, { name: "Sakura", flag: "🇯🇵" },
+  { name: "Wei", flag: "🇨🇳" }, { name: "Ming", flag: "🇨🇳" }, { name: "LiJun", flag: "🇨🇳" },
+  { name: "Jinsoo", flag: "🇰🇷" }, { name: "Minji", flag: "🇰🇷" },
+  { name: "Emma", flag: "🇺🇸" }, { name: "Liam", flag: "🇺🇸" }, { name: "Noah", flag: "🇺🇸" },
+  { name: "Oliver", flag: "🇬🇧" }, { name: "Ava", flag: "🇬🇧" },
+  { name: "Sophie", flag: "🇫🇷" }, { name: "Louis", flag: "🇫🇷" },
+  { name: "Lars", flag: "🇩🇪" }, { name: "Anna", flag: "🇩🇪" }, { name: "Felix", flag: "🇩🇪" },
+  { name: "Mateo", flag: "🇦🇷" }, { name: "Lucia", flag: "🇦🇷" },
+  { name: "Lucas", flag: "🇧🇷" }, { name: "Isabela", flag: "🇧🇷" }, { name: "Diego", flag: "🇧🇷" },
+  { name: "Chloe", flag: "🇨🇦" }, { name: "Ethan", flag: "🇨🇦" },
+  { name: "Jack", flag: "🇦🇺" }, { name: "Mia", flag: "🇦🇺" },
+  { name: "Igor", flag: "🇷🇺" }, { name: "Nikolai", flag: "🇷🇺" }, { name: "Katya", flag: "🇷🇺" },
+  { name: "Ahmed", flag: "🇪🇬" }, { name: "Layla", flag: "🇪🇬" },
+  { name: "Fatima", flag: "🇦🇪" }, { name: "Omar", flag: "🇦🇪" },
+  { name: "Elif", flag: "🇹🇷" }, { name: "Mert", flag: "🇹🇷" },
+  { name: "Carlos", flag: "🇪🇸" }, { name: "Sofia", flag: "🇪🇸" },
+  { name: "Giulia", flag: "🇮🇹" }, { name: "Marco", flag: "🇮🇹" },
+  { name: "Kwame", flag: "🇳🇬" }, { name: "Chidi", flag: "🇳🇬" },
+  { name: "Zara", flag: "🇵🇰" }, { name: "Bilal", flag: "🇵🇰" },
+  { name: "Thabo", flag: "🇿🇦" }, { name: "Nadia", flag: "🇿🇦" },
+  { name: "Mateus", flag: "🇵🇹" }, { name: "Beatriz", flag: "🇵🇹" },
+  { name: "Sven", flag: "🇸🇪" }, { name: "Freya", flag: "🇸🇪" },
+  { name: "Aiden", flag: "🇮🇪" }, { name: "Saoirse", flag: "🇮🇪" },
+];
+function pickPlayer() {
+  return WORLD_PLAYERS[Math.floor(Math.random() * WORLD_PLAYERS.length)];
+}
 
 function rand(a: number, b: number) {
   return a + Math.random() * (b - a);
