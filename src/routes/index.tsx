@@ -116,20 +116,20 @@ type MapDef = {
   obstacles: (size: number) => Obstacle[];
 };
 const MAPS: MapDef[] = [
-  { id: "open", name: "Open Field", size: 7000, obstacles: () => [] },
+  { id: "open", name: "Open Field", size: 10000, obstacles: () => [] },
   {
     id: "small",
     name: "Small Arena",
-    size: 3200,
+    size: 4500,
     obstacles: () => [],
   },
   {
     id: "asteroids",
     name: "Asteroids",
-    size: 7000,
+    size: 10000,
     obstacles: (size) => {
       const arr: Obstacle[] = [];
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 70; i++) {
         arr.push({ x: rand(300, size - 300), y: rand(300, size - 300), r: rand(40, 90) });
       }
       return arr;
@@ -138,11 +138,11 @@ const MAPS: MapDef[] = [
   {
     id: "cross",
     name: "Cross Maze",
-    size: 7000,
+    size: 10000,
     obstacles: (size) => {
       const arr: Obstacle[] = [];
       const c = size / 2;
-      for (let i = -14; i <= 14; i++) {
+      for (let i = -22; i <= 22; i++) {
         arr.push({ x: c + i * 55, y: c, r: 28 });
         arr.push({ x: c, y: c + i * 55, r: 28 });
       }
