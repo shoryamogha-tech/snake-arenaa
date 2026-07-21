@@ -732,7 +732,7 @@ function Game() {
 
       // pulsing red danger border
       const borderPulse = 0.6 + Math.sin(performance.now() / 250) * 0.25;
-      ctx.strokeStyle = `rgba(239, 68, 68, ${pulse})`;
+      ctx.strokeStyle = `rgba(239, 68, 68, ${borderPulse})`;
       ctx.lineWidth = 10;
       ctx.strokeRect(offX, offY, mapSize, mapSize);
       ctx.strokeStyle = "rgba(127,29,29,0.9)";
