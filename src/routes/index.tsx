@@ -413,8 +413,6 @@ function Game() {
       const speedMult = s.powers.speed ? 1.35 : 1;
       s.speed = (s.boosting && s.length > START_LEN ? BOOST_SPEED : BASE_SPEED) * speedMult;
 
-      const speedMult = s.powers.speed ? 1.35 : 1;
-      s.speed = (s.boosting && s.length > START_LEN ? BOOST_SPEED : BASE_SPEED) * speedMult;
 
       const head = s.segments[0];
       const nx = head.x + Math.cos(s.angle) * s.speed;
