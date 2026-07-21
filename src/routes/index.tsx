@@ -157,6 +157,7 @@ function makeSnake(mapSize: number, isPlayer: boolean, colors?: [string, string]
   const y = rand(400, mapSize - 400);
   const segs: Vec[] = [];
   for (let i = 0; i < START_LEN; i++) segs.push({ x: x - i * SEG_SPACING, y });
+  const enemyId = !isPlayer ? pickPlayer() : null;
   return {
     segments: segs,
     angle: 0,
@@ -169,9 +170,10 @@ function makeSnake(mapSize: number, isPlayer: boolean, colors?: [string, string]
     boosting: false,
     alive: true,
     isPlayer,
-    ai: isPlayer ? undefined : { changeIn: 0 },
+    ai: isPlayer ? undefined : { changeIn: 0, boostCd: 0 },
     powers: {},
-    flag: isPlayer ? flag : undefined,
+    flag: isPlayer ? flag : enemyId!.flag,
+    name: isPlayer ? undefined : enemyId!.name,
   };
 }
 
