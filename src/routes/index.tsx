@@ -681,7 +681,7 @@ function Game() {
       }
       st.player.boosting = st.boost;
 
-      for (const e of st.enemies) aiSteer(e);
+      for (const e of st.enemies) aiSteer(e, dt);
       updateSnake(st.player, dt);
       for (const e of st.enemies) updateSnake(e, dt);
 
