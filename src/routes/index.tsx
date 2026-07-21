@@ -407,8 +407,11 @@ function Game() {
       let d = s.targetAngle - s.angle;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
-      const turn = 0.08;
+      const turn = TURN_RATE;
       s.angle += Math.max(-turn, Math.min(turn, d));
+
+      const speedMult = s.powers.speed ? 1.35 : 1;
+      s.speed = (s.boosting && s.length > START_LEN ? BOOST_SPEED : BASE_SPEED) * speedMult;
 
       const speedMult = s.powers.speed ? 1.35 : 1;
       s.speed = (s.boosting && s.length > START_LEN ? BOOST_SPEED : BASE_SPEED) * speedMult;
