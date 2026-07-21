@@ -34,19 +34,53 @@ type Snake = {
   boosting: boolean;
   alive: boolean;
   isPlayer?: boolean;
-  ai?: { changeIn: number };
+  ai?: { changeIn: number; boostCd: number };
   powers: Partial<Record<PowerType, number>>; // ms remaining
   flag?: string;
+  name?: string;
 };
 type Food = { x: number; y: number; r: number; color: string; value: number };
 type PowerUp = { x: number; y: number; type: PowerType };
 type Obstacle = { x: number; y: number; r: number };
 
-const BASE_SPEED = 2.4;
-const BOOST_SPEED = 4.4;
+// +50% pro: faster base speed and sharper turn radius across the board
+const BASE_SPEED = 3.0;
+const BOOST_SPEED = 5.6;
+const TURN_RATE = 0.12;
 const SEG_SPACING = 6;
 const START_LEN = 30;
 const POWER_DURATION = 8000;
+
+// Realistic-looking player names from around the world
+const WORLD_PLAYERS: { name: string; flag: string }[] = [
+  { name: "Aarav", flag: "🇮🇳" }, { name: "Rohan", flag: "🇮🇳" }, { name: "Priya", flag: "🇮🇳" },
+  { name: "Yuki", flag: "🇯🇵" }, { name: "Hiroshi", flag: "🇯🇵" }, { name: "Sakura", flag: "🇯🇵" },
+  { name: "Wei", flag: "🇨🇳" }, { name: "Ming", flag: "🇨🇳" }, { name: "LiJun", flag: "🇨🇳" },
+  { name: "Jinsoo", flag: "🇰🇷" }, { name: "Minji", flag: "🇰🇷" },
+  { name: "Emma", flag: "🇺🇸" }, { name: "Liam", flag: "🇺🇸" }, { name: "Noah", flag: "🇺🇸" },
+  { name: "Oliver", flag: "🇬🇧" }, { name: "Ava", flag: "🇬🇧" },
+  { name: "Sophie", flag: "🇫🇷" }, { name: "Louis", flag: "🇫🇷" },
+  { name: "Lars", flag: "🇩🇪" }, { name: "Anna", flag: "🇩🇪" }, { name: "Felix", flag: "🇩🇪" },
+  { name: "Mateo", flag: "🇦🇷" }, { name: "Lucia", flag: "🇦🇷" },
+  { name: "Lucas", flag: "🇧🇷" }, { name: "Isabela", flag: "🇧🇷" }, { name: "Diego", flag: "🇧🇷" },
+  { name: "Chloe", flag: "🇨🇦" }, { name: "Ethan", flag: "🇨🇦" },
+  { name: "Jack", flag: "🇦🇺" }, { name: "Mia", flag: "🇦🇺" },
+  { name: "Igor", flag: "🇷🇺" }, { name: "Nikolai", flag: "🇷🇺" }, { name: "Katya", flag: "🇷🇺" },
+  { name: "Ahmed", flag: "🇪🇬" }, { name: "Layla", flag: "🇪🇬" },
+  { name: "Fatima", flag: "🇦🇪" }, { name: "Omar", flag: "🇦🇪" },
+  { name: "Elif", flag: "🇹🇷" }, { name: "Mert", flag: "🇹🇷" },
+  { name: "Carlos", flag: "🇪🇸" }, { name: "Sofia", flag: "🇪🇸" },
+  { name: "Giulia", flag: "🇮🇹" }, { name: "Marco", flag: "🇮🇹" },
+  { name: "Kwame", flag: "🇳🇬" }, { name: "Chidi", flag: "🇳🇬" },
+  { name: "Zara", flag: "🇵🇰" }, { name: "Bilal", flag: "🇵🇰" },
+  { name: "Thabo", flag: "🇿🇦" }, { name: "Nadia", flag: "🇿🇦" },
+  { name: "Mateus", flag: "🇵🇹" }, { name: "Beatriz", flag: "🇵🇹" },
+  { name: "Sven", flag: "🇸🇪" }, { name: "Freya", flag: "🇸🇪" },
+  { name: "Aiden", flag: "🇮🇪" }, { name: "Saoirse", flag: "🇮🇪" },
+];
+function pickPlayer() {
+  return WORLD_PLAYERS[Math.floor(Math.random() * WORLD_PLAYERS.length)];
+}
 
 function rand(a: number, b: number) {
   return a + Math.random() * (b - a);
@@ -82,20 +116,20 @@ type MapDef = {
   obstacles: (size: number) => Obstacle[];
 };
 const MAPS: MapDef[] = [
-  { id: "open", name: "Open Field", size: 7000, obstacles: () => [] },
+  { id: "open", name: "Open Field", size: 10000, obstacles: () => [] },
   {
     id: "small",
     name: "Small Arena",
-    size: 3200,
+    size: 4500,
     obstacles: () => [],
   },
   {
     id: "asteroids",
     name: "Asteroids",
-    size: 7000,
+    size: 10000,
     obstacles: (size) => {
       const arr: Obstacle[] = [];
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 70; i++) {
         arr.push({ x: rand(300, size - 300), y: rand(300, size - 300), r: rand(40, 90) });
       }
       return arr;
@@ -104,11 +138,11 @@ const MAPS: MapDef[] = [
   {
     id: "cross",
     name: "Cross Maze",
-    size: 7000,
+    size: 10000,
     obstacles: (size) => {
       const arr: Obstacle[] = [];
       const c = size / 2;
-      for (let i = -14; i <= 14; i++) {
+      for (let i = -22; i <= 22; i++) {
         arr.push({ x: c + i * 55, y: c, r: 28 });
         arr.push({ x: c, y: c + i * 55, r: 28 });
       }
@@ -123,6 +157,7 @@ function makeSnake(mapSize: number, isPlayer: boolean, colors?: [string, string]
   const y = rand(400, mapSize - 400);
   const segs: Vec[] = [];
   for (let i = 0; i < START_LEN; i++) segs.push({ x: x - i * SEG_SPACING, y });
+  const enemyId = !isPlayer ? pickPlayer() : null;
   return {
     segments: segs,
     angle: 0,
@@ -135,9 +170,10 @@ function makeSnake(mapSize: number, isPlayer: boolean, colors?: [string, string]
     boosting: false,
     alive: true,
     isPlayer,
-    ai: isPlayer ? undefined : { changeIn: 0 },
+    ai: isPlayer ? undefined : { changeIn: 0, boostCd: 0 },
     powers: {},
-    flag: isPlayer ? flag : undefined,
+    flag: isPlayer ? flag : enemyId!.flag,
+    name: isPlayer ? undefined : enemyId!.name,
   };
 }
 
@@ -166,7 +202,6 @@ const POWER_LABEL: Record<PowerType, string> = {
   shield: "🛡",
 };
 
-const TOP_PLAYER_NAMES = ["Aurora", "Zenith", "Phantom", "Vortex", "Mystic", "Titan", "Nova", "Blaze", "Echo", "Orbit"];
 const TOP_PLAYER_COLORS = ["#fbbf24", "#22d3ee", "#4ade80", "#c084fc", "#f87171", "#60a5fa", "#34d399", "#a78bfa", "#facc15", "#38bdf8"];
 
 function Game() {
@@ -244,22 +279,37 @@ function Game() {
   const playSfxRef = useRef(playSfx);
   playSfxRef.current = playSfx;
 
-  // fake top players scoreboard (increments over time so it feels live)
-  const [topPlayers, setTopPlayers] = useState(() =>
-    TOP_PLAYER_NAMES.map((n, i) => ({
-      name: n,
-      color: TOP_PLAYER_COLORS[i],
-      score: Math.round(25000 - i * 1700 + Math.random() * 400),
-    })),
-  );
+  // live-feeling scoreboard populated with real-sounding world player names
+  type TopPlayer = { name: string; flag: string; color: string; score: number };
+  const [topPlayers, setTopPlayers] = useState<TopPlayer[]>(() => {
+    const pool = [...WORLD_PLAYERS].sort(() => Math.random() - 0.5).slice(0, 10);
+    return pool.map((p, i) => ({
+      name: p.name,
+      flag: p.flag,
+      color: TOP_PLAYER_COLORS[i % TOP_PLAYER_COLORS.length],
+      score: Math.round(28000 - i * 1900 + Math.random() * 500),
+    }));
+  });
+  const [joinFeed, setJoinFeed] = useState<{ id: number; text: string }[]>([]);
   useEffect(() => {
     if (!started || dead) return;
     const t = setInterval(() => {
-      setTopPlayers((prev) =>
-        prev
-          .map((p) => ({ ...p, score: p.score + Math.floor(Math.random() * 40) }))
-          .sort((a, b) => b.score - a.score),
-      );
+      setTopPlayers((prev) => {
+        const next = prev.map((p) => ({ ...p, score: p.score + Math.floor(Math.random() * 60) }));
+        // occasionally a new player joins the top ranks (persistent world feel)
+        if (Math.random() < 0.18) {
+          const np = pickPlayer();
+          const nId = Date.now();
+          setJoinFeed((f) => [{ id: nId, text: `${np.flag} ${np.name} joined` }, ...f].slice(0, 3));
+          setTimeout(() => setJoinFeed((f) => f.filter((x) => x.id !== nId)), 3500);
+          next[next.length - 1] = {
+            name: np.name, flag: np.flag,
+            color: TOP_PLAYER_COLORS[Math.floor(Math.random() * TOP_PLAYER_COLORS.length)],
+            score: Math.round(1000 + Math.random() * 3000),
+          };
+        }
+        return next.sort((a, b) => b.score - a.score);
+      });
     }, 1500);
     return () => clearInterval(t);
   }, [started, dead]);
@@ -297,8 +347,9 @@ function Game() {
     const obstacles = map.obstacles(mapSize);
 
     const player = makeSnake(mapSize, true, skin.colors, skin.flag);
+    player.name = nickname.trim() || "You";
     const enemies: Snake[] = [];
-    const enemyCount = mapSize < 3500 ? 8 : mapSize < 5500 ? 18 : 28;
+    const enemyCount = mapSize < 3500 ? 12 : mapSize < 5500 ? 24 : 40;
     for (let i = 0; i < enemyCount; i++) enemies.push(makeSnake(mapSize, false));
     const food: Food[] = [];
     const foodCount = Math.round((mapSize * mapSize) / 32000);
@@ -370,11 +421,12 @@ function Game() {
       let d = s.targetAngle - s.angle;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
-      const turn = 0.08;
+      const turn = TURN_RATE;
       s.angle += Math.max(-turn, Math.min(turn, d));
 
       const speedMult = s.powers.speed ? 1.35 : 1;
       s.speed = (s.boosting && s.length > START_LEN ? BOOST_SPEED : BASE_SPEED) * speedMult;
+
 
       const head = s.segments[0];
       const nx = head.x + Math.cos(s.angle) * s.speed;
@@ -420,33 +472,67 @@ function Game() {
       }
     };
 
-    const aiSteer = (s: Snake) => {
+    const aiSteer = (s: Snake, dt: number) => {
       if (!s.ai) return;
       s.ai.changeIn -= 1;
+      s.ai.boostCd -= dt;
       const head = s.segments[0];
+
+      // 1. Threat avoidance: sense nearby enemy heads/bodies and steer away (+50% smarter)
+      let avoidX = 0, avoidY = 0, danger = 0;
+      const senseR = 180 + s.size * 4;
+      for (const other of [player, ...enemies]) {
+        if (other === s || !other.alive) continue;
+        for (let i = 0; i < other.segments.length; i += 3) {
+          const seg = other.segments[i];
+          const dx = head.x - seg.x;
+          const dy = head.y - seg.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < senseR * senseR && d2 > 1) {
+            const w = 1 / d2;
+            avoidX += dx * w;
+            avoidY += dy * w;
+            danger += w;
+          }
+        }
+      }
+
+      // 2. Prefer big food; weight by value/distance
       let best: Food | null = null;
-      let bestD = 300 * 300;
+      let bestScore = 0;
       for (const f of food) {
         const dx = f.x - head.x;
         const dy = f.y - head.y;
         const d = dx * dx + dy * dy;
-        if (d < bestD) {
-          bestD = d;
-          best = f;
-        }
+        if (d > 500 * 500) continue;
+        const score = f.value / (d + 100);
+        if (score > bestScore) { bestScore = score; best = f; }
       }
-      if (best) {
+
+      if (danger > 0.00015) {
+        s.targetAngle = Math.atan2(avoidY, avoidX);
+        // opportunistic boost to escape
+        if (s.length > START_LEN + 15 && s.ai.boostCd <= 0) {
+          s.boosting = true;
+          s.ai.boostCd = 1200;
+        }
+      } else if (best) {
         s.targetAngle = Math.atan2(best.y - head.y, best.x - head.x);
+        s.boosting = false;
       } else if (s.ai.changeIn <= 0) {
         s.targetAngle = rand(-Math.PI, Math.PI);
-        s.ai.changeIn = 120;
+        s.ai.changeIn = 90;
+        s.boosting = false;
       }
-      const margin = 200;
+
+      // hard wall avoidance
+      const margin = 260;
       if (head.x < margin) s.targetAngle = 0;
       else if (head.x > mapSize - margin) s.targetAngle = Math.PI;
       if (head.y < margin) s.targetAngle = Math.PI / 2;
       else if (head.y > mapSize - margin) s.targetAngle = -Math.PI / 2;
-      s.boosting = false;
+
+      if (s.boosting && s.length <= START_LEN + 5) s.boosting = false;
     };
 
     const eatCheck = (s: Snake) => {
@@ -561,6 +647,22 @@ function Game() {
       const hx = head.x + offX;
       const hy = head.y + offY;
 
+      // name tag above head (flag + name)
+      if (s.name) {
+        const label = `${s.flag ?? ""} ${s.name}`.trim();
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const w = ctx.measureText(label).width + 12;
+        const ly = hy - s.size - 14;
+        ctx.fillStyle = "rgba(0,0,0,0.45)";
+        ctx.beginPath();
+        (ctx as CanvasRenderingContext2D).roundRect?.(hx - w / 2, ly - 9, w, 18, 9);
+        ctx.fill();
+        ctx.fillStyle = s.isPlayer ? "#fde047" : "#ffffff";
+        ctx.fillText(label, hx, ly);
+      }
+
       // flag keychain on tail
       if (s.flag && s.segments.length > 4) {
         const tail = s.segments[s.segments.length - 1];
@@ -609,7 +711,7 @@ function Game() {
       }
       st.player.boosting = st.boost;
 
-      for (const e of st.enemies) aiSteer(e);
+      for (const e of st.enemies) aiSteer(e, dt);
       updateSnake(st.player, dt);
       for (const e of st.enemies) updateSnake(e, dt);
 
@@ -627,15 +729,29 @@ function Game() {
       st.cam.x += (head.x - st.cam.x) * 0.15;
       st.cam.y += (head.y - st.cam.y) * 0.15;
 
+      // Red danger zone OUTSIDE the arena boundary
+      ctx.fillStyle = "#7f1d1d";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const offX = canvas.width / 2 - st.cam.x;
+      const offY = canvas.height / 2 - st.cam.y;
+      // clip playfield fill inside arena
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(offX, offY, mapSize, mapSize);
+      ctx.clip();
       ctx.fillStyle = "#4fa347";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       drawGrid(st.cam);
+      ctx.restore();
 
-      const offX = canvas.width / 2 - st.cam.x;
-      const offY = canvas.height / 2 - st.cam.y;
-      ctx.strokeStyle = "rgba(20,60,20,0.8)";
-      ctx.lineWidth = 6;
+      // pulsing red danger border
+      const borderPulse = 0.6 + Math.sin(performance.now() / 250) * 0.25;
+      ctx.strokeStyle = `rgba(239, 68, 68, ${borderPulse})`;
+      ctx.lineWidth = 10;
       ctx.strokeRect(offX, offY, mapSize, mapSize);
+      ctx.strokeStyle = "rgba(127,29,29,0.9)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(offX - 5, offY - 5, mapSize + 10, mapSize + 10);
 
       // obstacles
       for (const o of obstacles) {
@@ -919,12 +1035,16 @@ function Game() {
         <>
           {/* Top players board — top-right, small, transparent */}
           <div className="pointer-events-none absolute right-3 top-3 rounded-xl bg-black/25 px-3 py-2 text-[10px] shadow-md ring-1 ring-white/10 backdrop-blur-md">
-            <div className="mb-1 text-[9px] font-black tracking-widest text-white/80">TOP PLAYERS</div>
+            <div className="mb-1 flex items-center justify-between gap-3 text-[9px] font-black tracking-widest text-white/80">
+              <span>🌍 {server.toUpperCase()}</span>
+              <span className="text-green-300">● LIVE</span>
+            </div>
             <div className="space-y-0.5 font-mono">
               {topPlayers.slice(0, 8).map((p, i) => (
-                <div key={p.name} className="flex items-center gap-2">
-                  <span className="w-5 text-yellow-300/90">#{i + 1}</span>
-                  <span className="w-14 truncate font-bold" style={{ color: p.color }}>{p.name}</span>
+                <div key={p.name + i} className="flex items-center gap-1.5">
+                  <span className="w-4 text-yellow-300/90">#{i + 1}</span>
+                  <span>{p.flag}</span>
+                  <span className="w-16 truncate font-bold" style={{ color: p.color }}>{p.name}</span>
                   <span className="ml-auto tabular-nums text-white/85">{p.score}</span>
                 </div>
               ))}
@@ -935,6 +1055,15 @@ function Game() {
                 <span className="ml-auto tabular-nums font-bold text-green-300">{score}</span>
               </div>
             </div>
+          </div>
+
+          {/* Live join feed — persistent world feel */}
+          <div className="pointer-events-none absolute right-3 top-40 flex flex-col gap-1">
+            {joinFeed.map((j) => (
+              <div key={j.id} className="rounded-full bg-black/40 px-3 py-1 text-[10px] font-bold text-white/90 ring-1 ring-white/10 backdrop-blur animate-in fade-in slide-in-from-right">
+                {j.text}
+              </div>
+            ))}
           </div>
 
           {/* Active powers */}
