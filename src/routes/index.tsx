@@ -382,11 +382,12 @@ function Game() {
     const mapSize = map.size;
     const obstacles = map.obstacles(mapSize);
 
-    const player = makeSnake(mapSize, true, skin.colors, skin.flag);
+    const player = makeSnake(mapSize, true, resolveColors(themeId, skinId), skin.flag);
     player.name = nickname.trim() || "You";
     const enemies: Snake[] = [];
     const enemyCount = mapSize < 3500 ? 12 : mapSize < 5500 ? 24 : 40;
-    for (let i = 0; i < enemyCount; i++) enemies.push(makeSnake(mapSize, false));
+    for (let i = 0; i < enemyCount; i++) enemies.push(makeSnake(mapSize, false, pickRandomColors()));
+
     const food: Food[] = [];
     const foodCount = Math.round((mapSize * mapSize) / 32000);
     const makeFood = (): Food => {
