@@ -421,11 +421,14 @@ function Game() {
       let d = s.targetAngle - s.angle;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
-      const turn = TURN_RATE;
+      // Bots are 60% noobier: slower turning + slower speed
+      const turn = s.isPlayer ? TURN_RATE : TURN_RATE * 0.4;
       s.angle += Math.max(-turn, Math.min(turn, d));
 
       const speedMult = s.powers.speed ? 1.35 : 1;
-      s.speed = (s.boosting && s.length > START_LEN ? BOOST_SPEED : BASE_SPEED) * speedMult;
+      const botSlow = s.isPlayer ? 1 : 0.72;
+      s.speed = (s.boosting && s.length > START_LEN ? BOOST_SPEED : BASE_SPEED) * speedMult * botSlow;
+
 
 
       const head = s.segments[0];
@@ -478,12 +481,12 @@ function Game() {
       s.ai.boostCd -= dt;
       const head = s.segments[0];
 
-      // 1. Threat avoidance: sense nearby enemy heads/bodies and steer away (+50% smarter)
+      // 1. Threat avoidance: noob bots barely notice threats
       let avoidX = 0, avoidY = 0, danger = 0;
-      const senseR = 180 + s.size * 4;
+      const senseR = 90 + s.size * 2; // was 180 + size*4
       for (const other of [player, ...enemies]) {
         if (other === s || !other.alive) continue;
-        for (let i = 0; i < other.segments.length; i += 3) {
+        for (let i = 0; i < other.segments.length; i += 6) {
           const seg = other.segments[i];
           const dx = head.x - seg.x;
           const dy = head.y - seg.y;
@@ -497,36 +500,37 @@ function Game() {
         }
       }
 
-      // 2. Prefer big food; weight by value/distance
+      // 2. Food: shorter sight, occasionally miss
       let best: Food | null = null;
       let bestScore = 0;
       for (const f of food) {
         const dx = f.x - head.x;
         const dy = f.y - head.y;
         const d = dx * dx + dy * dy;
-        if (d > 500 * 500) continue;
+        if (d > 260 * 260) continue;
         const score = f.value / (d + 100);
         if (score > bestScore) { bestScore = score; best = f; }
       }
 
-      if (danger > 0.00015) {
-        s.targetAngle = Math.atan2(avoidY, avoidX);
-        // opportunistic boost to escape
-        if (s.length > START_LEN + 15 && s.ai.boostCd <= 0) {
+      if (danger > 0.0006) {
+        // add wobble so avoidance is imprecise
+        s.targetAngle = Math.atan2(avoidY, avoidX) + rand(-0.4, 0.4);
+        // rarely boost
+        if (s.length > START_LEN + 25 && s.ai.boostCd <= 0 && Math.random() < 0.15) {
           s.boosting = true;
-          s.ai.boostCd = 1200;
+          s.ai.boostCd = 2500;
         }
-      } else if (best) {
-        s.targetAngle = Math.atan2(best.y - head.y, best.x - head.x);
+      } else if (best && Math.random() > 0.25) {
+        s.targetAngle = Math.atan2(best.y - head.y, best.x - head.x) + rand(-0.25, 0.25);
         s.boosting = false;
       } else if (s.ai.changeIn <= 0) {
         s.targetAngle = rand(-Math.PI, Math.PI);
-        s.ai.changeIn = 90;
+        s.ai.changeIn = 60 + Math.random() * 90;
         s.boosting = false;
       }
 
-      // hard wall avoidance
-      const margin = 260;
+      // wall avoidance kept (bots would insta-die otherwise) but with a late margin
+      const margin = 160;
       if (head.x < margin) s.targetAngle = 0;
       else if (head.x > mapSize - margin) s.targetAngle = Math.PI;
       if (head.y < margin) s.targetAngle = Math.PI / 2;
@@ -534,6 +538,7 @@ function Game() {
 
       if (s.boosting && s.length <= START_LEN + 5) s.boosting = false;
     };
+
 
     const eatCheck = (s: Snake) => {
       if (!s.alive) return;
@@ -1359,15 +1364,52 @@ function Game() {
             </button>
           </div>
 
-          {/* Title */}
+          {/* Title with wavy snake */}
           <div className="mt-8 flex flex-col items-center">
-            <div className="relative">
+            <div className="relative flex items-center justify-center" style={{ width: "min(90vw, 420px)", height: 140 }}>
+              <svg
+                viewBox="0 0 420 140"
+                className="absolute inset-0 h-full w-full"
+                preserveAspectRatio="xMidYMid meet"
+              >
+                <defs>
+                  <linearGradient id="snakeBody" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#0b1e3f" />
+                    <stop offset="50%" stopColor="#1e40af" />
+                    <stop offset="100%" stopColor="#ef4444" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M 10 70 Q 60 20 110 70 T 210 70 T 310 70 T 410 70"
+                  fill="none"
+                  stroke="url(#snakeBody)"
+                  strokeWidth="28"
+                  strokeLinecap="round"
+                  style={{ filter: "drop-shadow(0 4px 8px rgba(0,0,0,0.4))" }}
+                >
+                  <animate
+                    attributeName="d"
+                    dur="2.4s"
+                    repeatCount="indefinite"
+                    values="
+                      M 10 70 Q 60 20 110 70 T 210 70 T 310 70 T 410 70;
+                      M 10 70 Q 60 120 110 70 T 210 70 T 310 70 T 410 70;
+                      M 10 70 Q 60 20 110 70 T 210 70 T 310 70 T 410 70
+                    "
+                  />
+                </path>
+                {/* eye */}
+                <circle cx="404" cy="66" r="4" fill="#fff">
+                  <animate attributeName="cy" dur="2.4s" repeatCount="indefinite" values="66;66;66" />
+                </circle>
+                <circle cx="405" cy="66" r="2" fill="#000" />
+              </svg>
               <h1
-                className="text-6xl font-black italic tracking-tight sm:text-7xl"
+                className="relative z-10 text-5xl font-black italic tracking-tight sm:text-6xl md:text-7xl"
                 style={{
                   color: "#fbbf24",
                   WebkitTextStroke: "3px #000",
-                  textShadow: "0 6px 0 #000, 0 8px 20px rgba(0,0,0,0.4)",
+                  textShadow: "0 6px 0 #000, 0 8px 20px rgba(0,0,0,0.6)",
                 }}
               >
                 snake<span style={{ color: "#e879f9" }}>.io</span>
@@ -1377,6 +1419,7 @@ function Game() {
               Eat orbs, grow big, and slither past rivals!
             </p>
           </div>
+
 
           {/* Stats */}
           <div className="mt-4 grid w-full max-w-xs grid-cols-3 gap-2 text-center">
