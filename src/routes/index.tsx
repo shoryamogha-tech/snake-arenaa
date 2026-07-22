@@ -109,6 +109,37 @@ const SKINS: Skin[] = [
   { id: "kr", name: "Korea", flag: "🇰🇷", colors: ["#f8fafc", "#1e40af"] },
 ];
 
+type Theme = { id: string; name: string; colors: [string, string] };
+const THEMES: Theme[] = [
+  { id: "skin", name: "Skin Default", colors: ["#22d3ee", "#0ea5b7"] },
+  { id: "db-red", name: "Dark Blue / Red", colors: ["#1e3a8a", "#dc2626"] },
+  { id: "navy-crimson", name: "Navy / Crimson", colors: ["#0f172a", "#991b1b"] },
+  { id: "midnight-scarlet", name: "Midnight / Scarlet", colors: ["#172554", "#c2410c"] },
+  { id: "steel-blood", name: "Steel / Blood", colors: ["#1e40af", "#7f1d1d"] },
+  { id: "slate-ruby", name: "Slate / Ruby", colors: ["#334155", "#9f1239"] },
+  { id: "royal-wine", name: "Royal / Wine", colors: ["#312e81", "#881337"] },
+  { id: "denim-cherry", name: "Denim / Cherry", colors: ["#1d4ed8", "#be123c"] },
+];
+
+function resolveColors(themeId: string, skinId?: string): [string, string] {
+  const t = THEMES.find((x) => x.id === themeId);
+  if (t && t.id !== "skin") return t.colors;
+  if (skinId) {
+    const s = SKINS.find((x) => x.id === skinId);
+    if (s) return s.colors;
+  }
+  return COLORS[Math.floor(Math.random() * COLORS.length)];
+}
+function pickRandomColors(): [string, string] {
+  const roll = Math.random();
+  if (roll < 0.45) {
+    const t = THEMES[1 + Math.floor(Math.random() * (THEMES.length - 1))];
+    return t.colors;
+  }
+  return COLORS[Math.floor(Math.random() * COLORS.length)];
+}
+
+
 type MapDef = {
   id: string;
   name: string;
