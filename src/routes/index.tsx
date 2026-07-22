@@ -1364,57 +1364,18 @@ function Game() {
             </button>
           </div>
 
-          {/* Title with wavy snake */}
+          {/* Title */}
           <div className="mt-8 flex flex-col items-center">
-            <div className="relative flex items-center justify-center" style={{ width: "min(90vw, 420px)", height: 140 }}>
-              <svg
-                viewBox="0 0 420 140"
-                className="absolute inset-0 h-full w-full"
-                preserveAspectRatio="xMidYMid meet"
-              >
-                <defs>
-                  <linearGradient id="snakeBody" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#0b1e3f" />
-                    <stop offset="50%" stopColor="#1e40af" />
-                    <stop offset="100%" stopColor="#ef4444" />
-                  </linearGradient>
-                </defs>
-                <path
-                  d="M 10 70 Q 60 20 110 70 T 210 70 T 310 70 T 410 70"
-                  fill="none"
-                  stroke="url(#snakeBody)"
-                  strokeWidth="28"
-                  strokeLinecap="round"
-                  style={{ filter: "drop-shadow(0 4px 8px rgba(0,0,0,0.4))" }}
-                >
-                  <animate
-                    attributeName="d"
-                    dur="2.4s"
-                    repeatCount="indefinite"
-                    values="
-                      M 10 70 Q 60 20 110 70 T 210 70 T 310 70 T 410 70;
-                      M 10 70 Q 60 120 110 70 T 210 70 T 310 70 T 410 70;
-                      M 10 70 Q 60 20 110 70 T 210 70 T 310 70 T 410 70
-                    "
-                  />
-                </path>
-                {/* eye */}
-                <circle cx="404" cy="66" r="4" fill="#fff">
-                  <animate attributeName="cy" dur="2.4s" repeatCount="indefinite" values="66;66;66" />
-                </circle>
-                <circle cx="405" cy="66" r="2" fill="#000" />
-              </svg>
-              <h1
-                className="relative z-10 text-5xl font-black italic tracking-tight sm:text-6xl md:text-7xl"
-                style={{
-                  color: "#fbbf24",
-                  WebkitTextStroke: "3px #000",
-                  textShadow: "0 6px 0 #000, 0 8px 20px rgba(0,0,0,0.6)",
-                }}
-              >
-                snake<span style={{ color: "#e879f9" }}>.io</span>
-              </h1>
-            </div>
+            <h1
+              className="text-5xl font-black italic tracking-tight sm:text-6xl md:text-7xl"
+              style={{
+                color: "#fbbf24",
+                WebkitTextStroke: "3px #000",
+                textShadow: "0 6px 0 #000, 0 8px 20px rgba(0,0,0,0.6)",
+              }}
+            >
+              snake<span style={{ color: "#e879f9" }}>.io</span>
+            </h1>
             <p className="mt-3 max-w-xs text-center text-sm font-bold text-white/90 drop-shadow">
               Eat orbs, grow big, and slither past rivals!
             </p>
