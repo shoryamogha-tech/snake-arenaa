@@ -481,12 +481,12 @@ function Game() {
       s.ai.boostCd -= dt;
       const head = s.segments[0];
 
-      // 1. Threat avoidance: sense nearby enemy heads/bodies and steer away (+50% smarter)
+      // 1. Threat avoidance: noob bots barely notice threats
       let avoidX = 0, avoidY = 0, danger = 0;
-      const senseR = 180 + s.size * 4;
+      const senseR = 90 + s.size * 2; // was 180 + size*4
       for (const other of [player, ...enemies]) {
         if (other === s || !other.alive) continue;
-        for (let i = 0; i < other.segments.length; i += 3) {
+        for (let i = 0; i < other.segments.length; i += 6) {
           const seg = other.segments[i];
           const dx = head.x - seg.x;
           const dy = head.y - seg.y;
@@ -500,36 +500,37 @@ function Game() {
         }
       }
 
-      // 2. Prefer big food; weight by value/distance
+      // 2. Food: shorter sight, occasionally miss
       let best: Food | null = null;
       let bestScore = 0;
       for (const f of food) {
         const dx = f.x - head.x;
         const dy = f.y - head.y;
         const d = dx * dx + dy * dy;
-        if (d > 500 * 500) continue;
+        if (d > 260 * 260) continue;
         const score = f.value / (d + 100);
         if (score > bestScore) { bestScore = score; best = f; }
       }
 
-      if (danger > 0.00015) {
-        s.targetAngle = Math.atan2(avoidY, avoidX);
-        // opportunistic boost to escape
-        if (s.length > START_LEN + 15 && s.ai.boostCd <= 0) {
+      if (danger > 0.0006) {
+        // add wobble so avoidance is imprecise
+        s.targetAngle = Math.atan2(avoidY, avoidX) + rand(-0.4, 0.4);
+        // rarely boost
+        if (s.length > START_LEN + 25 && s.ai.boostCd <= 0 && Math.random() < 0.15) {
           s.boosting = true;
-          s.ai.boostCd = 1200;
+          s.ai.boostCd = 2500;
         }
-      } else if (best) {
-        s.targetAngle = Math.atan2(best.y - head.y, best.x - head.x);
+      } else if (best && Math.random() > 0.25) {
+        s.targetAngle = Math.atan2(best.y - head.y, best.x - head.x) + rand(-0.25, 0.25);
         s.boosting = false;
       } else if (s.ai.changeIn <= 0) {
         s.targetAngle = rand(-Math.PI, Math.PI);
-        s.ai.changeIn = 90;
+        s.ai.changeIn = 60 + Math.random() * 90;
         s.boosting = false;
       }
 
-      // hard wall avoidance
-      const margin = 260;
+      // wall avoidance kept (bots would insta-die otherwise) but with a late margin
+      const margin = 160;
       if (head.x < margin) s.targetAngle = 0;
       else if (head.x > mapSize - margin) s.targetAngle = Math.PI;
       if (head.y < margin) s.targetAngle = Math.PI / 2;
@@ -537,6 +538,7 @@ function Game() {
 
       if (s.boosting && s.length <= START_LEN + 5) s.boosting = false;
     };
+
 
     const eatCheck = (s: Snake) => {
       if (!s.alive) return;
