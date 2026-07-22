@@ -259,7 +259,12 @@ function Game() {
     if (typeof window === "undefined") return "cyan";
     return localStorage.getItem("slitherSkin") || "cyan";
   });
+  const [themeId, setThemeId] = useState<string>(() => {
+    if (typeof window === "undefined") return "skin";
+    return localStorage.getItem("slitherTheme") || "skin";
+  });
   const [mapId, setMapId] = useState<string>(() => {
+
     if (typeof window === "undefined") return "open";
     return localStorage.getItem("slitherMap") || "open";
   });
