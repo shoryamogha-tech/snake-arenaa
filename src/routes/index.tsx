@@ -109,6 +109,37 @@ const SKINS: Skin[] = [
   { id: "kr", name: "Korea", flag: "🇰🇷", colors: ["#f8fafc", "#1e40af"] },
 ];
 
+type Theme = { id: string; name: string; colors: [string, string] };
+const THEMES: Theme[] = [
+  { id: "skin", name: "Skin Default", colors: ["#22d3ee", "#0ea5b7"] },
+  { id: "db-red", name: "Dark Blue / Red", colors: ["#1e3a8a", "#dc2626"] },
+  { id: "navy-crimson", name: "Navy / Crimson", colors: ["#0f172a", "#991b1b"] },
+  { id: "midnight-scarlet", name: "Midnight / Scarlet", colors: ["#172554", "#c2410c"] },
+  { id: "steel-blood", name: "Steel / Blood", colors: ["#1e40af", "#7f1d1d"] },
+  { id: "slate-ruby", name: "Slate / Ruby", colors: ["#334155", "#9f1239"] },
+  { id: "royal-wine", name: "Royal / Wine", colors: ["#312e81", "#881337"] },
+  { id: "denim-cherry", name: "Denim / Cherry", colors: ["#1d4ed8", "#be123c"] },
+];
+
+function resolveColors(themeId: string, skinId?: string): [string, string] {
+  const t = THEMES.find((x) => x.id === themeId);
+  if (t && t.id !== "skin") return t.colors;
+  if (skinId) {
+    const s = SKINS.find((x) => x.id === skinId);
+    if (s) return s.colors;
+  }
+  return COLORS[Math.floor(Math.random() * COLORS.length)];
+}
+function pickRandomColors(): [string, string] {
+  const roll = Math.random();
+  if (roll < 0.45) {
+    const t = THEMES[1 + Math.floor(Math.random() * (THEMES.length - 1))];
+    return t.colors;
+  }
+  return COLORS[Math.floor(Math.random() * COLORS.length)];
+}
+
+
 type MapDef = {
   id: string;
   name: string;
@@ -228,7 +259,12 @@ function Game() {
     if (typeof window === "undefined") return "cyan";
     return localStorage.getItem("slitherSkin") || "cyan";
   });
+  const [themeId, setThemeId] = useState<string>(() => {
+    if (typeof window === "undefined") return "skin";
+    return localStorage.getItem("slitherTheme") || "skin";
+  });
   const [mapId, setMapId] = useState<string>(() => {
+
     if (typeof window === "undefined") return "open";
     return localStorage.getItem("slitherMap") || "open";
   });
@@ -346,11 +382,12 @@ function Game() {
     const mapSize = map.size;
     const obstacles = map.obstacles(mapSize);
 
-    const player = makeSnake(mapSize, true, skin.colors, skin.flag);
+    const player = makeSnake(mapSize, true, resolveColors(themeId, skinId), skin.flag);
     player.name = nickname.trim() || "You";
     const enemies: Snake[] = [];
     const enemyCount = mapSize < 3500 ? 12 : mapSize < 5500 ? 24 : 40;
-    for (let i = 0; i < enemyCount; i++) enemies.push(makeSnake(mapSize, false));
+    for (let i = 0; i < enemyCount; i++) enemies.push(makeSnake(mapSize, false, pickRandomColors()));
+
     const food: Food[] = [];
     const foodCount = Math.round((mapSize * mapSize) / 32000);
     const makeFood = (): Food => {
