@@ -38,6 +38,7 @@ type Snake = {
   powers: Partial<Record<PowerType, number>>; // ms remaining
   flag?: string;
   name?: string;
+  avatar?: string;
 };
 type Food = { x: number; y: number; r: number; color: string; value: number };
 type PowerUp = { x: number; y: number; type: PowerType };
@@ -107,6 +108,48 @@ const SKINS: Skin[] = [
   { id: "za", name: "S. Africa", flag: "🇿🇦", colors: ["#16a34a", "#f59e0b"] },
   { id: "mx", name: "Mexico", flag: "🇲🇽", colors: ["#16a34a", "#dc2626"] },
   { id: "kr", name: "Korea", flag: "🇰🇷", colors: ["#f8fafc", "#1e40af"] },
+];
+
+// Popular emoji avatars (worn on the snake's face). Includes skulls & popular faces.
+const AVATARS: { id: string; emoji: string; label: string }[] = [
+  { id: "none", emoji: "", label: "None" },
+  { id: "skull", emoji: "💀", label: "Skull" },
+  { id: "skull-bones", emoji: "☠️", label: "Skull & Bones" },
+  { id: "ghost", emoji: "👻", label: "Ghost" },
+  { id: "devil", emoji: "😈", label: "Devil" },
+  { id: "demon", emoji: "👹", label: "Demon" },
+  { id: "ogre", emoji: "👺", label: "Ogre" },
+  { id: "alien", emoji: "👽", label: "Alien" },
+  { id: "robot", emoji: "🤖", label: "Robot" },
+  { id: "clown", emoji: "🤡", label: "Clown" },
+  { id: "poop", emoji: "💩", label: "Poop" },
+  { id: "fire", emoji: "🔥", label: "Fire" },
+  { id: "star", emoji: "⭐", label: "Star" },
+  { id: "crown", emoji: "👑", label: "Crown" },
+  { id: "heart", emoji: "❤️", label: "Heart" },
+  { id: "cool", emoji: "😎", label: "Cool" },
+  { id: "smile", emoji: "😀", label: "Smile" },
+  { id: "laugh", emoji: "😂", label: "Laugh" },
+  { id: "wink", emoji: "😉", label: "Wink" },
+  { id: "love", emoji: "😍", label: "Love" },
+  { id: "tongue", emoji: "😜", label: "Tongue" },
+  { id: "angry", emoji: "😡", label: "Angry" },
+  { id: "cry", emoji: "😭", label: "Cry" },
+  { id: "sleep", emoji: "😴", label: "Sleep" },
+  { id: "money", emoji: "🤑", label: "Money" },
+  { id: "nerd", emoji: "🤓", label: "Nerd" },
+  { id: "mask", emoji: "😷", label: "Mask" },
+  { id: "vomit", emoji: "🤮", label: "Sick" },
+  { id: "explode", emoji: "🤯", label: "Mind Blown" },
+  { id: "ninja", emoji: "🥷", label: "Ninja" },
+  { id: "zombie", emoji: "🧟", label: "Zombie" },
+  { id: "vampire", emoji: "🧛", label: "Vampire" },
+  { id: "wizard", emoji: "🧙", label: "Wizard" },
+  { id: "dragon", emoji: "🐲", label: "Dragon" },
+  { id: "lion", emoji: "🦁", label: "Lion" },
+  { id: "tiger", emoji: "🐯", label: "Tiger" },
+  { id: "unicorn", emoji: "🦄", label: "Unicorn" },
+  { id: "pumpkin", emoji: "🎃", label: "Pumpkin" },
 ];
 
 type Theme = { id: string; name: string; colors: [string, string] };
@@ -241,6 +284,7 @@ function Game() {
   const [dead, setDead] = useState(false);
   const [started, setStarted] = useState(false);
   const [showSkins, setShowSkins] = useState(false);
+  const [skinsTab, setSkinsTab] = useState<"THEMES" | "SKINS" | "EFFECTS" | "AVATARS">("SKINS");
   const [showSettings, setShowSettings] = useState(false);
   const [nickname, setNickname] = useState<string>(() => {
     if (typeof window === "undefined") return "";
@@ -262,6 +306,10 @@ function Game() {
   const [themeId, setThemeId] = useState<string>(() => {
     if (typeof window === "undefined") return "skin";
     return localStorage.getItem("slitherTheme") || "skin";
+  });
+  const [avatarId, setAvatarId] = useState<string>(() => {
+    if (typeof window === "undefined") return "none";
+    return localStorage.getItem("slitherAvatar") || "none";
   });
   const [mapId, setMapId] = useState<string>(() => {
 
@@ -384,6 +432,8 @@ function Game() {
 
     const player = makeSnake(mapSize, true, resolveColors(themeId, skinId), skin.flag);
     player.name = nickname.trim() || "You";
+    const av = AVATARS.find((a) => a.id === avatarId);
+    if (av && av.emoji) player.avatar = av.emoji;
     const enemies: Snake[] = [];
     const enemyCount = mapSize < 3500 ? 12 : mapSize < 5500 ? 24 : 40;
     for (let i = 0; i < enemyCount; i++) enemies.push(makeSnake(mapSize, false, pickRandomColors()));
@@ -734,6 +784,14 @@ function Game() {
         );
         ctx.fill();
       }
+
+      // avatar emoji worn on the snake's face
+      if (s.avatar) {
+        ctx.font = `${Math.round(s.size * 2.1)}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(s.avatar, hx + Math.cos(s.angle) * s.size * 0.2, hy + Math.sin(s.angle) * s.size * 0.2);
+      }
     };
 
     let last = performance.now();
@@ -1008,7 +1066,7 @@ function Game() {
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [started, skinId, mapId]);
+  }, [started, skinId, mapId, avatarId, themeId]);
 
   // touch joystick
   const joyRef = useRef<HTMLDivElement>(null);
@@ -1286,71 +1344,119 @@ function Game() {
       {showSkins && !started && (
         <div className="absolute inset-0 z-30 flex flex-col overflow-y-auto bg-gradient-to-b from-[#7fc94a] to-[#4fa347] p-4">
           <div className="mb-4 grid grid-cols-4 gap-2">
-            {[
-              { icon: "🎨", label: "THEMES" },
-              { icon: "🐍", label: "SKINS" },
-              { icon: "✨", label: "EFFECTS" },
-              { icon: "😊", label: "AVATARS" },
-            ].map((tab, i) => (
-              <div
-                key={tab.label}
-                className={`flex flex-col items-center rounded-2xl border-2 border-[#2b6b23] p-2 shadow-[0_3px_0_#2b6b23] ${
-                  i === 1 ? "bg-[#7fc94a]" : "bg-[#5cb340]"
-                }`}
-              >
-                <div className="text-2xl">{tab.icon}</div>
-                <div className="text-[10px] font-black text-white">{tab.label}</div>
-              </div>
-            ))}
+            {([
+              { icon: "🎨", label: "THEMES" as const },
+              { icon: "🐍", label: "SKINS" as const },
+              { icon: "✨", label: "EFFECTS" as const },
+              { icon: "😊", label: "AVATARS" as const },
+            ]).map((tab) => {
+              const active = skinsTab === tab.label;
+              return (
+                <button
+                  key={tab.label}
+                  onClick={() => setSkinsTab(tab.label)}
+                  className={`flex flex-col items-center rounded-2xl border-2 border-[#2b6b23] p-2 shadow-[0_3px_0_#2b6b23] ${
+                    active ? "bg-[#7fc94a]" : "bg-[#5cb340]"
+                  }`}
+                >
+                  <div className="text-2xl">{tab.icon}</div>
+                  <div className="text-[10px] font-black text-white">{tab.label}</div>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="rounded-3xl bg-[#5cb340] p-4 shadow-inner ring-4 ring-[#2b6b23]">
-            <h2 className="mb-3 text-center text-lg font-black text-white drop-shadow">
-              🌿 CHOOSE YOUR CREATURE 🌿
-            </h2>
-            <div className="space-y-2">
-              {SKINS.map((s) => {
-                const selected = skinId === s.id;
-                return (
-                  <button
-                    key={s.id}
-                    onClick={() => {
-                      setSkinId(s.id);
-                      try { localStorage.setItem("slitherSkin", s.id); } catch { /* ignore */ }
-                    }}
-                    className={`flex w-full items-center gap-3 rounded-2xl border-2 p-2 text-left transition ${
-                      selected ? "border-yellow-300 bg-white/20" : "border-transparent bg-white/5 hover:bg-white/10"
-                    }`}
-                  >
-                    {/* mini snake preview */}
-                    <div className="flex flex-1 items-center">
-                      {[...Array(9)].map((_, i) => (
-                        <div
-                          key={i}
-                          className="h-5 w-5 -ml-1.5 rounded-full ring-2 ring-black/20"
-                          style={{
-                            background: i % 2 === 0 ? s.colors[0] : s.colors[1],
-                            transform: `translateY(${Math.sin(i * 0.7) * 4}px)`,
-                          }}
-                        />
-                      ))}
-                      <div className="ml-1 flex h-6 w-6 items-center justify-center rounded-full bg-white text-xs">
-                        {s.flag}
-                      </div>
-                    </div>
-                    <span className="text-sm font-bold text-white">{s.name}</span>
-                    <div
-                      className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${
-                        selected ? "border-yellow-200 bg-green-500" : "border-white/60 bg-transparent"
+          {skinsTab === "SKINS" && (
+            <div className="rounded-3xl bg-[#5cb340] p-4 shadow-inner ring-4 ring-[#2b6b23]">
+              <h2 className="mb-3 text-center text-lg font-black text-white drop-shadow">
+                🌿 CHOOSE YOUR CREATURE 🌿
+              </h2>
+              <div className="space-y-2">
+                {SKINS.map((s) => {
+                  const selected = skinId === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      onClick={() => {
+                        setSkinId(s.id);
+                        try { localStorage.setItem("slitherSkin", s.id); } catch { /* ignore */ }
+                      }}
+                      className={`flex w-full items-center gap-3 rounded-2xl border-2 p-2 text-left transition ${
+                        selected ? "border-yellow-300 bg-white/20" : "border-transparent bg-white/5 hover:bg-white/10"
                       }`}
                     >
-                      {selected && <span className="text-white">✓</span>}
-                    </div>
-                  </button>
-                );
-              })}
+                      <div className="flex flex-1 items-center">
+                        {[...Array(9)].map((_, i) => (
+                          <div
+                            key={i}
+                            className="h-5 w-5 -ml-1.5 rounded-full ring-2 ring-black/20"
+                            style={{
+                              background: i % 2 === 0 ? s.colors[0] : s.colors[1],
+                              transform: `translateY(${Math.sin(i * 0.7) * 4}px)`,
+                            }}
+                          />
+                        ))}
+                        <div className="ml-1 flex h-6 w-6 items-center justify-center rounded-full bg-white text-xs">
+                          {s.flag}
+                        </div>
+                      </div>
+                      <span className="text-sm font-bold text-white">{s.name}</span>
+                      <div
+                        className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${
+                          selected ? "border-yellow-200 bg-green-500" : "border-white/60 bg-transparent"
+                        }`}
+                      >
+                        {selected && <span className="text-white">✓</span>}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
+
+          {skinsTab === "AVATARS" && (
+            <div className="rounded-3xl bg-[#5cb340] p-4 shadow-inner ring-4 ring-[#2b6b23]">
+              <h2 className="mb-3 text-center text-lg font-black text-white drop-shadow">
+                💀 PICK YOUR FACE 💀
+              </h2>
+              <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
+                {AVATARS.map((a) => {
+                  const selected = avatarId === a.id;
+                  return (
+                    <button
+                      key={a.id}
+                      onClick={() => {
+                        setAvatarId(a.id);
+                        try { localStorage.setItem("slitherAvatar", a.id); } catch { /* ignore */ }
+                      }}
+                      className={`flex aspect-square flex-col items-center justify-center rounded-2xl border-2 text-3xl transition ${
+                        selected
+                          ? "border-yellow-300 bg-white/25 shadow-[0_0_0_3px_rgba(253,224,71,0.4)]"
+                          : "border-transparent bg-white/10 hover:bg-white/20"
+                      }`}
+                      title={a.label}
+                    >
+                      {a.emoji ? (
+                        <span>{a.emoji}</span>
+                      ) : (
+                        <span className="text-[10px] font-black text-white">NONE</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-3 text-center text-[11px] font-bold text-white/80">
+                Selected avatar is worn on your snake's face in game.
+              </p>
+            </div>
+          )}
+
+          {(skinsTab === "THEMES" || skinsTab === "EFFECTS") && (
+            <div className="rounded-3xl bg-[#5cb340] p-6 text-center shadow-inner ring-4 ring-[#2b6b23]">
+              <p className="text-sm font-black text-white/80">Coming soon ✨</p>
+            </div>
+          )}
 
           <button
             onClick={() => setShowSkins(false)}
@@ -1360,6 +1466,7 @@ function Game() {
           </button>
         </div>
       )}
+
 
       {/* Home screen */}
       {!started && !showSkins && (
