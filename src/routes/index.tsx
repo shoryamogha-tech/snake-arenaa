@@ -150,6 +150,38 @@ const AVATARS: { id: string; emoji: string; label: string }[] = [
   { id: "tiger", emoji: "🐯", label: "Tiger" },
   { id: "unicorn", emoji: "🦄", label: "Unicorn" },
   { id: "pumpkin", emoji: "🎃", label: "Pumpkin" },
+  { id: "goblin", emoji: "👺", label: "Goblin" },
+  { id: "imp", emoji: "😈", label: "Imp" },
+  { id: "cyclops", emoji: "👁️", label: "Cyclops" },
+  { id: "brain", emoji: "🧠", label: "Brain" },
+  { id: "eyes", emoji: "👀", label: "Eyes" },
+  { id: "tongue2", emoji: "👅", label: "Lick" },
+  { id: "kiss", emoji: "😘", label: "Kiss" },
+  { id: "smirk", emoji: "😏", label: "Smirk" },
+  { id: "evil", emoji: "🥸", label: "Disguise" },
+  { id: "cowboy", emoji: "🤠", label: "Cowboy" },
+  { id: "party", emoji: "🥳", label: "Party" },
+  { id: "hot", emoji: "🥵", label: "Melting" },
+  { id: "cold", emoji: "🥶", label: "Frozen" },
+  { id: "star2", emoji: "🤩", label: "Star Eyes" },
+  { id: "monocle", emoji: "🧐", label: "Monocle" },
+  { id: "angel", emoji: "😇", label: "Angel" },
+  { id: "shark", emoji: "🦈", label: "Shark" },
+  { id: "wolf", emoji: "🐺", label: "Wolf" },
+  { id: "bear", emoji: "🐻", label: "Bear" },
+  { id: "panda", emoji: "🐼", label: "Panda" },
+  { id: "fox", emoji: "🦊", label: "Fox" },
+  { id: "cat", emoji: "🐱", label: "Cat" },
+  { id: "octopus", emoji: "🐙", label: "Octopus" },
+  { id: "snake2", emoji: "🐍", label: "Snake" },
+  { id: "tRex", emoji: "🦖", label: "T-Rex" },
+  { id: "spider", emoji: "🕷️", label: "Spider" },
+  { id: "scorpion", emoji: "🦂", label: "Scorpion" },
+  { id: "bomb", emoji: "💣", label: "Bomb" },
+  { id: "boom", emoji: "💥", label: "Boom" },
+  { id: "lightning", emoji: "⚡", label: "Lightning" },
+  { id: "diamond", emoji: "💎", label: "Diamond" },
+  { id: "eye-magic", emoji: "🧿", label: "Evil Eye" },
 ];
 
 type Theme = { id: string; name: string; colors: [string, string] };
@@ -162,7 +194,44 @@ const THEMES: Theme[] = [
   { id: "slate-ruby", name: "Slate / Ruby", colors: ["#334155", "#9f1239"] },
   { id: "royal-wine", name: "Royal / Wine", colors: ["#312e81", "#881337"] },
   { id: "denim-cherry", name: "Denim / Cherry", colors: ["#1d4ed8", "#be123c"] },
+  // CRAZY high-graphics themes
+  { id: "neon-cyber", name: "⚡ Neon Cyber", colors: ["#22d3ee", "#f472b6"] },
+  { id: "toxic", name: "☢️ Toxic Waste", colors: ["#84cc16", "#22c55e"] },
+  { id: "lava", name: "🌋 Lava Flow", colors: ["#f97316", "#dc2626"] },
+  { id: "galaxy", name: "🌌 Galaxy", colors: ["#7c3aed", "#0ea5e9"] },
+  { id: "aurora", name: "🌠 Aurora", colors: ["#10b981", "#8b5cf6"] },
+  { id: "sunset", name: "🌇 Sunset", colors: ["#f59e0b", "#ec4899"] },
+  { id: "ice", name: "❄️ Ice Storm", colors: ["#67e8f9", "#818cf8"] },
+  { id: "gold", name: "🏆 Pure Gold", colors: ["#fde047", "#eab308"] },
+  { id: "hellfire", name: "🔥 Hellfire", colors: ["#dc2626", "#111827"] },
+  { id: "voidcore", name: "🕳️ Void Core", colors: ["#4c1d95", "#000000"] },
+  { id: "candy", name: "🍭 Candy Rush", colors: ["#f472b6", "#22d3ee"] },
+  { id: "ghost", name: "👻 Phantom", colors: ["#e5e7eb", "#6b7280"] },
 ];
+
+// EFFECTS — visual trails/auras rendered around the snake
+type EffectId = "none" | "fire" | "electric" | "rainbow" | "toxic" | "frost" | "shadow" | "cosmic" | "sparkle" | "bloodmoon";
+const EFFECTS: { id: EffectId; label: string; icon: string }[] = [
+  { id: "none", label: "None", icon: "🚫" },
+  { id: "fire", label: "Inferno", icon: "🔥" },
+  { id: "electric", label: "Electric", icon: "⚡" },
+  { id: "rainbow", label: "Rainbow", icon: "🌈" },
+  { id: "toxic", label: "Toxic", icon: "☢️" },
+  { id: "frost", label: "Frostbite", icon: "❄️" },
+  { id: "shadow", label: "Shadow", icon: "🕳️" },
+  { id: "cosmic", label: "Cosmic", icon: "🌌" },
+  { id: "sparkle", label: "Sparkle", icon: "✨" },
+  { id: "bloodmoon", label: "Blood Moon", icon: "🩸" },
+];
+
+// Effect particle
+type Particle = {
+  x: number; y: number; vx: number; vy: number;
+  life: number; maxLife: number; size: number; color: string;
+  shape?: "circle" | "star" | "spark";
+};
+
+
 
 function resolveColors(themeId: string, skinId?: string): [string, string] {
   const t = THEMES.find((x) => x.id === themeId);
@@ -310,6 +379,10 @@ function Game() {
   const [avatarId, setAvatarId] = useState<string>(() => {
     if (typeof window === "undefined") return "none";
     return localStorage.getItem("slitherAvatar") || "none";
+  });
+  const [effectId, setEffectId] = useState<EffectId>(() => {
+    if (typeof window === "undefined") return "none";
+    return (localStorage.getItem("slitherEffect") as EffectId) || "none";
   });
   const [mapId, setMapId] = useState<string>(() => {
 
@@ -462,6 +535,91 @@ function Game() {
       });
     };
     for (let i = 0; i < 6; i++) spawnPower();
+
+    // ---- Effect particle system (high-graphics trails/auras) ----
+    const particles: Particle[] = [];
+    const RAINBOW = ["#ef4444","#f97316","#fde047","#22c55e","#06b6d4","#6366f1","#a855f7"];
+    const emitEffect = (s: Snake, dt: number) => {
+      if (!s.alive || effectId === "none") return;
+      const h = s.segments[0];
+      const tail = s.segments[s.segments.length - 1];
+      const boostMul = s.boosting ? 2.2 : 1;
+      const count = Math.max(1, Math.round((dt / 16) * (effectId === "sparkle" ? 1 : 2) * boostMul));
+      for (let i = 0; i < count; i++) {
+        const seg = Math.random() < 0.35 ? tail : s.segments[Math.min(s.segments.length - 1, Math.floor(Math.random() * s.segments.length))];
+        const ang = Math.random() * Math.PI * 2;
+        const sp = 0.4 + Math.random() * 1.6;
+        let color = s.glow, size = 2 + Math.random() * 2, life = 500 + Math.random() * 400, shape: Particle["shape"] = "circle";
+        if (effectId === "fire") { color = ["#fde047","#f97316","#dc2626","#7f1d1d"][Math.floor(Math.random()*4)]; size = 3 + Math.random()*3; life = 400+Math.random()*300; }
+        else if (effectId === "electric") { color = Math.random()<0.5?"#67e8f9":"#e0f2fe"; size = 1 + Math.random()*2; life = 200+Math.random()*200; shape = "spark"; }
+        else if (effectId === "rainbow") { color = RAINBOW[Math.floor(Math.random()*RAINBOW.length)]; size = 3+Math.random()*2; life = 700+Math.random()*400; }
+        else if (effectId === "toxic") { color = ["#84cc16","#22c55e","#a3e635"][Math.floor(Math.random()*3)]; size = 3+Math.random()*3; life = 900+Math.random()*400; }
+        else if (effectId === "frost") { color = ["#e0f2fe","#67e8f9","#bae6fd"][Math.floor(Math.random()*3)]; size = 2+Math.random()*2; life = 700+Math.random()*400; shape = "star"; }
+        else if (effectId === "shadow") { color = ["#111827","#1f2937","#4c1d95"][Math.floor(Math.random()*3)]; size = 4+Math.random()*4; life = 900+Math.random()*400; }
+        else if (effectId === "cosmic") { color = ["#a855f7","#22d3ee","#f472b6","#fde047"][Math.floor(Math.random()*4)]; size = 2+Math.random()*2; life = 900+Math.random()*500; shape = "star"; }
+        else if (effectId === "sparkle") { color = ["#fde047","#ffffff","#fef3c7"][Math.floor(Math.random()*3)]; size = 2+Math.random()*2; life = 600+Math.random()*300; shape = "star"; }
+        else if (effectId === "bloodmoon") { color = ["#dc2626","#991b1b","#7f1d1d","#450a0a"][Math.floor(Math.random()*4)]; size = 3+Math.random()*3; life = 800+Math.random()*400; }
+        particles.push({
+          x: seg.x + Math.cos(ang)*4, y: seg.y + Math.sin(ang)*4,
+          vx: Math.cos(ang)*sp - (effectId === "shadow" ? 0 : Math.cos(s.angle)*0.5),
+          vy: Math.sin(ang)*sp - (effectId === "shadow" ? 0 : Math.sin(s.angle)*0.5),
+          life, maxLife: life, size, color, shape,
+        });
+      }
+      // Aura ring around head for certain effects
+      if (effectId === "fire" || effectId === "electric" || effectId === "cosmic" || effectId === "bloodmoon") {
+        for (let i = 0; i < 2; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = s.size * (1.2 + Math.random() * 0.8);
+          particles.push({
+            x: h.x + Math.cos(a)*r, y: h.y + Math.sin(a)*r,
+            vx: Math.cos(a)*0.3, vy: Math.sin(a)*0.3,
+            life: 300, maxLife: 300, size: 2 + Math.random()*2,
+            color: s.glow, shape: "circle",
+          });
+        }
+      }
+    };
+    const updateAndDrawParticles = (dt: number, cam: Vec) => {
+      const offX = canvas.width / 2 - cam.x;
+      const offY = canvas.height / 2 - cam.y;
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        p.x += p.vx * (dt / 16);
+        p.y += p.vy * (dt / 16);
+        p.vx *= 0.96; p.vy *= 0.96;
+        const alpha = Math.max(0, p.life / p.maxLife);
+        const px = p.x + offX, py = p.y + offY;
+        if (px < -20 || py < -20 || px > canvas.width + 20 || py > canvas.height + 20) continue;
+        ctx.globalAlpha = alpha;
+        ctx.shadowBlur = 12; ctx.shadowColor = p.color;
+        ctx.fillStyle = p.color;
+        if (p.shape === "star") {
+          ctx.beginPath();
+          for (let k = 0; k < 5; k++) {
+            const a = (k / 5) * Math.PI * 2 - Math.PI/2;
+            const r = k % 2 === 0 ? p.size * 1.6 : p.size * 0.7;
+            const x = px + Math.cos(a) * r; const y = py + Math.sin(a) * r;
+            if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.closePath(); ctx.fill();
+        } else if (p.shape === "spark") {
+          ctx.strokeStyle = p.color; ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(px - p.vx*2, py - p.vy*2);
+          ctx.lineTo(px + p.vx*2, py + p.vy*2);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(px, py, p.size * alpha, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+    };
+
 
     stateRef.current = {
       player,
@@ -899,6 +1057,10 @@ function Game() {
       }
       ctx.shadowBlur = 0;
 
+      // Emit effect particles (player only for perf)
+      emitEffect(st.player, dt);
+      updateAndDrawParticles(dt, st.cam);
+
       for (const e of st.enemies) drawSnake(e, st.cam);
       drawSnake(st.player, st.cam);
 
@@ -1066,7 +1228,7 @@ function Game() {
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [started, skinId, mapId, avatarId, themeId]);
+  }, [started, skinId, mapId, avatarId, themeId, effectId]);
 
   // touch joystick
   const joyRef = useRef<HTMLDivElement>(null);
@@ -1452,11 +1614,71 @@ function Game() {
             </div>
           )}
 
-          {(skinsTab === "THEMES" || skinsTab === "EFFECTS") && (
-            <div className="rounded-3xl bg-[#5cb340] p-6 text-center shadow-inner ring-4 ring-[#2b6b23]">
-              <p className="text-sm font-black text-white/80">Coming soon ✨</p>
+          {skinsTab === "THEMES" && (
+            <div className="rounded-3xl bg-[#5cb340] p-4 shadow-inner ring-4 ring-[#2b6b23]">
+              <h2 className="mb-3 text-center text-lg font-black text-white drop-shadow">
+                🎨 CHOOSE YOUR THEME 🎨
+              </h2>
+              <div className="grid grid-cols-2 gap-2">
+                {THEMES.map((t) => {
+                  const selected = themeId === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => {
+                        setThemeId(t.id);
+                        try { localStorage.setItem("slitherTheme", t.id); } catch { /* ignore */ }
+                      }}
+                      className={`flex items-center gap-2 rounded-2xl border-2 p-2 text-left transition ${
+                        selected ? "border-yellow-300 bg-white/25" : "border-transparent bg-white/10 hover:bg-white/20"
+                      }`}
+                    >
+                      <div
+                        className="h-8 w-8 shrink-0 rounded-full ring-2 ring-black/30"
+                        style={{ background: `linear-gradient(135deg, ${t.colors[0]}, ${t.colors[1]})`, boxShadow: `0 0 12px ${t.colors[1]}` }}
+                      />
+                      <span className="text-xs font-black text-white">{t.name}</span>
+                      {selected && <span className="ml-auto text-yellow-200">✓</span>}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
+
+          {skinsTab === "EFFECTS" && (
+            <div className="rounded-3xl bg-[#5cb340] p-4 shadow-inner ring-4 ring-[#2b6b23]">
+              <h2 className="mb-3 text-center text-lg font-black text-white drop-shadow">
+                ✨ CRAZY VISUAL EFFECTS ✨
+              </h2>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {EFFECTS.map((e) => {
+                  const selected = effectId === e.id;
+                  return (
+                    <button
+                      key={e.id}
+                      onClick={() => {
+                        setEffectId(e.id);
+                        try { localStorage.setItem("slitherEffect", e.id); } catch { /* ignore */ }
+                      }}
+                      className={`flex flex-col items-center rounded-2xl border-2 p-3 transition ${
+                        selected
+                          ? "border-yellow-300 bg-white/25 shadow-[0_0_20px_rgba(253,224,71,0.5)]"
+                          : "border-transparent bg-white/10 hover:bg-white/20"
+                      }`}
+                    >
+                      <div className="text-3xl">{e.icon}</div>
+                      <div className="mt-1 text-[11px] font-black text-white">{e.label}</div>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-3 text-center text-[11px] font-bold text-white/80">
+                Trails, sparks, and auras rendered around your snake in real time.
+              </p>
+            </div>
+          )}
+
 
           <button
             onClick={() => setShowSkins(false)}
