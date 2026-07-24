@@ -380,6 +380,10 @@ function Game() {
     if (typeof window === "undefined") return "none";
     return localStorage.getItem("slitherAvatar") || "none";
   });
+  const [effectId, setEffectId] = useState<EffectId>(() => {
+    if (typeof window === "undefined") return "none";
+    return (localStorage.getItem("slitherEffect") as EffectId) || "none";
+  });
   const [mapId, setMapId] = useState<string>(() => {
 
     if (typeof window === "undefined") return "open";
