@@ -431,6 +431,8 @@ function Game() {
 
     const player = makeSnake(mapSize, true, resolveColors(themeId, skinId), skin.flag);
     player.name = nickname.trim() || "You";
+    const av = AVATARS.find((a) => a.id === avatarId);
+    if (av && av.emoji) player.avatar = av.emoji;
     const enemies: Snake[] = [];
     const enemyCount = mapSize < 3500 ? 12 : mapSize < 5500 ? 24 : 40;
     for (let i = 0; i < enemyCount; i++) enemies.push(makeSnake(mapSize, false, pickRandomColors()));
