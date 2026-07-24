@@ -110,6 +110,48 @@ const SKINS: Skin[] = [
   { id: "kr", name: "Korea", flag: "🇰🇷", colors: ["#f8fafc", "#1e40af"] },
 ];
 
+// Popular emoji avatars (worn on the snake's face). Includes skulls & popular faces.
+const AVATARS: { id: string; emoji: string; label: string }[] = [
+  { id: "none", emoji: "", label: "None" },
+  { id: "skull", emoji: "💀", label: "Skull" },
+  { id: "skull-bones", emoji: "☠️", label: "Skull & Bones" },
+  { id: "ghost", emoji: "👻", label: "Ghost" },
+  { id: "devil", emoji: "😈", label: "Devil" },
+  { id: "demon", emoji: "👹", label: "Demon" },
+  { id: "ogre", emoji: "👺", label: "Ogre" },
+  { id: "alien", emoji: "👽", label: "Alien" },
+  { id: "robot", emoji: "🤖", label: "Robot" },
+  { id: "clown", emoji: "🤡", label: "Clown" },
+  { id: "poop", emoji: "💩", label: "Poop" },
+  { id: "fire", emoji: "🔥", label: "Fire" },
+  { id: "star", emoji: "⭐", label: "Star" },
+  { id: "crown", emoji: "👑", label: "Crown" },
+  { id: "heart", emoji: "❤️", label: "Heart" },
+  { id: "cool", emoji: "😎", label: "Cool" },
+  { id: "smile", emoji: "😀", label: "Smile" },
+  { id: "laugh", emoji: "😂", label: "Laugh" },
+  { id: "wink", emoji: "😉", label: "Wink" },
+  { id: "love", emoji: "😍", label: "Love" },
+  { id: "tongue", emoji: "😜", label: "Tongue" },
+  { id: "angry", emoji: "😡", label: "Angry" },
+  { id: "cry", emoji: "😭", label: "Cry" },
+  { id: "sleep", emoji: "😴", label: "Sleep" },
+  { id: "money", emoji: "🤑", label: "Money" },
+  { id: "nerd", emoji: "🤓", label: "Nerd" },
+  { id: "mask", emoji: "😷", label: "Mask" },
+  { id: "vomit", emoji: "🤮", label: "Sick" },
+  { id: "explode", emoji: "🤯", label: "Mind Blown" },
+  { id: "ninja", emoji: "🥷", label: "Ninja" },
+  { id: "zombie", emoji: "🧟", label: "Zombie" },
+  { id: "vampire", emoji: "🧛", label: "Vampire" },
+  { id: "wizard", emoji: "🧙", label: "Wizard" },
+  { id: "dragon", emoji: "🐲", label: "Dragon" },
+  { id: "lion", emoji: "🦁", label: "Lion" },
+  { id: "tiger", emoji: "🐯", label: "Tiger" },
+  { id: "unicorn", emoji: "🦄", label: "Unicorn" },
+  { id: "pumpkin", emoji: "🎃", label: "Pumpkin" },
+];
+
 type Theme = { id: string; name: string; colors: [string, string] };
 const THEMES: Theme[] = [
   { id: "skin", name: "Skin Default", colors: ["#22d3ee", "#0ea5b7"] },
