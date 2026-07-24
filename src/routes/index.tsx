@@ -783,6 +783,14 @@ function Game() {
         );
         ctx.fill();
       }
+
+      // avatar emoji worn on the snake's face
+      if (s.avatar) {
+        ctx.font = `${Math.round(s.size * 2.1)}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(s.avatar, hx + Math.cos(s.angle) * s.size * 0.2, hy + Math.sin(s.angle) * s.size * 0.2);
+      }
     };
 
     let last = performance.now();
