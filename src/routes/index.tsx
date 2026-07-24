@@ -306,6 +306,10 @@ function Game() {
     if (typeof window === "undefined") return "skin";
     return localStorage.getItem("slitherTheme") || "skin";
   });
+  const [avatarId, setAvatarId] = useState<string>(() => {
+    if (typeof window === "undefined") return "none";
+    return localStorage.getItem("slitherAvatar") || "none";
+  });
   const [mapId, setMapId] = useState<string>(() => {
 
     if (typeof window === "undefined") return "open";
