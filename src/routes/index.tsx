@@ -1614,11 +1614,71 @@ function Game() {
             </div>
           )}
 
-          {(skinsTab === "THEMES" || skinsTab === "EFFECTS") && (
-            <div className="rounded-3xl bg-[#5cb340] p-6 text-center shadow-inner ring-4 ring-[#2b6b23]">
-              <p className="text-sm font-black text-white/80">Coming soon ✨</p>
+          {skinsTab === "THEMES" && (
+            <div className="rounded-3xl bg-[#5cb340] p-4 shadow-inner ring-4 ring-[#2b6b23]">
+              <h2 className="mb-3 text-center text-lg font-black text-white drop-shadow">
+                🎨 CHOOSE YOUR THEME 🎨
+              </h2>
+              <div className="grid grid-cols-2 gap-2">
+                {THEMES.map((t) => {
+                  const selected = themeId === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => {
+                        setThemeId(t.id);
+                        try { localStorage.setItem("slitherTheme", t.id); } catch { /* ignore */ }
+                      }}
+                      className={`flex items-center gap-2 rounded-2xl border-2 p-2 text-left transition ${
+                        selected ? "border-yellow-300 bg-white/25" : "border-transparent bg-white/10 hover:bg-white/20"
+                      }`}
+                    >
+                      <div
+                        className="h-8 w-8 shrink-0 rounded-full ring-2 ring-black/30"
+                        style={{ background: `linear-gradient(135deg, ${t.colors[0]}, ${t.colors[1]})`, boxShadow: `0 0 12px ${t.colors[1]}` }}
+                      />
+                      <span className="text-xs font-black text-white">{t.name}</span>
+                      {selected && <span className="ml-auto text-yellow-200">✓</span>}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
+
+          {skinsTab === "EFFECTS" && (
+            <div className="rounded-3xl bg-[#5cb340] p-4 shadow-inner ring-4 ring-[#2b6b23]">
+              <h2 className="mb-3 text-center text-lg font-black text-white drop-shadow">
+                ✨ CRAZY VISUAL EFFECTS ✨
+              </h2>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {EFFECTS.map((e) => {
+                  const selected = effectId === e.id;
+                  return (
+                    <button
+                      key={e.id}
+                      onClick={() => {
+                        setEffectId(e.id);
+                        try { localStorage.setItem("slitherEffect", e.id); } catch { /* ignore */ }
+                      }}
+                      className={`flex flex-col items-center rounded-2xl border-2 p-3 transition ${
+                        selected
+                          ? "border-yellow-300 bg-white/25 shadow-[0_0_20px_rgba(253,224,71,0.5)]"
+                          : "border-transparent bg-white/10 hover:bg-white/20"
+                      }`}
+                    >
+                      <div className="text-3xl">{e.icon}</div>
+                      <div className="mt-1 text-[11px] font-black text-white">{e.label}</div>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-3 text-center text-[11px] font-bold text-white/80">
+                Trails, sparks, and auras rendered around your snake in real time.
+              </p>
+            </div>
+          )}
+
 
           <button
             onClick={() => setShowSkins(false)}
