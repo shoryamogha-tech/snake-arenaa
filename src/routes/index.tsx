@@ -38,6 +38,7 @@ type Snake = {
   powers: Partial<Record<PowerType, number>>; // ms remaining
   flag?: string;
   name?: string;
+  avatar?: string;
 };
 type Food = { x: number; y: number; r: number; color: string; value: number };
 type PowerUp = { x: number; y: number; type: PowerType };
