@@ -284,6 +284,7 @@ function Game() {
   const [dead, setDead] = useState(false);
   const [started, setStarted] = useState(false);
   const [showSkins, setShowSkins] = useState(false);
+  const [skinsTab, setSkinsTab] = useState<"THEMES" | "SKINS" | "EFFECTS" | "AVATARS">("SKINS");
   const [showSettings, setShowSettings] = useState(false);
   const [nickname, setNickname] = useState<string>(() => {
     if (typeof window === "undefined") return "";
