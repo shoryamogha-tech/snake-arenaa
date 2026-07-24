@@ -1057,7 +1057,7 @@ function Game() {
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [started, skinId, mapId]);
+  }, [started, skinId, mapId, avatarId, themeId]);
 
   // touch joystick
   const joyRef = useRef<HTMLDivElement>(null);
