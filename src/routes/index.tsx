@@ -194,9 +194,42 @@ const THEMES: Theme[] = [
   { id: "slate-ruby", name: "Slate / Ruby", colors: ["#334155", "#9f1239"] },
   { id: "royal-wine", name: "Royal / Wine", colors: ["#312e81", "#881337"] },
   { id: "denim-cherry", name: "Denim / Cherry", colors: ["#1d4ed8", "#be123c"] },
+  // CRAZY high-graphics themes
+  { id: "neon-cyber", name: "⚡ Neon Cyber", colors: ["#22d3ee", "#f472b6"] },
+  { id: "toxic", name: "☢️ Toxic Waste", colors: ["#84cc16", "#22c55e"] },
+  { id: "lava", name: "🌋 Lava Flow", colors: ["#f97316", "#dc2626"] },
+  { id: "galaxy", name: "🌌 Galaxy", colors: ["#7c3aed", "#0ea5e9"] },
+  { id: "aurora", name: "🌠 Aurora", colors: ["#10b981", "#8b5cf6"] },
+  { id: "sunset", name: "🌇 Sunset", colors: ["#f59e0b", "#ec4899"] },
+  { id: "ice", name: "❄️ Ice Storm", colors: ["#67e8f9", "#818cf8"] },
+  { id: "gold", name: "🏆 Pure Gold", colors: ["#fde047", "#eab308"] },
+  { id: "hellfire", name: "🔥 Hellfire", colors: ["#dc2626", "#111827"] },
+  { id: "voidcore", name: "🕳️ Void Core", colors: ["#4c1d95", "#000000"] },
+  { id: "candy", name: "🍭 Candy Rush", colors: ["#f472b6", "#22d3ee"] },
+  { id: "ghost", name: "👻 Phantom", colors: ["#e5e7eb", "#6b7280"] },
 ];
 
-function resolveColors(themeId: string, skinId?: string): [string, string] {
+// EFFECTS — visual trails/auras rendered around the snake
+type EffectId = "none" | "fire" | "electric" | "rainbow" | "toxic" | "frost" | "shadow" | "cosmic" | "sparkle" | "bloodmoon";
+const EFFECTS: { id: EffectId; label: string; icon: string }[] = [
+  { id: "none", label: "None", icon: "🚫" },
+  { id: "fire", label: "Inferno", icon: "🔥" },
+  { id: "electric", label: "Electric", icon: "⚡" },
+  { id: "rainbow", label: "Rainbow", icon: "🌈" },
+  { id: "toxic", label: "Toxic", icon: "☢️" },
+  { id: "frost", label: "Frostbite", icon: "❄️" },
+  { id: "shadow", label: "Shadow", icon: "🕳️" },
+  { id: "cosmic", label: "Cosmic", icon: "🌌" },
+  { id: "sparkle", label: "Sparkle", icon: "✨" },
+  { id: "bloodmoon", label: "Blood Moon", icon: "🩸" },
+];
+
+// Effect particle
+type Particle = {
+  x: number; y: number; vx: number; vy: number;
+  life: number; maxLife: number; size: number; color: string;
+  shape?: "circle" | "star" | "spark";
+};
   const t = THEMES.find((x) => x.id === themeId);
   if (t && t.id !== "skin") return t.colors;
   if (skinId) {
