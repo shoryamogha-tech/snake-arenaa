@@ -1057,6 +1057,10 @@ function Game() {
       }
       ctx.shadowBlur = 0;
 
+      // Emit effect particles (player only for perf)
+      emitEffect(st.player, dt);
+      updateAndDrawParticles(dt, st.cam);
+
       for (const e of st.enemies) drawSnake(e, st.cam);
       drawSnake(st.player, st.cam);
 
