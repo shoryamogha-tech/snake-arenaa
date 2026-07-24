@@ -229,6 +229,9 @@ type Particle = {
   x: number; y: number; vx: number; vy: number;
   life: number; maxLife: number; size: number; color: string;
   shape?: "circle" | "star" | "spark";
+};
+
+
 
 function resolveColors(themeId: string, skinId?: string): [string, string] {
   const t = THEMES.find((x) => x.id === themeId);
