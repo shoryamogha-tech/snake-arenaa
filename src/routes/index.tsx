@@ -320,19 +320,21 @@ function makeSnake(mapSize: number, isPlayer: boolean, colors?: [string, string]
   };
 }
 
-type Stats = { best: number; longest: number; games: number };
+type Stats = { best: number; longest: number; games: number; mostKills: number };
 function loadStats(): Stats {
-  if (typeof window === "undefined") return { best: 0, longest: 0, games: 0 };
+  if (typeof window === "undefined") return { best: 0, longest: 0, games: 0, mostKills: 0 };
   try {
     return {
       best: Number(localStorage.getItem("slitherBest") || 0),
       longest: Number(localStorage.getItem("slitherLongest") || 0),
       games: Number(localStorage.getItem("slitherGames") || 0),
+      mostKills: Number(localStorage.getItem("slitherMostKills") || 0),
     };
   } catch {
-    return { best: 0, longest: 0, games: 0 };
+    return { best: 0, longest: 0, games: 0, mostKills: 0 };
   }
 }
+
 
 const POWER_COLORS: Record<PowerType, string> = {
   speed: "#fbbf24",
@@ -368,6 +370,8 @@ function Game() {
     return Number(localStorage.getItem("slitherMusic") ?? 50);
   });
   const [defeats, setDefeats] = useState(0);
+  const defeatsRef = useRef(0);
+
   const [skinId, setSkinId] = useState<string>(() => {
     if (typeof window === "undefined") return "cyan";
     return localStorage.getItem("slitherSkin") || "cyan";
@@ -876,8 +880,10 @@ function Game() {
                 s.alive = false;
                 dropFood(s);
                 if (other.isPlayer) {
-                  setDefeats((k) => k + 1);
+                  defeatsRef.current += 1;
+                  setDefeats(defeatsRef.current);
                   playSfxRef.current("kill");
+
                 } else if (s.isPlayer) {
                   playSfxRef.current("death");
                 }
@@ -1254,15 +1260,18 @@ function Game() {
           best: Math.max(prev.best, s),
           longest: Math.max(prev.longest, st.player.length),
           games: prev.games + 1,
+          mostKills: Math.max(prev.mostKills, defeatsRef.current),
         };
         try {
           localStorage.setItem("slitherBest", String(next.best));
           localStorage.setItem("slitherLongest", String(next.longest));
           localStorage.setItem("slitherGames", String(next.games));
+          localStorage.setItem("slitherMostKills", String(next.mostKills));
         } catch {
           /* ignore */
         }
         setStats(next);
+
         setDead(true);
         return;
       }
@@ -1327,12 +1336,15 @@ function Game() {
     setStarted(false);
     setActivePowers({});
     setDefeats(0);
+    defeatsRef.current = 0;
     setTimeout(() => setStarted(true), 50);
   };
   const startGame = () => {
     setDefeats(0);
+    defeatsRef.current = 0;
     setStarted(true);
   };
+
 
   const selectedSkin = SKINS.find((s) => s.id === skinId) ?? SKINS[0];
 
@@ -1799,7 +1811,7 @@ function Game() {
 
 
           {/* Stats */}
-          <div className="mt-4 grid w-full max-w-xs grid-cols-3 gap-2 text-center">
+          <div className="mt-4 grid w-full max-w-xs grid-cols-2 gap-2 text-center">
             <div className="rounded-xl bg-black/30 px-2 py-2 ring-2 ring-white/20">
               <div className="text-[9px] uppercase text-white/70">Best</div>
               <div className="text-lg font-black text-yellow-300">{stats.best}</div>
@@ -1809,10 +1821,15 @@ function Game() {
               <div className="text-lg font-black text-pink-300">{stats.longest}</div>
             </div>
             <div className="rounded-xl bg-black/30 px-2 py-2 ring-2 ring-white/20">
+              <div className="text-[9px] uppercase text-white/70">Most Kills</div>
+              <div className="text-lg font-black text-red-300">💀 {stats.mostKills}</div>
+            </div>
+            <div className="rounded-xl bg-black/30 px-2 py-2 ring-2 ring-white/20">
               <div className="text-[9px] uppercase text-white/70">Games</div>
               <div className="text-lg font-black text-cyan-300">{stats.games}</div>
             </div>
           </div>
+
 
           {/* Play buttons */}
           <button
