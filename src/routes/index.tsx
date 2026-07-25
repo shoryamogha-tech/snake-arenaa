@@ -598,8 +598,8 @@ function Game() {
         const px = p.x + offX, py = p.y + offY;
         if (px < -20 || py < -20 || px > canvas.width + 20 || py > canvas.height + 20) continue;
         ctx.globalAlpha = alpha;
-        ctx.shadowBlur = 12; ctx.shadowColor = p.color;
         ctx.fillStyle = p.color;
+
         if (p.shape === "star") {
           ctx.beginPath();
           for (let k = 0; k < 5; k++) {
