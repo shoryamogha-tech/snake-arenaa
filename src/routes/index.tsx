@@ -540,29 +540,28 @@ function Game() {
 
 
     const food: Food[] = [];
-    const foodCount = Math.round((mapSize * mapSize) / 32000);
+    // circle area is ~pi/4 of square, so reduce food count proportionally
+    const foodCount = Math.round(((Math.PI * arenaR * arenaR)) / 32000);
     const makeFood = (): Food => {
+      const p = randInArena(20);
       const roll = Math.random();
-      // 8% big orbs (worth 8, radius 10), 20% medium (worth 3, radius 7), rest small (worth 1)
       if (roll < 0.08) {
-        return { x: rand(0, mapSize), y: rand(0, mapSize), r: rand(9, 12), color: "#fde047", value: 8 };
+        return { x: p.x, y: p.y, r: rand(9, 12), color: "#fde047", value: 8 };
       }
       if (roll < 0.28) {
-        return { x: rand(0, mapSize), y: rand(0, mapSize), r: rand(6, 8), color: COLORS[Math.floor(Math.random() * COLORS.length)][0], value: 3 };
+        return { x: p.x, y: p.y, r: rand(6, 8), color: COLORS[Math.floor(Math.random() * COLORS.length)][0], value: 3 };
       }
-      return { x: rand(0, mapSize), y: rand(0, mapSize), r: rand(3, 5), color: COLORS[Math.floor(Math.random() * COLORS.length)][0], value: 1 };
+      return { x: p.x, y: p.y, r: rand(3, 5), color: COLORS[Math.floor(Math.random() * COLORS.length)][0], value: 1 };
     };
     for (let i = 0; i < foodCount; i++) food.push(makeFood());
     const powerups: PowerUp[] = [];
     const spawnPower = () => {
       const types: PowerType[] = ["speed", "magnet", "shield"];
-      powerups.push({
-        x: rand(100, mapSize - 100),
-        y: rand(100, mapSize - 100),
-        type: types[Math.floor(Math.random() * types.length)],
-      });
+      const p = randInArena(100);
+      powerups.push({ x: p.x, y: p.y, type: types[Math.floor(Math.random() * types.length)] });
     };
     for (let i = 0; i < 6; i++) spawnPower();
+
 
     // ---- Effect particle system (high-graphics trails/auras) ----
     const particles: Particle[] = [];
