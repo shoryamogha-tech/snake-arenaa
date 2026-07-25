@@ -1811,7 +1811,7 @@ function Game() {
 
 
           {/* Stats */}
-          <div className="mt-4 grid w-full max-w-xs grid-cols-3 gap-2 text-center">
+          <div className="mt-4 grid w-full max-w-xs grid-cols-2 gap-2 text-center">
             <div className="rounded-xl bg-black/30 px-2 py-2 ring-2 ring-white/20">
               <div className="text-[9px] uppercase text-white/70">Best</div>
               <div className="text-lg font-black text-yellow-300">{stats.best}</div>
@@ -1821,10 +1821,15 @@ function Game() {
               <div className="text-lg font-black text-pink-300">{stats.longest}</div>
             </div>
             <div className="rounded-xl bg-black/30 px-2 py-2 ring-2 ring-white/20">
+              <div className="text-[9px] uppercase text-white/70">Most Kills</div>
+              <div className="text-lg font-black text-red-300">💀 {stats.mostKills}</div>
+            </div>
+            <div className="rounded-xl bg-black/30 px-2 py-2 ring-2 ring-white/20">
               <div className="text-[9px] uppercase text-white/70">Games</div>
               <div className="text-lg font-black text-cyan-300">{stats.games}</div>
             </div>
           </div>
+
 
           {/* Play buttons */}
           <button
