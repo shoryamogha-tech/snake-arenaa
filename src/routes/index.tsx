@@ -501,50 +501,81 @@ function Game() {
     const map = MAPS.find((m) => m.id === mapId) ?? MAPS[0];
     const skin = SKINS.find((s) => s.id === skinId) ?? SKINS[0];
     const mapSize = map.size;
-    const obstacles = map.obstacles(mapSize);
+    const cxWorld = mapSize / 2;
+    const cyWorld = mapSize / 2;
+    const arenaR = mapSize / 2 - 40;
+    const inArena = (x: number, y: number, pad = 0) => {
+      const dx = x - cxWorld, dy = y - cyWorld;
+      const rr = arenaR - pad;
+      return dx * dx + dy * dy < rr * rr;
+    };
+    const randInArena = (pad = 40) => {
+      // rejection sample so spawns land inside the circle
+      for (let i = 0; i < 40; i++) {
+        const x = rand(pad, mapSize - pad);
+        const y = rand(pad, mapSize - pad);
+        if (inArena(x, y, pad)) return { x, y };
+      }
+      return { x: cxWorld, y: cyWorld };
+    };
+    const obstacles = map.obstacles(mapSize).filter((o) => inArena(o.x, o.y, o.r + 20));
 
+    const spawnPlayer = randInArena(300);
     const player = makeSnake(mapSize, true, resolveColors(themeId, skinId), skin.flag);
+    // re-place player inside circle
+    for (let i = 0; i < player.segments.length; i++) {
+      player.segments[i] = { x: spawnPlayer.x - i * SEG_SPACING, y: spawnPlayer.y };
+    }
     player.name = nickname.trim() || "You";
     const av = AVATARS.find((a) => a.id === avatarId);
     if (av && av.emoji) player.avatar = av.emoji;
     const enemies: Snake[] = [];
     const enemyCount = mapSize < 3500 ? 12 : mapSize < 5500 ? 24 : 40;
-    for (let i = 0; i < enemyCount; i++) enemies.push(makeSnake(mapSize, false, pickRandomColors()));
+    for (let i = 0; i < enemyCount; i++) {
+      const e = makeSnake(mapSize, false, pickRandomColors());
+      const sp = randInArena(200);
+      for (let k = 0; k < e.segments.length; k++) e.segments[k] = { x: sp.x - k * SEG_SPACING, y: sp.y };
+      enemies.push(e);
+    }
+
 
     const food: Food[] = [];
-    const foodCount = Math.round((mapSize * mapSize) / 32000);
+    // circle area is ~pi/4 of square, so reduce food count proportionally
+    const foodCount = Math.round(((Math.PI * arenaR * arenaR)) / 32000);
     const makeFood = (): Food => {
+      const p = randInArena(20);
       const roll = Math.random();
-      // 8% big orbs (worth 8, radius 10), 20% medium (worth 3, radius 7), rest small (worth 1)
       if (roll < 0.08) {
-        return { x: rand(0, mapSize), y: rand(0, mapSize), r: rand(9, 12), color: "#fde047", value: 8 };
+        return { x: p.x, y: p.y, r: rand(9, 12), color: "#fde047", value: 8 };
       }
       if (roll < 0.28) {
-        return { x: rand(0, mapSize), y: rand(0, mapSize), r: rand(6, 8), color: COLORS[Math.floor(Math.random() * COLORS.length)][0], value: 3 };
+        return { x: p.x, y: p.y, r: rand(6, 8), color: COLORS[Math.floor(Math.random() * COLORS.length)][0], value: 3 };
       }
-      return { x: rand(0, mapSize), y: rand(0, mapSize), r: rand(3, 5), color: COLORS[Math.floor(Math.random() * COLORS.length)][0], value: 1 };
+      return { x: p.x, y: p.y, r: rand(3, 5), color: COLORS[Math.floor(Math.random() * COLORS.length)][0], value: 1 };
     };
     for (let i = 0; i < foodCount; i++) food.push(makeFood());
     const powerups: PowerUp[] = [];
     const spawnPower = () => {
       const types: PowerType[] = ["speed", "magnet", "shield"];
-      powerups.push({
-        x: rand(100, mapSize - 100),
-        y: rand(100, mapSize - 100),
-        type: types[Math.floor(Math.random() * types.length)],
-      });
+      const p = randInArena(100);
+      powerups.push({ x: p.x, y: p.y, type: types[Math.floor(Math.random() * types.length)] });
     };
     for (let i = 0; i < 6; i++) spawnPower();
 
+
     // ---- Effect particle system (high-graphics trails/auras) ----
     const particles: Particle[] = [];
+    const MAX_PARTICLES = 260;
     const RAINBOW = ["#ef4444","#f97316","#fde047","#22c55e","#06b6d4","#6366f1","#a855f7"];
     const emitEffect = (s: Snake, dt: number) => {
       if (!s.alive || effectId === "none") return;
+      if (particles.length > MAX_PARTICLES) return;
       const h = s.segments[0];
       const tail = s.segments[s.segments.length - 1];
-      const boostMul = s.boosting ? 2.2 : 1;
-      const count = Math.max(1, Math.round((dt / 16) * (effectId === "sparkle" ? 1 : 2) * boostMul));
+      const boostMul = s.boosting ? 1.4 : 1;
+      // clamp dt so a long frame doesn't spawn a burst that snowballs the slowdown
+      const step = Math.min(dt, 40);
+      const count = Math.max(1, Math.round((step / 32) * boostMul));
       for (let i = 0; i < count; i++) {
         const seg = Math.random() < 0.35 ? tail : s.segments[Math.min(s.segments.length - 1, Math.floor(Math.random() * s.segments.length))];
         const ang = Math.random() * Math.PI * 2;
@@ -565,21 +596,21 @@ function Game() {
           vy: Math.sin(ang)*sp - (effectId === "shadow" ? 0 : Math.sin(s.angle)*0.5),
           life, maxLife: life, size, color, shape,
         });
+        if (particles.length > MAX_PARTICLES) break;
       }
-      // Aura ring around head for certain effects
-      if (effectId === "fire" || effectId === "electric" || effectId === "cosmic" || effectId === "bloodmoon") {
-        for (let i = 0; i < 2; i++) {
-          const a = Math.random() * Math.PI * 2;
-          const r = s.size * (1.2 + Math.random() * 0.8);
-          particles.push({
-            x: h.x + Math.cos(a)*r, y: h.y + Math.sin(a)*r,
-            vx: Math.cos(a)*0.3, vy: Math.sin(a)*0.3,
-            life: 300, maxLife: 300, size: 2 + Math.random()*2,
-            color: s.glow, shape: "circle",
-          });
-        }
+      // Aura ring around head for certain effects (thinned to 1 particle)
+      if ((effectId === "fire" || effectId === "electric" || effectId === "cosmic" || effectId === "bloodmoon") && particles.length < MAX_PARTICLES) {
+        const a = Math.random() * Math.PI * 2;
+        const r = s.size * (1.2 + Math.random() * 0.8);
+        particles.push({
+          x: h.x + Math.cos(a)*r, y: h.y + Math.sin(a)*r,
+          vx: Math.cos(a)*0.3, vy: Math.sin(a)*0.3,
+          life: 300, maxLife: 300, size: 2 + Math.random()*2,
+          color: s.glow, shape: "circle",
+        });
       }
     };
+
     const updateAndDrawParticles = (dt: number, cam: Vec) => {
       const offX = canvas.width / 2 - cam.x;
       const offY = canvas.height / 2 - cam.y;
@@ -594,8 +625,8 @@ function Game() {
         const px = p.x + offX, py = p.y + offY;
         if (px < -20 || py < -20 || px > canvas.width + 20 || py > canvas.height + 20) continue;
         ctx.globalAlpha = alpha;
-        ctx.shadowBlur = 12; ctx.shadowColor = p.color;
         ctx.fillStyle = p.color;
+
         if (p.shape === "star") {
           ctx.beginPath();
           for (let k = 0; k < 5; k++) {
@@ -690,17 +721,21 @@ function Game() {
         }
       }
 
-      if (nx < 0 || ny < 0 || nx > mapSize || ny > mapSize) {
-        if (s.powers.shield) {
-          // bounce back
-          s.angle += Math.PI;
-        } else {
-          s.alive = false;
-          dropFood(s);
-          if (s.isPlayer) playSfxRef.current("death");
-          return;
+      // circular boundary
+      {
+        const dx = nx - cxWorld, dy = ny - cyWorld;
+        if (dx * dx + dy * dy > arenaR * arenaR) {
+          if (s.powers.shield) {
+            s.angle = Math.atan2(cyWorld - ny, cxWorld - nx);
+          } else {
+            s.alive = false;
+            dropFood(s);
+            if (s.isPlayer) playSfxRef.current("death");
+            return;
+          }
         }
       }
+
 
       // obstacles
       for (const o of obstacles) {
@@ -774,15 +809,18 @@ function Game() {
         s.boosting = false;
       }
 
-      // wall avoidance kept (bots would insta-die otherwise) but with a late margin
-      const margin = 160;
-      if (head.x < margin) s.targetAngle = 0;
-      else if (head.x > mapSize - margin) s.targetAngle = Math.PI;
-      if (head.y < margin) s.targetAngle = Math.PI / 2;
-      else if (head.y > mapSize - margin) s.targetAngle = -Math.PI / 2;
+      // circular wall avoidance
+      {
+        const dx = head.x - cxWorld, dy = head.y - cyWorld;
+        const d = Math.hypot(dx, dy);
+        if (d > arenaR - 200) {
+          s.targetAngle = Math.atan2(-dy, -dx);
+        }
+      }
 
       if (s.boosting && s.length <= START_LEN + 5) s.boosting = false;
     };
+
 
 
     const eatCheck = (s: Snake) => {
@@ -978,7 +1016,12 @@ function Game() {
       collisionCheck();
 
       for (let i = 0; i < st.enemies.length; i++) {
-        if (!st.enemies[i].alive) st.enemies[i] = makeSnake(mapSize, false);
+        if (!st.enemies[i].alive) {
+          const e = makeSnake(mapSize, false);
+          const sp = randInArena(200);
+          for (let k = 0; k < e.segments.length; k++) e.segments[k] = { x: sp.x - k * SEG_SPACING, y: sp.y };
+          st.enemies[i] = e;
+        }
       }
       while (food.length < foodCount) food.push(makeFood());
       while (powerups.length < 6) spawnPower();
@@ -987,29 +1030,36 @@ function Game() {
       st.cam.x += (head.x - st.cam.x) * 0.15;
       st.cam.y += (head.y - st.cam.y) * 0.15;
 
-      // Red danger zone OUTSIDE the arena boundary
+      // Red danger zone OUTSIDE the circular arena
       ctx.fillStyle = "#7f1d1d";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       const offX = canvas.width / 2 - st.cam.x;
       const offY = canvas.height / 2 - st.cam.y;
-      // clip playfield fill inside arena
+      const ccx = cxWorld + offX;
+      const ccy = cyWorld + offY;
+      // clip playfield fill inside circular arena
       ctx.save();
       ctx.beginPath();
-      ctx.rect(offX, offY, mapSize, mapSize);
+      ctx.arc(ccx, ccy, arenaR, 0, Math.PI * 2);
       ctx.clip();
       ctx.fillStyle = "#4fa347";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       drawGrid(st.cam);
       ctx.restore();
 
-      // pulsing red danger border
+      // pulsing red danger border (circle)
       const borderPulse = 0.6 + Math.sin(performance.now() / 250) * 0.25;
       ctx.strokeStyle = `rgba(239, 68, 68, ${borderPulse})`;
       ctx.lineWidth = 10;
-      ctx.strokeRect(offX, offY, mapSize, mapSize);
+      ctx.beginPath();
+      ctx.arc(ccx, ccy, arenaR, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.strokeStyle = "rgba(127,29,29,0.9)";
       ctx.lineWidth = 2;
-      ctx.strokeRect(offX - 5, offY - 5, mapSize + 10, mapSize + 10);
+      ctx.beginPath();
+      ctx.arc(ccx, ccy, arenaR + 6, 0, Math.PI * 2);
+      ctx.stroke();
+
 
       // obstacles
       for (const o of obstacles) {
