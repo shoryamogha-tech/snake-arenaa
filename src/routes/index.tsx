@@ -809,15 +809,18 @@ function Game() {
         s.boosting = false;
       }
 
-      // wall avoidance kept (bots would insta-die otherwise) but with a late margin
-      const margin = 160;
-      if (head.x < margin) s.targetAngle = 0;
-      else if (head.x > mapSize - margin) s.targetAngle = Math.PI;
-      if (head.y < margin) s.targetAngle = Math.PI / 2;
-      else if (head.y > mapSize - margin) s.targetAngle = -Math.PI / 2;
+      // circular wall avoidance
+      {
+        const dx = head.x - cxWorld, dy = head.y - cyWorld;
+        const d = Math.hypot(dx, dy);
+        if (d > arenaR - 200) {
+          s.targetAngle = Math.atan2(-dy, -dx);
+        }
+      }
 
       if (s.boosting && s.length <= START_LEN + 5) s.boosting = false;
     };
+
 
 
     const eatCheck = (s: Snake) => {
