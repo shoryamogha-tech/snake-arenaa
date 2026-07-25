@@ -721,17 +721,21 @@ function Game() {
         }
       }
 
-      if (nx < 0 || ny < 0 || nx > mapSize || ny > mapSize) {
-        if (s.powers.shield) {
-          // bounce back
-          s.angle += Math.PI;
-        } else {
-          s.alive = false;
-          dropFood(s);
-          if (s.isPlayer) playSfxRef.current("death");
-          return;
+      // circular boundary
+      {
+        const dx = nx - cxWorld, dy = ny - cyWorld;
+        if (dx * dx + dy * dy > arenaR * arenaR) {
+          if (s.powers.shield) {
+            s.angle = Math.atan2(cyWorld - ny, cxWorld - nx);
+          } else {
+            s.alive = false;
+            dropFood(s);
+            if (s.isPlayer) playSfxRef.current("death");
+            return;
+          }
         }
       }
+
 
       // obstacles
       for (const o of obstacles) {
