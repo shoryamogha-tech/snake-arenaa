@@ -501,15 +501,43 @@ function Game() {
     const map = MAPS.find((m) => m.id === mapId) ?? MAPS[0];
     const skin = SKINS.find((s) => s.id === skinId) ?? SKINS[0];
     const mapSize = map.size;
-    const obstacles = map.obstacles(mapSize);
+    const cxWorld = mapSize / 2;
+    const cyWorld = mapSize / 2;
+    const arenaR = mapSize / 2 - 40;
+    const inArena = (x: number, y: number, pad = 0) => {
+      const dx = x - cxWorld, dy = y - cyWorld;
+      const rr = arenaR - pad;
+      return dx * dx + dy * dy < rr * rr;
+    };
+    const randInArena = (pad = 40) => {
+      // rejection sample so spawns land inside the circle
+      for (let i = 0; i < 40; i++) {
+        const x = rand(pad, mapSize - pad);
+        const y = rand(pad, mapSize - pad);
+        if (inArena(x, y, pad)) return { x, y };
+      }
+      return { x: cxWorld, y: cyWorld };
+    };
+    const obstacles = map.obstacles(mapSize).filter((o) => inArena(o.x, o.y, o.r + 20));
 
+    const spawnPlayer = randInArena(300);
     const player = makeSnake(mapSize, true, resolveColors(themeId, skinId), skin.flag);
+    // re-place player inside circle
+    for (let i = 0; i < player.segments.length; i++) {
+      player.segments[i] = { x: spawnPlayer.x - i * SEG_SPACING, y: spawnPlayer.y };
+    }
     player.name = nickname.trim() || "You";
     const av = AVATARS.find((a) => a.id === avatarId);
     if (av && av.emoji) player.avatar = av.emoji;
     const enemies: Snake[] = [];
     const enemyCount = mapSize < 3500 ? 12 : mapSize < 5500 ? 24 : 40;
-    for (let i = 0; i < enemyCount; i++) enemies.push(makeSnake(mapSize, false, pickRandomColors()));
+    for (let i = 0; i < enemyCount; i++) {
+      const e = makeSnake(mapSize, false, pickRandomColors());
+      const sp = randInArena(200);
+      for (let k = 0; k < e.segments.length; k++) e.segments[k] = { x: sp.x - k * SEG_SPACING, y: sp.y };
+      enemies.push(e);
+    }
+
 
     const food: Food[] = [];
     const foodCount = Math.round((mapSize * mapSize) / 32000);
