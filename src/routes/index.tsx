@@ -320,19 +320,21 @@ function makeSnake(mapSize: number, isPlayer: boolean, colors?: [string, string]
   };
 }
 
-type Stats = { best: number; longest: number; games: number };
+type Stats = { best: number; longest: number; games: number; mostKills: number };
 function loadStats(): Stats {
-  if (typeof window === "undefined") return { best: 0, longest: 0, games: 0 };
+  if (typeof window === "undefined") return { best: 0, longest: 0, games: 0, mostKills: 0 };
   try {
     return {
       best: Number(localStorage.getItem("slitherBest") || 0),
       longest: Number(localStorage.getItem("slitherLongest") || 0),
       games: Number(localStorage.getItem("slitherGames") || 0),
+      mostKills: Number(localStorage.getItem("slitherMostKills") || 0),
     };
   } catch {
-    return { best: 0, longest: 0, games: 0 };
+    return { best: 0, longest: 0, games: 0, mostKills: 0 };
   }
 }
+
 
 const POWER_COLORS: Record<PowerType, string> = {
   speed: "#fbbf24",
