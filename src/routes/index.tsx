@@ -370,6 +370,8 @@ function Game() {
     return Number(localStorage.getItem("slitherMusic") ?? 50);
   });
   const [defeats, setDefeats] = useState(0);
+  const defeatsRef = useRef(0);
+
   const [skinId, setSkinId] = useState<string>(() => {
     if (typeof window === "undefined") return "cyan";
     return localStorage.getItem("slitherSkin") || "cyan";
