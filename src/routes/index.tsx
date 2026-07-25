@@ -1260,15 +1260,18 @@ function Game() {
           best: Math.max(prev.best, s),
           longest: Math.max(prev.longest, st.player.length),
           games: prev.games + 1,
+          mostKills: Math.max(prev.mostKills, defeatsRef.current),
         };
         try {
           localStorage.setItem("slitherBest", String(next.best));
           localStorage.setItem("slitherLongest", String(next.longest));
           localStorage.setItem("slitherGames", String(next.games));
+          localStorage.setItem("slitherMostKills", String(next.mostKills));
         } catch {
           /* ignore */
         }
         setStats(next);
+
         setDead(true);
         return;
       }
