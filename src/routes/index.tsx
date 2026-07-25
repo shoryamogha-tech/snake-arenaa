@@ -538,13 +538,17 @@ function Game() {
 
     // ---- Effect particle system (high-graphics trails/auras) ----
     const particles: Particle[] = [];
+    const MAX_PARTICLES = 260;
     const RAINBOW = ["#ef4444","#f97316","#fde047","#22c55e","#06b6d4","#6366f1","#a855f7"];
     const emitEffect = (s: Snake, dt: number) => {
       if (!s.alive || effectId === "none") return;
+      if (particles.length > MAX_PARTICLES) return;
       const h = s.segments[0];
       const tail = s.segments[s.segments.length - 1];
-      const boostMul = s.boosting ? 2.2 : 1;
-      const count = Math.max(1, Math.round((dt / 16) * (effectId === "sparkle" ? 1 : 2) * boostMul));
+      const boostMul = s.boosting ? 1.4 : 1;
+      // clamp dt so a long frame doesn't spawn a burst that snowballs the slowdown
+      const step = Math.min(dt, 40);
+      const count = Math.max(1, Math.round((step / 32) * boostMul));
       for (let i = 0; i < count; i++) {
         const seg = Math.random() < 0.35 ? tail : s.segments[Math.min(s.segments.length - 1, Math.floor(Math.random() * s.segments.length))];
         const ang = Math.random() * Math.PI * 2;
@@ -565,21 +569,21 @@ function Game() {
           vy: Math.sin(ang)*sp - (effectId === "shadow" ? 0 : Math.sin(s.angle)*0.5),
           life, maxLife: life, size, color, shape,
         });
+        if (particles.length > MAX_PARTICLES) break;
       }
-      // Aura ring around head for certain effects
-      if (effectId === "fire" || effectId === "electric" || effectId === "cosmic" || effectId === "bloodmoon") {
-        for (let i = 0; i < 2; i++) {
-          const a = Math.random() * Math.PI * 2;
-          const r = s.size * (1.2 + Math.random() * 0.8);
-          particles.push({
-            x: h.x + Math.cos(a)*r, y: h.y + Math.sin(a)*r,
-            vx: Math.cos(a)*0.3, vy: Math.sin(a)*0.3,
-            life: 300, maxLife: 300, size: 2 + Math.random()*2,
-            color: s.glow, shape: "circle",
-          });
-        }
+      // Aura ring around head for certain effects (thinned to 1 particle)
+      if ((effectId === "fire" || effectId === "electric" || effectId === "cosmic" || effectId === "bloodmoon") && particles.length < MAX_PARTICLES) {
+        const a = Math.random() * Math.PI * 2;
+        const r = s.size * (1.2 + Math.random() * 0.8);
+        particles.push({
+          x: h.x + Math.cos(a)*r, y: h.y + Math.sin(a)*r,
+          vx: Math.cos(a)*0.3, vy: Math.sin(a)*0.3,
+          life: 300, maxLife: 300, size: 2 + Math.random()*2,
+          color: s.glow, shape: "circle",
+        });
       }
     };
+
     const updateAndDrawParticles = (dt: number, cam: Vec) => {
       const offX = canvas.width / 2 - cam.x;
       const offY = canvas.height / 2 - cam.y;
