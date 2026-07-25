@@ -1016,7 +1016,12 @@ function Game() {
       collisionCheck();
 
       for (let i = 0; i < st.enemies.length; i++) {
-        if (!st.enemies[i].alive) st.enemies[i] = makeSnake(mapSize, false);
+        if (!st.enemies[i].alive) {
+          const e = makeSnake(mapSize, false);
+          const sp = randInArena(200);
+          for (let k = 0; k < e.segments.length; k++) e.segments[k] = { x: sp.x - k * SEG_SPACING, y: sp.y };
+          st.enemies[i] = e;
+        }
       }
       while (food.length < foodCount) food.push(makeFood());
       while (powerups.length < 6) spawnPower();
@@ -1025,29 +1030,36 @@ function Game() {
       st.cam.x += (head.x - st.cam.x) * 0.15;
       st.cam.y += (head.y - st.cam.y) * 0.15;
 
-      // Red danger zone OUTSIDE the arena boundary
+      // Red danger zone OUTSIDE the circular arena
       ctx.fillStyle = "#7f1d1d";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       const offX = canvas.width / 2 - st.cam.x;
       const offY = canvas.height / 2 - st.cam.y;
-      // clip playfield fill inside arena
+      const ccx = cxWorld + offX;
+      const ccy = cyWorld + offY;
+      // clip playfield fill inside circular arena
       ctx.save();
       ctx.beginPath();
-      ctx.rect(offX, offY, mapSize, mapSize);
+      ctx.arc(ccx, ccy, arenaR, 0, Math.PI * 2);
       ctx.clip();
       ctx.fillStyle = "#4fa347";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       drawGrid(st.cam);
       ctx.restore();
 
-      // pulsing red danger border
+      // pulsing red danger border (circle)
       const borderPulse = 0.6 + Math.sin(performance.now() / 250) * 0.25;
       ctx.strokeStyle = `rgba(239, 68, 68, ${borderPulse})`;
       ctx.lineWidth = 10;
-      ctx.strokeRect(offX, offY, mapSize, mapSize);
+      ctx.beginPath();
+      ctx.arc(ccx, ccy, arenaR, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.strokeStyle = "rgba(127,29,29,0.9)";
       ctx.lineWidth = 2;
-      ctx.strokeRect(offX - 5, offY - 5, mapSize + 10, mapSize + 10);
+      ctx.beginPath();
+      ctx.arc(ccx, ccy, arenaR + 6, 0, Math.PI * 2);
+      ctx.stroke();
+
 
       // obstacles
       for (const o of obstacles) {
