@@ -163,6 +163,7 @@ export default function CustomRoom({
     boost: boolean;
   } | null>(null);
   const deadRef = useRef(false);
+  const killerRef = useRef("the arena wall");
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 250);
@@ -435,6 +436,7 @@ export default function CustomRoom({
       const waiting = r?.started_at ? Date.parse(r.started_at) - Date.now() > 0 : false;
 
       if (!waiting && !deadRef.current) {
+        killerRef.current = "the arena wall";
         // ---- player ----
         const p = st.player;
         let target = p.angle;
@@ -482,7 +484,10 @@ export default function CustomRoom({
         for (const b of bots) {
           for (let i = 8; i < b.segments.length; i += 3) {
             const sg = b.segments[i];
-            if ((sg.x - p.x) ** 2 + (sg.y - p.y) ** 2 < 100) p.alive = false;
+            if ((sg.x - p.x) ** 2 + (sg.y - p.y) ** 2 < 100) {
+              p.alive = false;
+              killerRef.current = b.name;
+            }
           }
           for (let i = 8; i < p.segments.length; i += 3) {
             const sg = p.segments[i];
@@ -503,6 +508,7 @@ export default function CustomRoom({
             const sg = rp.segs[i];
             if ((sg.x - p.x) ** 2 + (sg.y - p.y) ** 2 < 110) {
               p.alive = false;
+              killerRef.current = rp.name;
               channelRef.current?.send({
                 type: "broadcast",
                 event: "kill",
@@ -517,7 +523,7 @@ export default function CustomRoom({
 
         if (!p.alive) {
           deadRef.current = true;
-          setDeath({ killer: "Arena", score: scoreRef.current, kills: killsRef.current, at: Date.now() });
+          setDeath({ killer: killerRef.current, score: scoreRef.current, kills: killsRef.current, at: Date.now() });
         }
 
         // ---- broadcast own snake ----

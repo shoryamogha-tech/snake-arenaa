@@ -10,33 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiPublicCloseRoomRouteImport } from './routes/api/public/close-room'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCloseRoomRoute = ApiPublicCloseRoomRouteImport.update({
+  id: '/api/public/close-room',
+  path: '/api/public/close-room',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/public/close-room': typeof ApiPublicCloseRoomRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/public/close-room': typeof ApiPublicCloseRoomRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/public/close-room': typeof ApiPublicCloseRoomRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/api/public/close-room'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/api/public/close-room'
+  id: '__root__' | '/' | '/api/public/close-room'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiPublicCloseRoomRoute: typeof ApiPublicCloseRoomRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +58,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/close-room': {
+      id: '/api/public/close-room'
+      path: '/api/public/close-room'
+      fullPath: '/api/public/close-room'
+      preLoaderRoute: typeof ApiPublicCloseRoomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiPublicCloseRoomRoute: ApiPublicCloseRoomRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
