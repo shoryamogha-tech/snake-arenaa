@@ -1,3 +1,4 @@
+import CustomRoom from "@/components/CustomRoom";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
@@ -396,6 +397,7 @@ function Game() {
   const [stats, setStats] = useState<Stats>(() => loadStats());
   const [activePowers, setActivePowers] = useState<Partial<Record<PowerType, number>>>({});
   const [showServers, setShowServers] = useState(false);
+  const [showCustom, setShowCustom] = useState(false);
   const [server, setServer] = useState<string>(() => {
     if (typeof window === "undefined") return "Asia";
     return localStorage.getItem("slitherServer") || "Asia";
@@ -1753,7 +1755,7 @@ function Game() {
 
 
       {/* Home screen */}
-      {!started && !showSkins && (
+      {!started && !showSkins && !showCustom && (
         <div
           className="absolute inset-0 flex flex-col items-center overflow-y-auto p-6"
           style={{
@@ -1861,7 +1863,27 @@ function Game() {
               maxLength={16}
             />
           </div>
+
+          {/* Custom (private match) — bottom-left */}
+          <button
+            onClick={() => setShowCustom(true)}
+            className="fixed bottom-5 left-5 z-20 flex flex-col items-center gap-1"
+          >
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-500 text-3xl shadow-[0_5px_0_#9a3412] ring-2 ring-white/30 active:translate-y-0.5">
+              🎯
+            </div>
+            <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">CUSTOM</div>
+          </button>
         </div>
+      )}
+
+      {showCustom && (
+        <CustomRoom
+          nickname={nickname}
+          color={resolveColors(themeId, skinId)[0]}
+          glow={resolveColors(themeId, skinId)[1]}
+          onExit={() => setShowCustom(false)}
+        />
       )}
 
       {dead && (
