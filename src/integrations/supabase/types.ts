@@ -14,7 +14,127 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      custom_room_events: {
+        Row: {
+          created_at: string
+          id: number
+          kind: string
+          message: string
+          room_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          kind: string
+          message: string
+          room_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          kind?: string
+          message?: string
+          room_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_room_events_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "custom_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      custom_room_players: {
+        Row: {
+          alive: boolean
+          color: string
+          id: string
+          is_host: boolean
+          joined_at: string
+          kills: number
+          last_seen: string
+          name: string
+          player_id: string
+          room_id: string
+          score: number
+        }
+        Insert: {
+          alive?: boolean
+          color?: string
+          id?: string
+          is_host?: boolean
+          joined_at?: string
+          kills?: number
+          last_seen?: string
+          name?: string
+          player_id: string
+          room_id: string
+          score?: number
+        }
+        Update: {
+          alive?: boolean
+          color?: string
+          id?: string
+          is_host?: boolean
+          joined_at?: string
+          kills?: number
+          last_seen?: string
+          name?: string
+          player_id?: string
+          room_id?: string
+          score?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_room_players_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "custom_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      custom_rooms: {
+        Row: {
+          code: string
+          countdown_at: string | null
+          created_at: string
+          duration_seconds: number
+          ends_at: string | null
+          host_id: string
+          host_name: string
+          id: string
+          started_at: string | null
+          status: string
+        }
+        Insert: {
+          code: string
+          countdown_at?: string | null
+          created_at?: string
+          duration_seconds?: number
+          ends_at?: string | null
+          host_id: string
+          host_name?: string
+          id?: string
+          started_at?: string | null
+          status?: string
+        }
+        Update: {
+          code?: string
+          countdown_at?: string | null
+          created_at?: string
+          duration_seconds?: number
+          ends_at?: string | null
+          host_id?: string
+          host_name?: string
+          id?: string
+          started_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
