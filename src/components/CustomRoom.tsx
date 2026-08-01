@@ -1,0 +1,1016 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  createCustomRoom,
+  joinCustomRoom,
+  startCustomMatch,
+  rematchCustomRoom,
+  endCustomMatch,
+  leaveCustomRoom,
+} from "@/lib/customRoom.functions";
+
+type Room = {
+  id: string;
+  code: string;
+  host_id: string;
+  host_name: string;
+  duration_seconds: number;
+  status: string;
+  countdown_at: string | null;
+  started_at: string | null;
+  ends_at: string | null;
+};
+
+type RoomPlayer = {
+  id: string;
+  room_id: string;
+  player_id: string;
+  name: string;
+  color: string;
+  is_host: boolean;
+  score: number;
+  kills: number;
+  alive: boolean;
+};
+
+type RoomEvent = { id: number; kind: string; message: string; created_at: string };
+
+type Vec = { x: number; y: number };
+type Seg = Vec;
+type Remote = {
+  id: string;
+  name: string;
+  color: string;
+  segs: Seg[];
+  score: number;
+  alive: boolean;
+  t: number;
+};
+type Snake = {
+  x: number;
+  y: number;
+  angle: number;
+  segments: Seg[];
+  length: number;
+  color: string;
+  glow: string;
+  alive: boolean;
+  isBot: boolean;
+  name: string;
+};
+type Food = { x: number; y: number; r: number; color: string; value: number };
+
+const MAP_SIZE = 5000; // 50% of the standard 10000-unit arena
+const ARENA_R = MAP_SIZE / 2 - 40;
+const CX = MAP_SIZE / 2;
+const CY = MAP_SIZE / 2;
+const BASE_SPEED = 3;
+const BOOST_SPEED = 5.4;
+const TURN_RATE = 0.12;
+const SEG_SPACING = 6;
+const START_LEN = 30;
+const BOT_COUNT = 6;
+const BOT_NAMES = ["Viper", "Kobra", "Rex", "Nyx", "Zulu", "Bolt", "Echo", "Onyx"];
+
+function rand(a: number, b: number) {
+  return a + Math.random() * (b - a);
+}
+function inArena(x: number, y: number, pad = 0) {
+  const dx = x - CX;
+  const dy = y - CY;
+  const rr = ARENA_R - pad;
+  return dx * dx + dy * dy < rr * rr;
+}
+function randInArena(pad = 60): Vec {
+  for (let i = 0; i < 50; i++) {
+    const x = rand(pad, MAP_SIZE - pad);
+    const y = rand(pad, MAP_SIZE - pad);
+    if (inArena(x, y, pad)) return { x, y };
+  }
+  return { x: CX, y: CY };
+}
+function makeSnake(color: string, glow: string, name: string, isBot: boolean): Snake {
+  const p = randInArena(300);
+  const angle = Math.random() * Math.PI * 2;
+  const segments: Seg[] = [];
+  for (let i = 0; i < START_LEN; i++) {
+    segments.push({ x: p.x - Math.cos(angle) * i * SEG_SPACING, y: p.y - Math.sin(angle) * i * SEG_SPACING });
+  }
+  return { x: p.x, y: p.y, angle, segments, length: START_LEN, color, glow, alive: true, isBot, name };
+}
+
+function getPlayerId() {
+  if (typeof window === "undefined") return "server";
+  let id = localStorage.getItem("slitherPlayerId");
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem("slitherPlayerId", id);
+  }
+  return id;
+}
+
+function fmtClock(ms: number) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+export default function CustomRoom({
+  nickname,
+  color,
+  glow,
+  onExit,
+}: {
+  nickname: string;
+  color: string;
+  glow: string;
+  onExit: () => void;
+}) {
+  const playerId = useMemo(getPlayerId, []);
+  const name = (nickname || "Player").slice(0, 16);
+
+  const [view, setView] = useState<"menu" | "create" | "join" | "lobby" | "playing" | "results">("menu");
+  const [room, setRoom] = useState<Room | null>(null);
+  const [players, setPlayers] = useState<RoomPlayer[]>([]);
+  const [events, setEvents] = useState<RoomEvent[]>([]);
+  const [duration, setDuration] = useState<180 | 300 | 600>(300);
+  const [codeInput, setCodeInput] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const [connected, setConnected] = useState(false);
+
+  // in-match UI state
+  const [score, setScore] = useState(0);
+  const [kills, setKills] = useState(0);
+  const [death, setDeath] = useState<{ killer: string; score: number; kills: number; at: number } | null>(null);
+  const [respawning, setRespawning] = useState(0);
+
+  const scoreRef = useRef(0);
+  const killsRef = useRef(0);
+  const roomRef = useRef<Room | null>(null);
+  roomRef.current = room;
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const remotesRef = useRef<Map<string, Remote>>(new Map());
+  const stateRef = useRef<{
+    player: Snake;
+    bots: Snake[];
+    food: Food[];
+    cam: Vec;
+    mouse: Vec;
+    steer: Vec | null;
+    boost: boolean;
+  } | null>(null);
+  const deadRef = useRef(false);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, []);
+
+  // ---------- room realtime ----------
+  const refreshRoom = useCallback(async (roomId: string) => {
+    const [{ data: r }, { data: ps }, { data: evs }] = await Promise.all([
+      supabase.from("custom_rooms").select("*").eq("id", roomId).maybeSingle(),
+      supabase.from("custom_room_players").select("*").eq("room_id", roomId).order("joined_at"),
+      supabase.from("custom_room_events").select("*").eq("room_id", roomId).order("created_at", { ascending: false }).limit(8),
+    ]);
+    if (!r) {
+      setRoom(null);
+      setPlayers([]);
+      setError("The host closed this room.");
+      setView("menu");
+      return;
+    }
+    setRoom(r as Room);
+    setPlayers((ps ?? []) as RoomPlayer[]);
+    setEvents((evs ?? []) as RoomEvent[]);
+  }, []);
+
+  useEffect(() => {
+    if (!room?.id) return;
+    const roomId = room.id;
+    const ch = supabase
+      .channel(`custom-room-${roomId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "custom_rooms", filter: `id=eq.${roomId}` }, () =>
+        refreshRoom(roomId),
+      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "custom_room_players", filter: `room_id=eq.${roomId}` }, () =>
+        refreshRoom(roomId),
+      )
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "custom_room_events", filter: `room_id=eq.${roomId}` }, (p) =>
+        setEvents((prev) => [p.new as RoomEvent, ...prev].slice(0, 8)),
+      )
+      .on("broadcast", { event: "snake" }, ({ payload }) => {
+        const p = payload as Remote & { id: string };
+        if (p.id === playerId) return;
+        remotesRef.current.set(p.id, { ...p, t: Date.now() });
+      })
+      .on("broadcast", { event: "kill" }, ({ payload }) => {
+        const p = payload as { killerId: string; killerName: string; victimName: string };
+        if (p.killerId === playerId) {
+          killsRef.current += 1;
+          setKills(killsRef.current);
+        }
+      })
+      .subscribe((status) => setConnected(status === "SUBSCRIBED"));
+    channelRef.current = ch;
+    refreshRoom(roomId);
+    return () => {
+      supabase.removeChannel(ch);
+      channelRef.current = null;
+    };
+  }, [room?.id, refreshRoom, playerId]);
+
+  // heartbeat + drive view from authoritative room status
+  useEffect(() => {
+    if (!room) return;
+    if (room.status === "lobby" && view !== "lobby") setView("lobby");
+    if ((room.status === "countdown" || room.status === "active") && view !== "playing") {
+      if (view === "lobby" || view === "results") {
+        scoreRef.current = 0;
+        killsRef.current = 0;
+        setScore(0);
+        setKills(0);
+        setDeath(null);
+        setView("playing");
+      }
+    }
+    if (room.status === "ended" && view !== "results") setView("results");
+  }, [room, view]);
+
+  // authoritative match end: any client asks the server, server checks its own clock
+  useEffect(() => {
+    if (!room?.ends_at || room.status === "ended") return;
+    const left = Date.parse(room.ends_at) - Date.now();
+    const t = setTimeout(() => {
+      endCustomMatch({ data: { roomId: room.id } }).catch(() => undefined);
+    }, Math.max(200, left + 300));
+    return () => clearTimeout(t);
+  }, [room?.ends_at, room?.status, room?.id]);
+
+  // push live score/kills to the shared scoreboard
+  useEffect(() => {
+    if (view !== "playing" || !room) return;
+    const t = setInterval(() => {
+      supabase
+        .from("custom_room_players")
+        .update({ score: scoreRef.current, kills: killsRef.current, alive: !deadRef.current, last_seen: new Date().toISOString() })
+        .eq("room_id", room.id)
+        .eq("player_id", playerId)
+        .then(() => undefined);
+    }, 2000);
+    return () => clearInterval(t);
+  }, [view, room, playerId]);
+
+  const logEvent = useCallback(
+    (kind: string, message: string) => {
+      const r = roomRef.current;
+      if (!r) return;
+      supabase.from("custom_room_events").insert({ room_id: r.id, kind, message }).then(() => undefined);
+    },
+    [],
+  );
+
+  // ---------- actions ----------
+  const doCreate = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await createCustomRoom({ data: { playerId, name, durationSeconds: duration, color } });
+      if (!res.ok) setError(res.error);
+      else {
+        setRoom(res.room as Room);
+        setView("lobby");
+      }
+    } catch {
+      setError("Network error. Check your connection and try again.");
+    }
+    setBusy(false);
+  };
+
+  const doJoin = async () => {
+    const code = codeInput.trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code)) {
+      setError("Enter a valid 6-character room code.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const res = await joinCustomRoom({ data: { playerId, name, code, color } });
+      if (!res.ok) setError(res.error);
+      else {
+        setRoom(res.room as Room);
+        setView("lobby");
+      }
+    } catch {
+      setError("Network error. Check your connection and try again.");
+    }
+    setBusy(false);
+  };
+
+  const doStart = async () => {
+    if (!room) return;
+    setBusy(true);
+    const res = await startCustomMatch({ data: { playerId, roomId: room.id } }).catch(() => null);
+    if (res && !res.ok) setError(res.error);
+    setBusy(false);
+  };
+
+  const doRematch = async () => {
+    if (!room) return;
+    setBusy(true);
+    const res = await rematchCustomRoom({ data: { playerId, roomId: room.id } }).catch(() => null);
+    if (res && !res.ok) setError(res.error);
+    setBusy(false);
+  };
+
+  const doLeave = async () => {
+    const r = roomRef.current;
+    if (r) await leaveCustomRoom({ data: { playerId, roomId: r.id } }).catch(() => undefined);
+    setRoom(null);
+    setPlayers([]);
+    setEvents([]);
+    onExit();
+  };
+
+  // host closing the tab kills the room
+  useEffect(() => {
+    const onUnload = () => {
+      const r = roomRef.current;
+      if (r && r.host_id === playerId) {
+        navigator.sendBeacon?.("/api/public/close-room", JSON.stringify({ roomId: r.id, playerId }));
+      }
+    };
+    window.addEventListener("pagehide", onUnload);
+    return () => window.removeEventListener("pagehide", onUnload);
+  }, [playerId]);
+
+  const isHost = room?.host_id === playerId;
+  const countdownLeft = room?.started_at ? Date.parse(room.started_at) - now : 0;
+  const inCountdown = view === "playing" && countdownLeft > 0;
+  const timeLeft = room?.ends_at ? Date.parse(room.ends_at) - now : 0;
+
+  // ---------- game loop ----------
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (view !== "playing") return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    let raf = 0;
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    const player = makeSnake(color, glow, name, false);
+    const bots: Snake[] = Array.from({ length: BOT_COUNT }, (_, i) =>
+      makeSnake(
+        ["#f87171", "#60a5fa", "#facc15", "#a78bfa", "#34d399", "#fb923c"][i % 6],
+        "#ffffff",
+        BOT_NAMES[i % BOT_NAMES.length],
+        true,
+      ),
+    );
+    const food: Food[] = Array.from({ length: 900 }, () => {
+      const p = randInArena(50);
+      const big = Math.random() < 0.08;
+      const mid = !big && Math.random() < 0.2;
+      return {
+        x: p.x,
+        y: p.y,
+        r: big ? 11 : mid ? 7 : 4,
+        color: big ? "#fbbf24" : mid ? "#22d3ee" : ["#f472b6", "#4ade80", "#93c5fd"][Math.floor(Math.random() * 3)],
+        value: big ? 8 : mid ? 3 : 1,
+      };
+    });
+    stateRef.current = { player, bots, food, cam: { x: player.x, y: player.y }, mouse: { x: 0, y: 0 }, steer: null, boost: false };
+    deadRef.current = false;
+
+    const onMove = (e: MouseEvent) => {
+      const st = stateRef.current;
+      if (st) st.mouse = { x: e.clientX, y: e.clientY };
+    };
+    const onDown = () => {
+      const st = stateRef.current;
+      if (st) st.boost = true;
+    };
+    const onUp = () => {
+      const st = stateRef.current;
+      if (st) st.boost = false;
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("mouseup", onUp);
+
+    let lastBroadcast = 0;
+    let last = performance.now();
+
+    const stepSnake = (s: Snake, target: number, boost: boolean) => {
+      let diff = target - s.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      s.angle += Math.max(-TURN_RATE, Math.min(TURN_RATE, diff));
+      const speed = boost && s.length > START_LEN + 6 ? BOOST_SPEED : BASE_SPEED;
+      s.x += Math.cos(s.angle) * speed;
+      s.y += Math.sin(s.angle) * speed;
+      if (boost && s.length > START_LEN + 6) s.length -= 0.06;
+      s.segments.unshift({ x: s.x, y: s.y });
+      while (s.segments.length > Math.floor(s.length)) s.segments.pop();
+      if (!inArena(s.x, s.y, 6)) s.alive = false;
+    };
+
+    const loop = (ts: number) => {
+      const dtMs = Math.min(48, ts - last);
+      last = ts;
+      const st = stateRef.current;
+      if (!st) return;
+      const r = roomRef.current;
+      const waiting = r?.started_at ? Date.parse(r.started_at) - Date.now() > 0 : false;
+
+      if (!waiting && !deadRef.current) {
+        // ---- player ----
+        const p = st.player;
+        let target = p.angle;
+        if (st.steer) target = Math.atan2(st.steer.y, st.steer.x);
+        else target = Math.atan2(st.mouse.y - canvas.height / 2, st.mouse.x - canvas.width / 2);
+        stepSnake(p, target, st.boost);
+
+        // ---- bots ----
+        for (const b of bots) {
+          if (!b.alive) {
+            Object.assign(b, makeSnake(b.color, b.glow, b.name, true));
+            continue;
+          }
+          let tgt = b.angle + rand(-0.15, 0.15);
+          let bestD = 1e9;
+          for (const f of food) {
+            const d = (f.x - b.x) ** 2 + (f.y - b.y) ** 2;
+            if (d < bestD && d < 400 * 400) {
+              bestD = d;
+              tgt = Math.atan2(f.y - b.y, f.x - b.x);
+            }
+          }
+          if (!inArena(b.x, b.y, 260)) tgt = Math.atan2(CY - b.y, CX - b.x);
+          stepSnake(b, tgt, false);
+        }
+
+        // ---- food ----
+        const all = [p, ...bots];
+        for (const s of all) {
+          for (let i = food.length - 1; i >= 0; i--) {
+            const f = food[i];
+            if ((f.x - s.x) ** 2 + (f.y - s.y) ** 2 < (f.r + 12) ** 2) {
+              s.length += f.value;
+              const np = randInArena(50);
+              food[i] = { ...f, x: np.x, y: np.y };
+              if (s === p) {
+                scoreRef.current = Math.round(p.length - START_LEN);
+                setScore(scoreRef.current);
+              }
+            }
+          }
+        }
+
+        // ---- collisions vs bots ----
+        for (const b of bots) {
+          for (let i = 8; i < b.segments.length; i += 3) {
+            const sg = b.segments[i];
+            if ((sg.x - p.x) ** 2 + (sg.y - p.y) ** 2 < 100) p.alive = false;
+          }
+          for (let i = 8; i < p.segments.length; i += 3) {
+            const sg = p.segments[i];
+            if ((sg.x - b.x) ** 2 + (sg.y - b.y) ** 2 < 100) {
+              b.alive = false;
+              killsRef.current += 1;
+              setKills(killsRef.current);
+              logEvent("kill", `${name} eliminated ${b.name}`);
+            }
+          }
+        }
+
+        // ---- collisions vs remote players ----
+        const nowMs = Date.now();
+        for (const [, rp] of remotesRef.current) {
+          if (nowMs - rp.t > 3000 || !rp.alive) continue;
+          for (let i = 6; i < rp.segs.length; i += 2) {
+            const sg = rp.segs[i];
+            if ((sg.x - p.x) ** 2 + (sg.y - p.y) ** 2 < 110) {
+              p.alive = false;
+              channelRef.current?.send({
+                type: "broadcast",
+                event: "kill",
+                payload: { killerId: rp.id, killerName: rp.name, victimName: name },
+              });
+              logEvent("kill", `${rp.name} eliminated ${name}`);
+              break;
+            }
+          }
+          if (!p.alive) break;
+        }
+
+        if (!p.alive) {
+          deadRef.current = true;
+          setDeath({ killer: "Arena", score: scoreRef.current, kills: killsRef.current, at: Date.now() });
+        }
+
+        // ---- broadcast own snake ----
+        if (ts - lastBroadcast > 80) {
+          lastBroadcast = ts;
+          const segs: Seg[] = [];
+          for (let i = 0; i < p.segments.length; i += 3) segs.push({ x: Math.round(p.segments[i].x), y: Math.round(p.segments[i].y) });
+          channelRef.current?.send({
+            type: "broadcast",
+            event: "snake",
+            payload: { id: playerId, name, color, segs, score: scoreRef.current, alive: p.alive },
+          });
+        }
+      }
+
+      // ---- camera ----
+      const p = st.player;
+      st.cam.x += (p.x - st.cam.x) * 0.12;
+      st.cam.y += (p.y - st.cam.y) * 0.12;
+
+      // ---- render ----
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.fillStyle = "#5b1717";
+      ctx.fillRect(0, 0, w, h);
+      const ox = w / 2 - st.cam.x;
+      const oy = h / 2 - st.cam.y;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(CX + ox, CY + oy, ARENA_R, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = "#3f8f38";
+      ctx.fillRect(0, 0, w, h);
+      const grid = 80;
+      ctx.fillStyle = "rgba(255,255,255,0.05)";
+      const startX = Math.floor((st.cam.x - w / 2) / grid) * grid;
+      const startY = Math.floor((st.cam.y - h / 2) / grid) * grid;
+      for (let gx = startX; gx < st.cam.x + w / 2 + grid; gx += grid) {
+        for (let gy = startY; gy < st.cam.y + h / 2 + grid; gy += grid) {
+          if (((gx / grid) | 0) % 2 === ((gy / grid) | 0) % 2) ctx.fillRect(gx + ox, gy + oy, grid, grid);
+        }
+      }
+      for (const f of st.food) {
+        const sx = f.x + ox;
+        const sy = f.y + oy;
+        if (sx < -20 || sy < -20 || sx > w + 20 || sy > h + 20) continue;
+        ctx.beginPath();
+        ctx.arc(sx, sy, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = f.color;
+        ctx.fill();
+      }
+
+      const drawSegs = (segs: Seg[], col: string, label: string, width: number) => {
+        for (let i = segs.length - 1; i >= 0; i--) {
+          const sx = segs[i].x + ox;
+          const sy = segs[i].y + oy;
+          if (sx < -40 || sy < -40 || sx > w + 40 || sy > h + 40) continue;
+          ctx.beginPath();
+          ctx.arc(sx, sy, width, 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.fill();
+        }
+        if (segs.length) {
+          ctx.fillStyle = "rgba(255,255,255,0.95)";
+          ctx.font = "bold 13px system-ui";
+          ctx.textAlign = "center";
+          ctx.fillText(label, segs[0].x + ox, segs[0].y + oy - 22);
+        }
+      };
+
+      for (const b of st.bots) drawSegs(b.segments, b.color, b.name, 8);
+      const nowMs2 = Date.now();
+      for (const [, rp] of remotesRef.current) {
+        if (nowMs2 - rp.t > 4000) continue;
+        drawSegs(rp.segs, rp.color, rp.name, 9);
+      }
+      if (!deadRef.current) drawSegs(st.player.segments, st.player.color, name, 9);
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(CX + ox, CY + oy, ARENA_R, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(239,68,68,${0.6 + 0.3 * Math.sin(ts / 300)})`;
+      ctx.lineWidth = 10;
+      ctx.stroke();
+
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [view, color, glow, name, playerId, logEvent]);
+
+  // death screen -> respawn countdown
+  const respawn = () => {
+    setRespawning(3);
+    const t = setInterval(() => {
+      setRespawning((v) => {
+        if (v <= 1) {
+          clearInterval(t);
+          const st = stateRef.current;
+          if (st) {
+            st.player = makeSnake(color, glow, name, false);
+            st.cam = { x: st.player.x, y: st.player.y };
+          }
+          scoreRef.current = 0;
+          setScore(0);
+          deadRef.current = false;
+          setDeath(null);
+          logEvent("respawn", `${name} respawned`);
+          return 0;
+        }
+        return v - 1;
+      });
+    }, 1000);
+  };
+
+  // touch steering
+  const [joy, setJoy] = useState<{ base: Vec; knob: Vec } | null>(null);
+  const touchIdRef = useRef<number | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => {
+    for (const t of Array.from(e.changedTouches)) {
+      if (touchIdRef.current == null) {
+        touchIdRef.current = t.identifier;
+        setJoy({ base: { x: t.clientX, y: t.clientY }, knob: { x: t.clientX, y: t.clientY } });
+      } else if (stateRef.current) stateRef.current.boost = true;
+    }
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    if (touchIdRef.current == null || !joy) return;
+    const t = Array.from(e.changedTouches).find((tt) => tt.identifier === touchIdRef.current);
+    if (!t) return;
+    const dx = t.clientX - joy.base.x;
+    const dy = t.clientY - joy.base.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const m = Math.min(d, 60);
+    setJoy({ base: joy.base, knob: { x: joy.base.x + (dx / d) * m, y: joy.base.y + (dy / d) * m } });
+    if (stateRef.current) stateRef.current.steer = { x: dx, y: dy };
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    for (const t of Array.from(e.changedTouches)) {
+      if (t.identifier === touchIdRef.current) {
+        touchIdRef.current = null;
+        setJoy(null);
+        if (stateRef.current) stateRef.current.steer = null;
+      }
+    }
+    if (e.touches.length < 2 && stateRef.current) stateRef.current.boost = false;
+  };
+
+  const ranked = [...players].sort((a, b) => b.score - a.score || b.kills - a.kills);
+  const shell = "absolute inset-0 z-50 overflow-y-auto";
+
+  // ---------------- gameplay view ----------------
+  if (view === "playing") {
+    return (
+      <div className={`${shell} bg-[#5b1717]`} style={{ touchAction: "none" }}>
+        <canvas ref={canvasRef} className="block h-full w-full cursor-crosshair" />
+        <div
+          className="absolute inset-0 z-10"
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEnd}
+          onTouchCancel={onTouchEnd}
+          style={{ touchAction: "none" }}
+        />
+
+        {/* live event feed — top-left */}
+        <div className="pointer-events-none absolute left-3 top-3 z-20 w-52 space-y-1">
+          <div className="rounded-lg bg-black/40 px-2 py-1 text-[10px] font-black tracking-widest text-white/80 backdrop-blur">
+            📡 LIVE FEED {connected ? "●" : "○"}
+          </div>
+          {events.slice(0, 5).map((ev) => (
+            <div key={ev.id} className="rounded-lg bg-black/30 px-2 py-1 text-[10px] text-white/90 backdrop-blur">
+              {ev.kind === "kill" ? "💀" : ev.kind === "respawn" ? "✨" : "👋"} {ev.message}
+            </div>
+          ))}
+        </div>
+
+        {/* scoreboard — top-right */}
+        <div className="pointer-events-none absolute right-3 top-3 z-20 rounded-xl bg-black/35 px-3 py-2 text-[11px] ring-1 ring-white/10 backdrop-blur-md">
+          <div className="mb-1 flex items-center justify-between gap-4 text-[9px] font-black tracking-widest text-white/70">
+            <span>ROOM {room?.code}</span>
+            <span className="text-yellow-300">{fmtClock(timeLeft)}</span>
+          </div>
+          <div className="space-y-0.5 font-mono">
+            {ranked.map((p, i) => (
+              <div key={p.id} className={`flex items-center gap-2 ${p.player_id === playerId ? "text-green-300" : "text-white/85"}`}>
+                <span className="w-4 text-yellow-300/80">#{i + 1}</span>
+                <span className="w-20 truncate font-bold">{p.name}</span>
+                <span className="w-10 text-right tabular-nums">{p.score}</span>
+                <span className="w-8 text-right tabular-nums text-red-300">💀{p.kills}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 gap-3">
+          <div className="rounded-2xl bg-black/50 px-5 py-2 text-center backdrop-blur">
+            <div className="text-xl font-black leading-none text-white">{score}</div>
+            <div className="text-[10px] tracking-widest text-white/70">SCORE</div>
+          </div>
+          <div className="rounded-2xl bg-black/50 px-5 py-2 text-center backdrop-blur">
+            <div className="text-xl font-black leading-none text-red-300">{kills}</div>
+            <div className="text-[10px] tracking-widest text-white/70">KILLS</div>
+          </div>
+        </div>
+
+        {joy && (
+          <>
+            <div
+              className="pointer-events-none absolute z-20 rounded-full border-2 border-white/40 bg-white/10"
+              style={{ left: joy.base.x - 60, top: joy.base.y - 60, width: 120, height: 120 }}
+            />
+            <div
+              className="pointer-events-none absolute z-20 rounded-full bg-yellow-300/80"
+              style={{ left: joy.knob.x - 25, top: joy.knob.y - 25, width: 50, height: 50 }}
+            />
+          </>
+        )}
+
+        {inCountdown && (
+          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/70 backdrop-blur">
+            <div className="text-sm font-black tracking-[0.3em] text-white/70">MATCH STARTS IN</div>
+            <div className="text-8xl font-black text-yellow-300 drop-shadow">{Math.ceil(countdownLeft / 1000)}</div>
+            <div className="mt-2 text-xs text-white/60">{players.length} players • {room ? room.duration_seconds / 60 : 0} min</div>
+          </div>
+        )}
+
+        {death && !inCountdown && (
+          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/75 p-6 backdrop-blur">
+            <h2 className="text-4xl font-black text-red-400">ELIMINATED</h2>
+            <p className="text-white/80">Killed by <span className="font-black text-white">{death.killer}</span></p>
+            <div className="flex gap-3">
+              <div className="rounded-xl bg-white/10 px-5 py-2 text-center">
+                <div className="text-[10px] uppercase text-white/60">Score</div>
+                <div className="text-xl font-black text-yellow-300">{death.score}</div>
+              </div>
+              <div className="rounded-xl bg-white/10 px-5 py-2 text-center">
+                <div className="text-[10px] uppercase text-white/60">Kills</div>
+                <div className="text-xl font-black text-red-300">{death.kills}</div>
+              </div>
+            </div>
+            {respawning > 0 ? (
+              <div className="mt-2 text-lg font-black text-white/80">Respawning in {respawning}…</div>
+            ) : now - death.at < 4000 ? (
+              <div className="mt-2 text-sm text-white/60">Respawn available in {Math.ceil((4000 - (now - death.at)) / 1000)}s</div>
+            ) : (
+              <button
+                onClick={respawn}
+                className="mt-2 rounded-full bg-green-500 px-10 py-3 font-black text-white shadow-[0_5px_0_#166534] active:translate-y-1"
+              >
+                ⟳ RESPAWN
+              </button>
+            )}
+            <p className="text-[11px] text-white/50">Respawning resets your score to 0</p>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ---------------- menus ----------------
+  return (
+    <div
+      className={`${shell} flex flex-col items-center p-6`}
+      style={{ background: "repeating-conic-gradient(from 0deg at 50% 42%, #2b4d6d 0deg 12deg, #24425e 12deg 24deg)" }}
+    >
+      <div className="flex w-full max-w-md items-center justify-between">
+        <button
+          onClick={() => (view === "menu" ? onExit() : view === "lobby" || view === "results" ? doLeave() : setView("menu"))}
+          className="rounded-full bg-black/40 px-4 py-2 text-sm font-black text-white ring-1 ring-white/20"
+        >
+          ← BACK
+        </button>
+        <h2 className="text-2xl font-black italic text-yellow-300" style={{ WebkitTextStroke: "2px #000" }}>
+          CUSTOM ROOM
+        </h2>
+        <span className="w-16" />
+      </div>
+
+      {error && (
+        <div className="mt-4 w-full max-w-md rounded-xl bg-red-500/90 px-4 py-2 text-center text-sm font-bold text-white">
+          {error}
+        </div>
+      )}
+
+      {view === "menu" && (
+        <div className="mt-10 flex w-full max-w-xs flex-col gap-4">
+          <button
+            onClick={() => {
+              setError("");
+              setView("create");
+            }}
+            className="rounded-2xl bg-gradient-to-b from-yellow-300 to-amber-500 px-6 py-5 text-xl font-black text-white shadow-[0_6px_0_#a16207] ring-2 ring-white/50 active:translate-y-1"
+            style={{ WebkitTextStroke: "1px #78350f" }}
+          >
+            ➕ CREATE ROOM
+          </button>
+          <button
+            onClick={() => {
+              setError("");
+              setView("join");
+            }}
+            className="rounded-2xl bg-gradient-to-b from-sky-400 to-blue-600 px-6 py-5 text-xl font-black text-white shadow-[0_6px_0_#1e40af] ring-2 ring-white/50 active:translate-y-1"
+            style={{ WebkitTextStroke: "1px #1e3a8a" }}
+          >
+            🔑 JOIN ROOM
+          </button>
+          <p className="text-center text-xs text-white/70">
+            Play a private match with friends. The host controls the room.
+          </p>
+        </div>
+      )}
+
+      {view === "create" && (
+        <div className="mt-8 w-full max-w-xs rounded-3xl bg-black/35 p-5 ring-2 ring-white/15">
+          <div className="text-center text-xs font-black tracking-widest text-white/70">MATCH DURATION</div>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {([180, 300, 600] as const).map((d) => (
+              <button
+                key={d}
+                onClick={() => setDuration(d)}
+                className={`rounded-xl px-2 py-3 text-sm font-black ring-2 ${
+                  duration === d ? "bg-yellow-400 text-green-900 ring-white" : "bg-white/10 text-white ring-white/20"
+                }`}
+              >
+                {d / 60} MIN
+              </button>
+            ))}
+          </div>
+          <button
+            disabled={busy}
+            onClick={doCreate}
+            className="mt-5 w-full rounded-full bg-green-500 px-6 py-3 font-black text-white shadow-[0_5px_0_#166534] active:translate-y-1 disabled:opacity-60"
+          >
+            {busy ? "CREATING…" : "CREATE ROOM"}
+          </button>
+        </div>
+      )}
+
+      {view === "join" && (
+        <div className="mt-8 w-full max-w-xs rounded-3xl bg-black/35 p-5 ring-2 ring-white/15">
+          <div className="text-center text-xs font-black tracking-widest text-white/70">ENTER ROOM CODE</div>
+          <input
+            value={codeInput}
+            onChange={(e) => setCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
+            placeholder="ABC123"
+            maxLength={6}
+            className="mt-3 w-full rounded-xl bg-black/40 px-4 py-3 text-center text-2xl font-black tracking-[0.4em] text-white outline-none ring-2 ring-white/20 placeholder:text-white/30"
+          />
+          <button
+            disabled={busy}
+            onClick={doJoin}
+            className="mt-5 w-full rounded-full bg-sky-500 px-6 py-3 font-black text-white shadow-[0_5px_0_#1e40af] active:translate-y-1 disabled:opacity-60"
+          >
+            {busy ? "JOINING…" : "JOIN"}
+          </button>
+        </div>
+      )}
+
+      {view === "lobby" && room && (
+        <div className="mt-6 w-full max-w-sm">
+          <div className="rounded-3xl bg-black/35 p-5 text-center ring-2 ring-white/15">
+            <div className="text-[10px] font-black tracking-widest text-white/60">ROOM CODE</div>
+            <div className="mt-1 text-4xl font-black tracking-[0.35em] text-yellow-300">{room.code}</div>
+            <div className="mt-3 flex justify-center gap-2">
+              <button
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(room.code);
+                  } catch {
+                    /* ignore */
+                  }
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                }}
+                className="rounded-full bg-white/15 px-4 py-2 text-xs font-black text-white ring-1 ring-white/25"
+              >
+                {copied ? "✓ COPIED" : "📋 COPY"}
+              </button>
+              <button
+                onClick={async () => {
+                  const text = `Join my snake.io custom match! Room code: ${room.code}`;
+                  if (navigator.share) {
+                    try {
+                      await navigator.share({ text });
+                      return;
+                    } catch {
+                      /* ignore */
+                    }
+                  }
+                  try {
+                    await navigator.clipboard.writeText(text);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+                className="rounded-full bg-white/15 px-4 py-2 text-xs font-black text-white ring-1 ring-white/25"
+              >
+                🔗 SHARE
+              </button>
+            </div>
+            <div className="mt-3 text-xs font-bold text-white/70">
+              ⏱ {room.duration_seconds / 60} minute match • {connected ? "connected" : "connecting…"}
+            </div>
+          </div>
+
+          <div className="mt-4 rounded-3xl bg-black/35 p-4 ring-2 ring-white/15">
+            <div className="mb-2 text-[10px] font-black tracking-widest text-white/60">
+              PLAYERS ({players.length})
+            </div>
+            <div className="space-y-1">
+              {players.map((p) => (
+                <div
+                  key={p.id}
+                  className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold ${
+                    p.is_host ? "bg-yellow-400/20 ring-1 ring-yellow-300/60" : "bg-white/10"
+                  }`}
+                >
+                  <span className="h-3 w-3 rounded-full" style={{ background: p.color }} />
+                  <span className="text-white">{p.name}</span>
+                  {p.player_id === playerId && <span className="text-[10px] text-white/60">(you)</span>}
+                  {p.is_host && <span className="ml-auto text-[10px] font-black text-yellow-300">👑 HOST</span>}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {isHost ? (
+            <button
+              disabled={busy}
+              onClick={doStart}
+              className="mt-4 w-full rounded-full bg-green-500 px-6 py-4 text-lg font-black text-white shadow-[0_6px_0_#166534] active:translate-y-1 disabled:opacity-60"
+            >
+              ▶ START MATCH
+            </button>
+          ) : (
+            <div className="mt-4 rounded-full bg-black/40 px-6 py-4 text-center text-sm font-bold text-white/70">
+              Waiting for {room.host_name} to start…
+            </div>
+          )}
+          <button onClick={doLeave} className="mt-3 w-full rounded-full bg-red-500/80 px-6 py-2 text-sm font-black text-white">
+            {isHost ? "CLOSE ROOM" : "LEAVE ROOM"}
+          </button>
+        </div>
+      )}
+
+      {view === "results" && (
+        <div className="mt-6 w-full max-w-sm">
+          <h3 className="text-center text-3xl font-black text-yellow-300 drop-shadow">🏆 FINAL RESULTS</h3>
+          <div className="mt-4 space-y-2">
+            {ranked.map((p, i) => (
+              <div
+                key={p.id}
+                className={`flex items-center gap-3 rounded-2xl px-4 py-3 ring-1 ${
+                  i === 0 ? "bg-yellow-400/25 ring-yellow-300/70" : "bg-black/35 ring-white/15"
+                }`}
+              >
+                <span className="w-6 text-lg font-black text-white/80">{i + 1}</span>
+                <span className="h-3 w-3 rounded-full" style={{ background: p.color }} />
+                <span className="font-black text-white">{p.name}</span>
+                {p.player_id === playerId && <span className="text-[10px] text-white/60">(you)</span>}
+                <span className="ml-auto font-mono font-black text-yellow-200">{p.score}</span>
+                <span className="w-10 text-right font-mono text-red-300">💀{p.kills}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-5 flex gap-2">
+            {isHost && (
+              <button
+                disabled={busy}
+                onClick={doRematch}
+                className="flex-1 rounded-full bg-green-500 px-6 py-3 font-black text-white shadow-[0_5px_0_#166534] active:translate-y-1"
+              >
+                ⟳ REMATCH
+              </button>
+            )}
+            <button onClick={doLeave} className="flex-1 rounded-full bg-red-500 px-6 py-3 font-black text-white shadow-[0_5px_0_#991b1b] active:translate-y-1">
+              EXIT
+            </button>
+          </div>
+          {!isHost && <p className="mt-3 text-center text-xs text-white/60">Waiting for the host to start a rematch…</p>}
+        </div>
+      )}
+    </div>
+  );
+}
