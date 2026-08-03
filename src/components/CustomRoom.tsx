@@ -177,10 +177,20 @@ export default function CustomRoom({
   const deadRef = useRef(false);
   const killerRef = useRef("the arena wall");
 
+  // in-match settings overlay
+  const [showSettings, setShowSettings] = useState(false);
+  const [sound, setSound] = useState(soundVol);
+  const [music, setMusic] = useState(musicVol);
+  const soundRef = useRef(sound);
+  soundRef.current = sound;
+  const sfx = useCallback((kind: "eat" | "bigEat" | "kill" | "death") => playSfx(kind, soundRef.current), []);
+  const particlesRef = useRef<{ x: number; y: number; vx: number; vy: number; life: number; c: string }[]>([]);
+
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
   }, []);
+
 
   // ---------- room realtime ----------
   const refreshRoom = useCallback(async (roomId: string) => {
