@@ -1855,26 +1855,36 @@ function Game() {
                 ✨ CRAZY VISUAL EFFECTS ✨
               </h2>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {EFFECTS.map((e) => {
+                {EFFECTS.map((e, idx) => {
                   const selected = effectId === e.id;
+                  const unlocked = isOwned("effect", e.id, idx);
+                  const cost = priceFor(idx, EFFECTS.length);
                   return (
                     <button
                       key={e.id}
-                      onClick={() => {
-                        setEffectId(e.id);
-                        try { localStorage.setItem("slitherEffect", e.id); } catch { /* ignore */ }
-                      }}
+                      onClick={() =>
+                        tryUnlock("effect", e.id, idx, EFFECTS.length, () => {
+                          setEffectId(e.id);
+                          try { localStorage.setItem("slitherEffect", e.id); } catch { /* ignore */ }
+                        })
+                      }
                       className={`flex flex-col items-center rounded-2xl border-2 p-3 transition ${
                         selected
                           ? "border-yellow-300 bg-white/25 shadow-[0_0_20px_rgba(253,224,71,0.5)]"
                           : "border-transparent bg-white/10 hover:bg-white/20"
                       }`}
                     >
-                      <div className="text-3xl">{e.icon}</div>
+                      <div className={`text-3xl ${unlocked ? "" : "opacity-40 grayscale"}`}>{e.icon}</div>
                       <div className="mt-1 text-[11px] font-black text-white">{e.label}</div>
+                      {!unlocked && (
+                        <div className="mt-1 rounded-full bg-black/40 px-2 text-[9px] font-black text-yellow-300">
+                          🔒 {cost}🪙
+                        </div>
+                      )}
                     </button>
                   );
                 })}
+
               </div>
               <p className="mt-3 text-center text-[11px] font-bold text-white/80">
                 Trails, sparks, and auras rendered around your snake in real time.
