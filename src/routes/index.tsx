@@ -408,7 +408,23 @@ function Game() {
     if (typeof window === "undefined") return "open";
     return localStorage.getItem("slitherMap") || "open";
   });
-  const [stats, setStats] = useState<Stats>(() => loadStats());
+  const [stats, setStats] = useState<Stats>({ best: 0, longest: 0, games: 0, mostKills: 0 });
+  const [coins, setCoins] = useState(0);
+  const [owned, setOwned] = useState<string[]>([]);
+  const [adReadyAt, setAdReadyAt] = useState<number>(0);
+  const [watchingAd, setWatchingAd] = useState(0);
+  const [shopMsg, setShopMsg] = useState("");
+  // hydrate persisted values on the client only (avoids SSR/client mismatch)
+  useEffect(() => {
+    setStats(loadStats());
+    setCoins(readCoins());
+    setOwned(readOwned());
+    setAdReadyAt(Number(localStorage.getItem(AD_KEY) || 0) + AD_COOLDOWN_MS);
+    const onCoins = () => setCoins(readCoins());
+    window.addEventListener(COIN_EVENT, onCoins);
+    return () => window.removeEventListener(COIN_EVENT, onCoins);
+  }, []);
+
   const [activePowers, setActivePowers] = useState<Partial<Record<PowerType, number>>>({});
   const [showServers, setShowServers] = useState(false);
   const [showCustom, setShowCustom] = useState(false);
