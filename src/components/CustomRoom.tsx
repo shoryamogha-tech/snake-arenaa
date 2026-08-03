@@ -606,7 +606,52 @@ export default function CustomRoom({
         ctx.fill();
       }
 
-      const drawSegs = (segs: Seg[], col: string, label: string, width: number) => {
+      // ---- cosmetic particle trail (matches the main game's effects) ----
+      const parts = particlesRef.current;
+      if (effectId !== "none" && !deadRef.current) {
+        const head = st.player.segments[0];
+        if (head && parts.length < 220) {
+          const palette = EFFECT_COLORS[effectId] ?? [glow, color];
+          for (let i = 0; i < 2; i++) {
+            parts.push({
+              x: head.x,
+              y: head.y,
+              vx: (Math.random() - 0.5) * 1.6,
+              vy: (Math.random() - 0.5) * 1.6,
+              life: 1,
+              c: palette[Math.floor(Math.random() * palette.length)],
+            });
+          }
+        }
+      }
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const pt = parts[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.life -= 0.03;
+        if (pt.life <= 0) {
+          parts.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = Math.max(0, pt.life);
+        ctx.beginPath();
+        ctx.arc(pt.x + ox, pt.y + oy, 3.5 * pt.life + 1, 0, Math.PI * 2);
+        ctx.fillStyle = pt.c;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      const drawSegs = (
+        segs: Seg[],
+        col: string,
+        label: string,
+        width: number,
+        opts?: { glow?: string; face?: string },
+      ) => {
+        if (opts?.glow) {
+          ctx.shadowBlur = 16;
+          ctx.shadowColor = opts.glow;
+        }
         for (let i = segs.length - 1; i >= 0; i--) {
           const sx = segs[i].x + ox;
           const sy = segs[i].y + oy;
@@ -616,7 +661,15 @@ export default function CustomRoom({
           ctx.fillStyle = col;
           ctx.fill();
         }
+        ctx.shadowBlur = 0;
         if (segs.length) {
+          if (opts?.face) {
+            ctx.font = `${width * 2}px system-ui`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(opts.face, segs[0].x + ox, segs[0].y + oy);
+            ctx.textBaseline = "alphabetic";
+          }
           ctx.fillStyle = "rgba(255,255,255,0.95)";
           ctx.font = "bold 13px system-ui";
           ctx.textAlign = "center";
@@ -630,8 +683,10 @@ export default function CustomRoom({
         if (nowMs2 - rp.t > 4000) continue;
         drawSegs(rp.segs, rp.color, rp.name, 9);
       }
-      if (!deadRef.current) drawSegs(st.player.segments, st.player.color, name, 9);
+      if (!deadRef.current)
+        drawSegs(st.player.segments, st.player.color, name, 9, { glow, face: avatar });
       ctx.restore();
+
 
       ctx.beginPath();
       ctx.arc(CX + ox, CY + oy, ARENA_R, 0, Math.PI * 2);
