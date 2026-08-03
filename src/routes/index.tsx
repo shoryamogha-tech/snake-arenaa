@@ -914,7 +914,9 @@ function Game() {
                 if (other.isPlayer) {
                   defeatsRef.current += 1;
                   setDefeats(defeatsRef.current);
+                  addCoins(COINS_PER_KILL);
                   playSfxRef.current("kill");
+
 
                 } else if (s.isPlayer) {
                   playSfxRef.current("death");
