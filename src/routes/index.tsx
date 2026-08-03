@@ -1,6 +1,20 @@
 import CustomRoom from "@/components/CustomRoom";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import {
+  AD_COOLDOWN_MS,
+  AD_KEY,
+  AD_REWARD,
+  COINS_PER_KILL,
+  COIN_EVENT,
+  addCoins,
+  itemKey,
+  priceFor,
+  readCoins,
+  readOwned,
+  writeOwned,
+} from "@/lib/economy";
+
 
 export const Route = createFileRoute("/")({
   head: () => ({
