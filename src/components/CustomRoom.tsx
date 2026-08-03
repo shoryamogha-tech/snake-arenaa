@@ -718,7 +718,7 @@ export default function CustomRoom({
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [view, color, glow, name, playerId, logEvent]);
+  }, [view, color, glow, name, playerId, logEvent, sfx, avatar, effectId]);
 
   // death screen -> respawn countdown
   const respawn = () => {
