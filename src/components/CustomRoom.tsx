@@ -806,6 +806,53 @@ export default function CustomRoom({
           ))}
         </div>
 
+        {/* settings — top-left under the feed */}
+        <button
+          onClick={() => setShowSettings(true)}
+          className="absolute left-3 top-3 z-30 -translate-y-9 rounded-full bg-black/50 p-2 text-lg ring-1 ring-white/20 backdrop-blur"
+          style={{ left: "14.5rem" }}
+          aria-label="Settings"
+        >
+          ⚙️
+        </button>
+
+        {showSettings && (
+          <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-6 backdrop-blur">
+            <div className="w-full max-w-xs rounded-3xl bg-[#1f3b54] p-5 ring-4 ring-white/15">
+              <h3 className="mb-4 text-center text-lg font-black text-white">⚙️ SETTINGS</h3>
+              <label className="mb-3 block text-xs font-black text-white/80">
+                <div className="mb-1 flex justify-between"><span>🔊 Sound</span><span>{sound}%</span></div>
+                <input
+                  type="range" min={0} max={100} value={sound}
+                  onChange={(e) => setSound(Number(e.target.value))}
+                  className="w-full accent-yellow-400"
+                />
+              </label>
+              <label className="mb-4 block text-xs font-black text-white/80">
+                <div className="mb-1 flex justify-between"><span>🎵 Music</span><span>{music}%</span></div>
+                <input
+                  type="range" min={0} max={100} value={music}
+                  onChange={(e) => setMusic(Number(e.target.value))}
+                  className="w-full accent-yellow-400"
+                />
+              </label>
+              <button
+                onClick={() => setShowSettings(false)}
+                className="w-full rounded-full bg-yellow-400 py-3 font-black text-green-900 shadow-[0_4px_0_#a16207] active:translate-y-0.5"
+              >
+                ▶ RESUME
+              </button>
+              <button
+                onClick={() => { setShowSettings(false); doLeave(); }}
+                className="mt-2 w-full rounded-full bg-red-500 py-3 font-black text-white shadow-[0_4px_0_#7f1d1d] active:translate-y-0.5"
+              >
+                ✕ EXIT MATCH
+              </button>
+            </div>
+          </div>
+        )}
+
+
         {/* scoreboard — top-right */}
         <div className="pointer-events-none absolute right-3 top-3 z-20 rounded-xl bg-black/35 px-3 py-2 text-[11px] ring-1 ring-white/10 backdrop-blur-md">
           <div className="mb-1 flex items-center justify-between gap-4 text-[9px] font-black tracking-widest text-white/70">
