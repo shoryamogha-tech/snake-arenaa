@@ -414,6 +414,12 @@ function Game() {
   const [adReadyAt, setAdReadyAt] = useState<number>(0);
   const [watchingAd, setWatchingAd] = useState(0);
   const [shopMsg, setShopMsg] = useState("");
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setTick((v) => v + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+
   // hydrate persisted values on the client only (avoids SSR/client mismatch)
   useEffect(() => {
     setStats(loadStats());
