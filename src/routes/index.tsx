@@ -1379,8 +1379,58 @@ function Game() {
     setStarted(true);
   };
 
+  // ---- shop: locked cosmetics can be unlocked with gold coins ----
+  const isOwned = (kind: string, id: string, index: number) =>
+    index === 0 || owned.includes(itemKey(kind, id));
+  const tryUnlock = (kind: string, id: string, index: number, total: number, select: () => void) => {
+    if (isOwned(kind, id, index)) {
+      select();
+      return;
+    }
+    const cost = priceFor(index, total);
+    if (coins < cost) {
+      setShopMsg(`Need ${cost - coins} more coins 🪙`);
+      setTimeout(() => setShopMsg(""), 2000);
+      return;
+    }
+    addCoins(-cost);
+    const next = [...owned, itemKey(kind, id)];
+    setOwned(next);
+    writeOwned(next);
+    select();
+    setShopMsg(`Unlocked for ${cost} 🪙`);
+    setTimeout(() => setShopMsg(""), 2000);
+  };
+
+  const adReady = watchingAd === 0 && Date.now() >= adReadyAt;
+  const watchAd = () => {
+    if (!adReady) return;
+    setWatchingAd(5);
+    const timer = setInterval(() => {
+      setWatchingAd((v) => {
+        if (v <= 1) {
+          clearInterval(timer);
+          addCoins(AD_REWARD);
+          try {
+            localStorage.setItem(AD_KEY, String(Date.now()));
+          } catch { /* ignore */ }
+          setAdReadyAt(Date.now() + AD_COOLDOWN_MS);
+          return 0;
+        }
+        return v - 1;
+      });
+    }, 1000);
+  };
+
+  const exitToMenu = () => {
+    setShowSettings(false);
+    setDead(false);
+    setStarted(false);
+    setActivePowers({});
+  };
 
   const selectedSkin = SKINS.find((s) => s.id === skinId) ?? SKINS[0];
+
 
   return (
     <div
