@@ -1763,30 +1763,38 @@ function Game() {
                 💀 PICK YOUR FACE 💀
               </h2>
               <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
-                {AVATARS.map((a) => {
+                {AVATARS.map((a, idx) => {
                   const selected = avatarId === a.id;
+                  const unlocked = isOwned("avatar", a.id, idx);
+                  const cost = priceFor(idx, AVATARS.length);
                   return (
                     <button
                       key={a.id}
-                      onClick={() => {
-                        setAvatarId(a.id);
-                        try { localStorage.setItem("slitherAvatar", a.id); } catch { /* ignore */ }
-                      }}
-                      className={`flex aspect-square flex-col items-center justify-center rounded-2xl border-2 text-3xl transition ${
+                      onClick={() =>
+                        tryUnlock("avatar", a.id, idx, AVATARS.length, () => {
+                          setAvatarId(a.id);
+                          try { localStorage.setItem("slitherAvatar", a.id); } catch { /* ignore */ }
+                        })
+                      }
+                      className={`relative flex aspect-square flex-col items-center justify-center rounded-2xl border-2 text-3xl transition ${
                         selected
                           ? "border-yellow-300 bg-white/25 shadow-[0_0_0_3px_rgba(253,224,71,0.4)]"
                           : "border-transparent bg-white/10 hover:bg-white/20"
                       }`}
                       title={a.label}
                     >
-                      {a.emoji ? (
-                        <span>{a.emoji}</span>
-                      ) : (
-                        <span className="text-[10px] font-black text-white">NONE</span>
+                      <span className={unlocked ? "" : "opacity-40 grayscale"}>
+                        {a.emoji || <span className="text-[10px] font-black text-white">NONE</span>}
+                      </span>
+                      {!unlocked && (
+                        <span className="absolute bottom-0.5 rounded-full bg-black/60 px-1 text-[8px] font-black text-yellow-300">
+                          {cost}🪙
+                        </span>
                       )}
                     </button>
                   );
                 })}
+
               </div>
               <p className="mt-3 text-center text-[11px] font-bold text-white/80">
                 Selected avatar is worn on your snake's face in game.
