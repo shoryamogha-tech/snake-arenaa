@@ -1648,8 +1648,17 @@ function Game() {
               onClick={() => setShowSettings(false)}
               className="mt-6 w-full rounded-full bg-yellow-400 py-3 font-black text-green-900 shadow-[0_4px_0_#a16207] active:translate-y-0.5 active:shadow-[0_2px_0_#a16207]"
             >
-              DONE
+              {started && !dead ? "▶ RESUME" : "DONE"}
             </button>
+            {started && (
+              <button
+                onClick={exitToMenu}
+                className="mt-2 w-full rounded-full bg-red-500 py-3 font-black text-white shadow-[0_4px_0_#7f1d1d] active:translate-y-0.5"
+              >
+                ✕ EXIT TO MENU
+              </button>
+            )}
+
           </div>
         </div>
       )}
