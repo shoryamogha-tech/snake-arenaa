@@ -2057,9 +2057,14 @@ function Game() {
           nickname={nickname}
           color={resolveColors(themeId, skinId)[0]}
           glow={resolveColors(themeId, skinId)[1]}
+          avatar={AVATARS.find((a) => a.id === avatarId)?.emoji || ""}
+          effectId={effectId}
+          soundVol={soundVol}
+          musicVol={musicVol}
           onExit={() => setShowCustom(false)}
         />
       )}
+
 
       {dead && (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-black/70 p-6 backdrop-blur">
