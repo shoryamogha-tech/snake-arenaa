@@ -119,13 +119,22 @@ export default function CustomRoom({
   nickname,
   color,
   glow,
+  avatar = "",
+  effectId = "none",
+  soundVol = 0.7,
+  musicVol = 0.4,
   onExit,
 }: {
   nickname: string;
   color: string;
   glow: string;
+  avatar?: string;
+  effectId?: string;
+  soundVol?: number;
+  musicVol?: number;
   onExit: () => void;
 }) {
+
   const playerId = useMemo(getPlayerId, []);
   const name = (nickname || "Player").slice(0, 16);
 
