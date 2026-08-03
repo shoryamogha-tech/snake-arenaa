@@ -519,9 +519,12 @@ export default function CustomRoom({
               b.alive = false;
               killsRef.current += 1;
               setKills(killsRef.current);
+              addCoins(COINS_PER_KILL);
+              sfx("kill");
               logEvent("kill", `${name} eliminated ${b.name}`);
             }
           }
+
         }
 
         // ---- collisions vs remote players ----
