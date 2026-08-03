@@ -1702,18 +1702,22 @@ function Game() {
                 🌿 CHOOSE YOUR CREATURE 🌿
               </h2>
               <div className="space-y-2">
-                {SKINS.map((s) => {
+                {SKINS.map((s, idx) => {
                   const selected = skinId === s.id;
+                  const unlocked = isOwned("skin", s.id, idx);
+                  const cost = priceFor(idx, SKINS.length);
                   return (
                     <button
                       key={s.id}
-                      onClick={() => {
-                        setSkinId(s.id);
-                        try { localStorage.setItem("slitherSkin", s.id); } catch { /* ignore */ }
-                      }}
+                      onClick={() =>
+                        tryUnlock("skin", s.id, idx, SKINS.length, () => {
+                          setSkinId(s.id);
+                          try { localStorage.setItem("slitherSkin", s.id); } catch { /* ignore */ }
+                        })
+                      }
                       className={`flex w-full items-center gap-3 rounded-2xl border-2 p-2 text-left transition ${
                         selected ? "border-yellow-300 bg-white/20" : "border-transparent bg-white/5 hover:bg-white/10"
-                      }`}
+                      } ${unlocked ? "" : "opacity-80"}`}
                     >
                       <div className="flex flex-1 items-center">
                         {[...Array(9)].map((_, i) => (
@@ -1723,6 +1727,7 @@ function Game() {
                             style={{
                               background: i % 2 === 0 ? s.colors[0] : s.colors[1],
                               transform: `translateY(${Math.sin(i * 0.7) * 4}px)`,
+                              filter: unlocked ? undefined : "grayscale(0.7)",
                             }}
                           />
                         ))}
@@ -1731,16 +1736,23 @@ function Game() {
                         </div>
                       </div>
                       <span className="text-sm font-bold text-white">{s.name}</span>
-                      <div
-                        className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${
-                          selected ? "border-yellow-200 bg-green-500" : "border-white/60 bg-transparent"
-                        }`}
-                      >
-                        {selected && <span className="text-white">✓</span>}
-                      </div>
+                      {unlocked ? (
+                        <div
+                          className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${
+                            selected ? "border-yellow-200 bg-green-500" : "border-white/60 bg-transparent"
+                          }`}
+                        >
+                          {selected && <span className="text-white">✓</span>}
+                        </div>
+                      ) : (
+                        <span className="rounded-full bg-black/40 px-2 py-1 text-[10px] font-black text-yellow-300">
+                          🔒 {cost}🪙
+                        </span>
+                      )}
                     </button>
                   );
                 })}
+
               </div>
             </div>
           )}
