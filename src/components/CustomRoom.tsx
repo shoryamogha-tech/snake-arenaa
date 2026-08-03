@@ -12,6 +12,19 @@ import {
 import { playSfx } from "@/lib/sfx";
 import { addCoins, COINS_PER_KILL } from "@/lib/economy";
 
+// particle palettes mirroring the main game's EFFECTS list
+const EFFECT_COLORS: Record<string, string[]> = {
+  inferno: ["#f97316", "#ef4444", "#fbbf24"],
+  electric: ["#22d3ee", "#a5f3fc", "#3b82f6"],
+  rainbow: ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7"],
+  frostbite: ["#e0f2fe", "#7dd3fc", "#ffffff"],
+  bloodmoon: ["#991b1b", "#ef4444", "#450a0a"],
+  toxic: ["#84cc16", "#22c55e", "#bef264"],
+  galaxy: ["#a855f7", "#6366f1", "#f0abfc"],
+  gold: ["#fbbf24", "#fde68a", "#f59e0b"],
+  shadow: ["#111827", "#4b5563", "#9ca3af"],
+};
+
 
 type Room = {
   id: string;
