@@ -1,6 +1,20 @@
 import CustomRoom from "@/components/CustomRoom";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import {
+  AD_COOLDOWN_MS,
+  AD_KEY,
+  AD_REWARD,
+  COINS_PER_KILL,
+  COIN_EVENT,
+  addCoins,
+  itemKey,
+  priceFor,
+  readCoins,
+  readOwned,
+  writeOwned,
+} from "@/lib/economy";
+
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -394,7 +408,30 @@ function Game() {
     if (typeof window === "undefined") return "open";
     return localStorage.getItem("slitherMap") || "open";
   });
-  const [stats, setStats] = useState<Stats>(() => loadStats());
+  const [stats, setStats] = useState<Stats>({ best: 0, longest: 0, games: 0, mostKills: 0 });
+  const [coins, setCoins] = useState(0);
+  const [owned, setOwned] = useState<string[]>([]);
+  const [adReadyAt, setAdReadyAt] = useState<number>(0);
+  const [watchingAd, setWatchingAd] = useState(0);
+  const [shopMsg, setShopMsg] = useState("");
+  const [nowTick, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setTick(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+
+  // hydrate persisted values on the client only (avoids SSR/client mismatch)
+  useEffect(() => {
+    setStats(loadStats());
+    setCoins(readCoins());
+    setOwned(readOwned());
+    setAdReadyAt(Number(localStorage.getItem(AD_KEY) || 0) + AD_COOLDOWN_MS);
+    const onCoins = () => setCoins(readCoins());
+    window.addEventListener(COIN_EVENT, onCoins);
+    return () => window.removeEventListener(COIN_EVENT, onCoins);
+  }, []);
+
   const [activePowers, setActivePowers] = useState<Partial<Record<PowerType, number>>>({});
   const [showServers, setShowServers] = useState(false);
   const [showCustom, setShowCustom] = useState(false);
@@ -884,7 +921,9 @@ function Game() {
                 if (other.isPlayer) {
                   defeatsRef.current += 1;
                   setDefeats(defeatsRef.current);
+                  addCoins(COINS_PER_KILL);
                   playSfxRef.current("kill");
+
 
                 } else if (s.isPlayer) {
                   playSfxRef.current("death");
@@ -1347,8 +1386,58 @@ function Game() {
     setStarted(true);
   };
 
+  // ---- shop: locked cosmetics can be unlocked with gold coins ----
+  const isOwned = (kind: string, id: string, index: number) =>
+    index === 0 || owned.includes(itemKey(kind, id));
+  const tryUnlock = (kind: string, id: string, index: number, total: number, select: () => void) => {
+    if (isOwned(kind, id, index)) {
+      select();
+      return;
+    }
+    const cost = priceFor(index, total);
+    if (coins < cost) {
+      setShopMsg(`Need ${cost - coins} more coins 🪙`);
+      setTimeout(() => setShopMsg(""), 2000);
+      return;
+    }
+    addCoins(-cost);
+    const next = [...owned, itemKey(kind, id)];
+    setOwned(next);
+    writeOwned(next);
+    select();
+    setShopMsg(`Unlocked for ${cost} 🪙`);
+    setTimeout(() => setShopMsg(""), 2000);
+  };
+
+  const adReady = watchingAd === 0 && Date.now() >= adReadyAt;
+  const watchAd = () => {
+    if (!adReady) return;
+    setWatchingAd(5);
+    const timer = setInterval(() => {
+      setWatchingAd((v) => {
+        if (v <= 1) {
+          clearInterval(timer);
+          addCoins(AD_REWARD);
+          try {
+            localStorage.setItem(AD_KEY, String(Date.now()));
+          } catch { /* ignore */ }
+          setAdReadyAt(Date.now() + AD_COOLDOWN_MS);
+          return 0;
+        }
+        return v - 1;
+      });
+    }, 1000);
+  };
+
+  const exitToMenu = () => {
+    setShowSettings(false);
+    setDead(false);
+    setStarted(false);
+    setActivePowers({});
+  };
 
   const selectedSkin = SKINS.find((s) => s.id === skinId) ?? SKINS[0];
+
 
   return (
     <div
@@ -1560,8 +1649,17 @@ function Game() {
               onClick={() => setShowSettings(false)}
               className="mt-6 w-full rounded-full bg-yellow-400 py-3 font-black text-green-900 shadow-[0_4px_0_#a16207] active:translate-y-0.5 active:shadow-[0_2px_0_#a16207]"
             >
-              DONE
+              {started && !dead ? "▶ RESUME" : "DONE"}
             </button>
+            {started && (
+              <button
+                onClick={exitToMenu}
+                className="mt-2 w-full rounded-full bg-red-500 py-3 font-black text-white shadow-[0_4px_0_#7f1d1d] active:translate-y-0.5"
+              >
+                ✕ EXIT TO MENU
+              </button>
+            )}
+
           </div>
         </div>
       )}
@@ -1592,24 +1690,35 @@ function Game() {
             })}
           </div>
 
+          {/* wallet */}
+          <div className="mb-3 flex items-center justify-center gap-2 rounded-full bg-black/35 px-4 py-2 text-sm font-black text-yellow-300 ring-2 ring-white/20">
+            🪙 {coins} COINS
+            {shopMsg && <span className="ml-2 text-[11px] font-bold text-white/90">{shopMsg}</span>}
+          </div>
+
+
           {skinsTab === "SKINS" && (
             <div className="rounded-3xl bg-[#5cb340] p-4 shadow-inner ring-4 ring-[#2b6b23]">
               <h2 className="mb-3 text-center text-lg font-black text-white drop-shadow">
                 🌿 CHOOSE YOUR CREATURE 🌿
               </h2>
               <div className="space-y-2">
-                {SKINS.map((s) => {
+                {SKINS.map((s, idx) => {
                   const selected = skinId === s.id;
+                  const unlocked = isOwned("skin", s.id, idx);
+                  const cost = priceFor(idx, SKINS.length);
                   return (
                     <button
                       key={s.id}
-                      onClick={() => {
-                        setSkinId(s.id);
-                        try { localStorage.setItem("slitherSkin", s.id); } catch { /* ignore */ }
-                      }}
+                      onClick={() =>
+                        tryUnlock("skin", s.id, idx, SKINS.length, () => {
+                          setSkinId(s.id);
+                          try { localStorage.setItem("slitherSkin", s.id); } catch { /* ignore */ }
+                        })
+                      }
                       className={`flex w-full items-center gap-3 rounded-2xl border-2 p-2 text-left transition ${
                         selected ? "border-yellow-300 bg-white/20" : "border-transparent bg-white/5 hover:bg-white/10"
-                      }`}
+                      } ${unlocked ? "" : "opacity-80"}`}
                     >
                       <div className="flex flex-1 items-center">
                         {[...Array(9)].map((_, i) => (
@@ -1619,6 +1728,7 @@ function Game() {
                             style={{
                               background: i % 2 === 0 ? s.colors[0] : s.colors[1],
                               transform: `translateY(${Math.sin(i * 0.7) * 4}px)`,
+                              filter: unlocked ? undefined : "grayscale(0.7)",
                             }}
                           />
                         ))}
@@ -1627,16 +1737,23 @@ function Game() {
                         </div>
                       </div>
                       <span className="text-sm font-bold text-white">{s.name}</span>
-                      <div
-                        className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${
-                          selected ? "border-yellow-200 bg-green-500" : "border-white/60 bg-transparent"
-                        }`}
-                      >
-                        {selected && <span className="text-white">✓</span>}
-                      </div>
+                      {unlocked ? (
+                        <div
+                          className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${
+                            selected ? "border-yellow-200 bg-green-500" : "border-white/60 bg-transparent"
+                          }`}
+                        >
+                          {selected && <span className="text-white">✓</span>}
+                        </div>
+                      ) : (
+                        <span className="rounded-full bg-black/40 px-2 py-1 text-[10px] font-black text-yellow-300">
+                          🔒 {cost}🪙
+                        </span>
+                      )}
                     </button>
                   );
                 })}
+
               </div>
             </div>
           )}
@@ -1647,30 +1764,38 @@ function Game() {
                 💀 PICK YOUR FACE 💀
               </h2>
               <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
-                {AVATARS.map((a) => {
+                {AVATARS.map((a, idx) => {
                   const selected = avatarId === a.id;
+                  const unlocked = isOwned("avatar", a.id, idx);
+                  const cost = priceFor(idx, AVATARS.length);
                   return (
                     <button
                       key={a.id}
-                      onClick={() => {
-                        setAvatarId(a.id);
-                        try { localStorage.setItem("slitherAvatar", a.id); } catch { /* ignore */ }
-                      }}
-                      className={`flex aspect-square flex-col items-center justify-center rounded-2xl border-2 text-3xl transition ${
+                      onClick={() =>
+                        tryUnlock("avatar", a.id, idx, AVATARS.length, () => {
+                          setAvatarId(a.id);
+                          try { localStorage.setItem("slitherAvatar", a.id); } catch { /* ignore */ }
+                        })
+                      }
+                      className={`relative flex aspect-square flex-col items-center justify-center rounded-2xl border-2 text-3xl transition ${
                         selected
                           ? "border-yellow-300 bg-white/25 shadow-[0_0_0_3px_rgba(253,224,71,0.4)]"
                           : "border-transparent bg-white/10 hover:bg-white/20"
                       }`}
                       title={a.label}
                     >
-                      {a.emoji ? (
-                        <span>{a.emoji}</span>
-                      ) : (
-                        <span className="text-[10px] font-black text-white">NONE</span>
+                      <span className={unlocked ? "" : "opacity-40 grayscale"}>
+                        {a.emoji || <span className="text-[10px] font-black text-white">NONE</span>}
+                      </span>
+                      {!unlocked && (
+                        <span className="absolute bottom-0.5 rounded-full bg-black/60 px-1 text-[8px] font-black text-yellow-300">
+                          {cost}🪙
+                        </span>
                       )}
                     </button>
                   );
                 })}
+
               </div>
               <p className="mt-3 text-center text-[11px] font-bold text-white/80">
                 Selected avatar is worn on your snake's face in game.
@@ -1684,28 +1809,43 @@ function Game() {
                 🎨 CHOOSE YOUR THEME 🎨
               </h2>
               <div className="grid grid-cols-2 gap-2">
-                {THEMES.map((t) => {
+                {THEMES.map((t, idx) => {
                   const selected = themeId === t.id;
+                  const unlocked = isOwned("theme", t.id, idx);
+                  const cost = priceFor(idx, THEMES.length);
                   return (
                     <button
                       key={t.id}
-                      onClick={() => {
-                        setThemeId(t.id);
-                        try { localStorage.setItem("slitherTheme", t.id); } catch { /* ignore */ }
-                      }}
+                      onClick={() =>
+                        tryUnlock("theme", t.id, idx, THEMES.length, () => {
+                          setThemeId(t.id);
+                          try { localStorage.setItem("slitherTheme", t.id); } catch { /* ignore */ }
+                        })
+                      }
                       className={`flex items-center gap-2 rounded-2xl border-2 p-2 text-left transition ${
                         selected ? "border-yellow-300 bg-white/25" : "border-transparent bg-white/10 hover:bg-white/20"
                       }`}
                     >
                       <div
                         className="h-8 w-8 shrink-0 rounded-full ring-2 ring-black/30"
-                        style={{ background: `linear-gradient(135deg, ${t.colors[0]}, ${t.colors[1]})`, boxShadow: `0 0 12px ${t.colors[1]}` }}
+                        style={{
+                          background: `linear-gradient(135deg, ${t.colors[0]}, ${t.colors[1]})`,
+                          boxShadow: `0 0 12px ${t.colors[1]}`,
+                          filter: unlocked ? undefined : "grayscale(0.8)",
+                        }}
                       />
                       <span className="text-xs font-black text-white">{t.name}</span>
-                      {selected && <span className="ml-auto text-yellow-200">✓</span>}
+                      {unlocked ? (
+                        selected && <span className="ml-auto text-yellow-200">✓</span>
+                      ) : (
+                        <span className="ml-auto rounded-full bg-black/40 px-1.5 py-0.5 text-[9px] font-black text-yellow-300">
+                          🔒{cost}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
+
               </div>
             </div>
           )}
@@ -1716,26 +1856,36 @@ function Game() {
                 ✨ CRAZY VISUAL EFFECTS ✨
               </h2>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {EFFECTS.map((e) => {
+                {EFFECTS.map((e, idx) => {
                   const selected = effectId === e.id;
+                  const unlocked = isOwned("effect", e.id, idx);
+                  const cost = priceFor(idx, EFFECTS.length);
                   return (
                     <button
                       key={e.id}
-                      onClick={() => {
-                        setEffectId(e.id);
-                        try { localStorage.setItem("slitherEffect", e.id); } catch { /* ignore */ }
-                      }}
+                      onClick={() =>
+                        tryUnlock("effect", e.id, idx, EFFECTS.length, () => {
+                          setEffectId(e.id);
+                          try { localStorage.setItem("slitherEffect", e.id); } catch { /* ignore */ }
+                        })
+                      }
                       className={`flex flex-col items-center rounded-2xl border-2 p-3 transition ${
                         selected
                           ? "border-yellow-300 bg-white/25 shadow-[0_0_20px_rgba(253,224,71,0.5)]"
                           : "border-transparent bg-white/10 hover:bg-white/20"
                       }`}
                     >
-                      <div className="text-3xl">{e.icon}</div>
+                      <div className={`text-3xl ${unlocked ? "" : "opacity-40 grayscale"}`}>{e.icon}</div>
                       <div className="mt-1 text-[11px] font-black text-white">{e.label}</div>
+                      {!unlocked && (
+                        <div className="mt-1 rounded-full bg-black/40 px-2 text-[9px] font-black text-yellow-300">
+                          🔒 {cost}🪙
+                        </div>
+                      )}
                     </button>
                   );
                 })}
+
               </div>
               <p className="mt-3 text-center text-[11px] font-bold text-white/80">
                 Trails, sparks, and auras rendered around your snake in real time.
@@ -1811,6 +1961,12 @@ function Game() {
             </p>
           </div>
 
+          {/* Coin wallet */}
+          <div className="mt-4 flex items-center gap-2 rounded-full bg-black/40 px-5 py-2 text-lg font-black text-yellow-300 ring-2 ring-yellow-300/50 shadow-[0_4px_0_rgba(0,0,0,0.3)]">
+            🪙 {coins}
+            <span className="text-[10px] font-bold text-white/70">COINS</span>
+          </div>
+
 
           {/* Stats */}
           <div className="mt-4 grid w-full max-w-xs grid-cols-2 gap-2 text-center">
@@ -1864,16 +2020,35 @@ function Game() {
             />
           </div>
 
-          {/* Custom (private match) — bottom-left */}
+          {/* Rewarded ad — bottom-left */}
+          <button
+            onClick={watchAd}
+            disabled={!adReady}
+            className="fixed bottom-5 left-5 z-20 flex flex-col items-center gap-1 disabled:opacity-70"
+          >
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-pink-500 text-3xl shadow-[0_5px_0_#9d174d] ring-2 ring-white/30 active:translate-y-0.5">
+              {watchingAd > 0 ? <span className="text-lg font-black text-white">{watchingAd}s</span> : "🎬"}
+            </div>
+            <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">
+              {watchingAd > 0
+                ? "PLAYING…"
+                : adReady
+                  ? `+${AD_REWARD}🪙 AD`
+                  : `WAIT ${Math.max(0, Math.ceil((adReadyAt - nowTick) / 1000))}s`}
+            </div>
+          </button>
+
+          {/* Custom (private match) — bottom-right */}
           <button
             onClick={() => setShowCustom(true)}
-            className="fixed bottom-5 left-5 z-20 flex flex-col items-center gap-1"
+            className="fixed bottom-5 right-5 z-20 flex flex-col items-center gap-1"
           >
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-500 text-3xl shadow-[0_5px_0_#9a3412] ring-2 ring-white/30 active:translate-y-0.5">
               🎯
             </div>
             <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">CUSTOM</div>
           </button>
+
         </div>
       )}
 
@@ -1882,9 +2057,14 @@ function Game() {
           nickname={nickname}
           color={resolveColors(themeId, skinId)[0]}
           glow={resolveColors(themeId, skinId)[1]}
+          avatar={AVATARS.find((a) => a.id === avatarId)?.emoji || ""}
+          effectId={effectId}
+          soundVol={soundVol}
+          musicVol={musicVol}
           onExit={() => setShowCustom(false)}
         />
       )}
+
 
       {dead && (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-black/70 p-6 backdrop-blur">

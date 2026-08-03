@@ -9,6 +9,22 @@ import {
   endCustomMatch,
   leaveCustomRoom,
 } from "@/lib/customRoom.functions";
+import { playSfx } from "@/lib/sfx";
+import { addCoins, COINS_PER_KILL } from "@/lib/economy";
+
+// particle palettes mirroring the main game's EFFECTS list
+const EFFECT_COLORS: Record<string, string[]> = {
+  inferno: ["#f97316", "#ef4444", "#fbbf24"],
+  electric: ["#22d3ee", "#a5f3fc", "#3b82f6"],
+  rainbow: ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7"],
+  frostbite: ["#e0f2fe", "#7dd3fc", "#ffffff"],
+  bloodmoon: ["#991b1b", "#ef4444", "#450a0a"],
+  toxic: ["#84cc16", "#22c55e", "#bef264"],
+  galaxy: ["#a855f7", "#6366f1", "#f0abfc"],
+  gold: ["#fbbf24", "#fde68a", "#f59e0b"],
+  shadow: ["#111827", "#4b5563", "#9ca3af"],
+};
+
 
 type Room = {
   id: string;
@@ -119,13 +135,22 @@ export default function CustomRoom({
   nickname,
   color,
   glow,
+  avatar = "",
+  effectId = "none",
+  soundVol = 0.7,
+  musicVol = 0.4,
   onExit,
 }: {
   nickname: string;
   color: string;
   glow: string;
+  avatar?: string;
+  effectId?: string;
+  soundVol?: number;
+  musicVol?: number;
   onExit: () => void;
 }) {
+
   const playerId = useMemo(getPlayerId, []);
   const name = (nickname || "Player").slice(0, 16);
 
@@ -165,10 +190,20 @@ export default function CustomRoom({
   const deadRef = useRef(false);
   const killerRef = useRef("the arena wall");
 
+  // in-match settings overlay
+  const [showSettings, setShowSettings] = useState(false);
+  const [sound, setSound] = useState(soundVol);
+  const [music, setMusic] = useState(musicVol);
+  const soundRef = useRef(sound);
+  soundRef.current = sound;
+  const sfx = useCallback((kind: "eat" | "bigEat" | "kill" | "death") => playSfx(kind, soundRef.current), []);
+  const particlesRef = useRef<{ x: number; y: number; vx: number; vy: number; life: number; c: string }[]>([]);
+
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
   }, []);
+
 
   // ---------- room realtime ----------
   const refreshRoom = useCallback(async (roomId: string) => {
@@ -475,7 +510,9 @@ export default function CustomRoom({
               if (s === p) {
                 scoreRef.current = Math.round(p.length - START_LEN);
                 setScore(scoreRef.current);
+                sfx(f.value >= 8 ? "bigEat" : "eat");
               }
+
             }
           }
         }
@@ -495,9 +532,12 @@ export default function CustomRoom({
               b.alive = false;
               killsRef.current += 1;
               setKills(killsRef.current);
+              addCoins(COINS_PER_KILL);
+              sfx("kill");
               logEvent("kill", `${name} eliminated ${b.name}`);
             }
           }
+
         }
 
         // ---- collisions vs remote players ----
@@ -523,8 +563,10 @@ export default function CustomRoom({
 
         if (!p.alive) {
           deadRef.current = true;
+          sfx("death");
           setDeath({ killer: killerRef.current, score: scoreRef.current, kills: killsRef.current, at: Date.now() });
         }
+
 
         // ---- broadcast own snake ----
         if (ts - lastBroadcast > 80) {
@@ -577,7 +619,52 @@ export default function CustomRoom({
         ctx.fill();
       }
 
-      const drawSegs = (segs: Seg[], col: string, label: string, width: number) => {
+      // ---- cosmetic particle trail (matches the main game's effects) ----
+      const parts = particlesRef.current;
+      if (effectId !== "none" && !deadRef.current) {
+        const head = st.player.segments[0];
+        if (head && parts.length < 220) {
+          const palette = EFFECT_COLORS[effectId] ?? [glow, color];
+          for (let i = 0; i < 2; i++) {
+            parts.push({
+              x: head.x,
+              y: head.y,
+              vx: (Math.random() - 0.5) * 1.6,
+              vy: (Math.random() - 0.5) * 1.6,
+              life: 1,
+              c: palette[Math.floor(Math.random() * palette.length)],
+            });
+          }
+        }
+      }
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const pt = parts[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.life -= 0.03;
+        if (pt.life <= 0) {
+          parts.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = Math.max(0, pt.life);
+        ctx.beginPath();
+        ctx.arc(pt.x + ox, pt.y + oy, 3.5 * pt.life + 1, 0, Math.PI * 2);
+        ctx.fillStyle = pt.c;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      const drawSegs = (
+        segs: Seg[],
+        col: string,
+        label: string,
+        width: number,
+        opts?: { glow?: string; face?: string },
+      ) => {
+        if (opts?.glow) {
+          ctx.shadowBlur = 16;
+          ctx.shadowColor = opts.glow;
+        }
         for (let i = segs.length - 1; i >= 0; i--) {
           const sx = segs[i].x + ox;
           const sy = segs[i].y + oy;
@@ -587,7 +674,15 @@ export default function CustomRoom({
           ctx.fillStyle = col;
           ctx.fill();
         }
+        ctx.shadowBlur = 0;
         if (segs.length) {
+          if (opts?.face) {
+            ctx.font = `${width * 2}px system-ui`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(opts.face, segs[0].x + ox, segs[0].y + oy);
+            ctx.textBaseline = "alphabetic";
+          }
           ctx.fillStyle = "rgba(255,255,255,0.95)";
           ctx.font = "bold 13px system-ui";
           ctx.textAlign = "center";
@@ -601,8 +696,10 @@ export default function CustomRoom({
         if (nowMs2 - rp.t > 4000) continue;
         drawSegs(rp.segs, rp.color, rp.name, 9);
       }
-      if (!deadRef.current) drawSegs(st.player.segments, st.player.color, name, 9);
+      if (!deadRef.current)
+        drawSegs(st.player.segments, st.player.color, name, 9, { glow, face: avatar });
       ctx.restore();
+
 
       ctx.beginPath();
       ctx.arc(CX + ox, CY + oy, ARENA_R, 0, Math.PI * 2);
@@ -621,7 +718,7 @@ export default function CustomRoom({
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [view, color, glow, name, playerId, logEvent]);
+  }, [view, color, glow, name, playerId, logEvent, sfx, avatar, effectId]);
 
   // death screen -> respawn countdown
   const respawn = () => {
@@ -708,6 +805,53 @@ export default function CustomRoom({
             </div>
           ))}
         </div>
+
+        {/* settings — top-left under the feed */}
+        <button
+          onClick={() => setShowSettings(true)}
+          className="absolute left-3 top-3 z-30 -translate-y-9 rounded-full bg-black/50 p-2 text-lg ring-1 ring-white/20 backdrop-blur"
+          style={{ left: "14.5rem" }}
+          aria-label="Settings"
+        >
+          ⚙️
+        </button>
+
+        {showSettings && (
+          <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-6 backdrop-blur">
+            <div className="w-full max-w-xs rounded-3xl bg-[#1f3b54] p-5 ring-4 ring-white/15">
+              <h3 className="mb-4 text-center text-lg font-black text-white">⚙️ SETTINGS</h3>
+              <label className="mb-3 block text-xs font-black text-white/80">
+                <div className="mb-1 flex justify-between"><span>🔊 Sound</span><span>{sound}%</span></div>
+                <input
+                  type="range" min={0} max={100} value={sound}
+                  onChange={(e) => setSound(Number(e.target.value))}
+                  className="w-full accent-yellow-400"
+                />
+              </label>
+              <label className="mb-4 block text-xs font-black text-white/80">
+                <div className="mb-1 flex justify-between"><span>🎵 Music</span><span>{music}%</span></div>
+                <input
+                  type="range" min={0} max={100} value={music}
+                  onChange={(e) => setMusic(Number(e.target.value))}
+                  className="w-full accent-yellow-400"
+                />
+              </label>
+              <button
+                onClick={() => setShowSettings(false)}
+                className="w-full rounded-full bg-yellow-400 py-3 font-black text-green-900 shadow-[0_4px_0_#a16207] active:translate-y-0.5"
+              >
+                ▶ RESUME
+              </button>
+              <button
+                onClick={() => { setShowSettings(false); doLeave(); }}
+                className="mt-2 w-full rounded-full bg-red-500 py-3 font-black text-white shadow-[0_4px_0_#7f1d1d] active:translate-y-0.5"
+              >
+                ✕ EXIT MATCH
+              </button>
+            </div>
+          </div>
+        )}
+
 
         {/* scoreboard — top-right */}
         <div className="pointer-events-none absolute right-3 top-3 z-20 rounded-xl bg-black/35 px-3 py-2 text-[11px] ring-1 ring-white/10 backdrop-blur-md">
