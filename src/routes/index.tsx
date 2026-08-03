@@ -1689,6 +1689,13 @@ function Game() {
             })}
           </div>
 
+          {/* wallet */}
+          <div className="mb-3 flex items-center justify-center gap-2 rounded-full bg-black/35 px-4 py-2 text-sm font-black text-yellow-300 ring-2 ring-white/20">
+            🪙 {coins} COINS
+            {shopMsg && <span className="ml-2 text-[11px] font-bold text-white/90">{shopMsg}</span>}
+          </div>
+
+
           {skinsTab === "SKINS" && (
             <div className="rounded-3xl bg-[#5cb340] p-4 shadow-inner ring-4 ring-[#2b6b23]">
               <h2 className="mb-3 text-center text-lg font-black text-white drop-shadow">
