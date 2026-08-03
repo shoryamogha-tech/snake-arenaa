@@ -550,8 +550,10 @@ export default function CustomRoom({
 
         if (!p.alive) {
           deadRef.current = true;
+          sfx("death");
           setDeath({ killer: killerRef.current, score: scoreRef.current, kills: killsRef.current, at: Date.now() });
         }
+
 
         // ---- broadcast own snake ----
         if (ts - lastBroadcast > 80) {
