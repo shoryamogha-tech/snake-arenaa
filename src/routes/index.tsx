@@ -1808,28 +1808,43 @@ function Game() {
                 🎨 CHOOSE YOUR THEME 🎨
               </h2>
               <div className="grid grid-cols-2 gap-2">
-                {THEMES.map((t) => {
+                {THEMES.map((t, idx) => {
                   const selected = themeId === t.id;
+                  const unlocked = isOwned("theme", t.id, idx);
+                  const cost = priceFor(idx, THEMES.length);
                   return (
                     <button
                       key={t.id}
-                      onClick={() => {
-                        setThemeId(t.id);
-                        try { localStorage.setItem("slitherTheme", t.id); } catch { /* ignore */ }
-                      }}
+                      onClick={() =>
+                        tryUnlock("theme", t.id, idx, THEMES.length, () => {
+                          setThemeId(t.id);
+                          try { localStorage.setItem("slitherTheme", t.id); } catch { /* ignore */ }
+                        })
+                      }
                       className={`flex items-center gap-2 rounded-2xl border-2 p-2 text-left transition ${
                         selected ? "border-yellow-300 bg-white/25" : "border-transparent bg-white/10 hover:bg-white/20"
                       }`}
                     >
                       <div
                         className="h-8 w-8 shrink-0 rounded-full ring-2 ring-black/30"
-                        style={{ background: `linear-gradient(135deg, ${t.colors[0]}, ${t.colors[1]})`, boxShadow: `0 0 12px ${t.colors[1]}` }}
+                        style={{
+                          background: `linear-gradient(135deg, ${t.colors[0]}, ${t.colors[1]})`,
+                          boxShadow: `0 0 12px ${t.colors[1]}`,
+                          filter: unlocked ? undefined : "grayscale(0.8)",
+                        }}
                       />
                       <span className="text-xs font-black text-white">{t.name}</span>
-                      {selected && <span className="ml-auto text-yellow-200">✓</span>}
+                      {unlocked ? (
+                        selected && <span className="ml-auto text-yellow-200">✓</span>
+                      ) : (
+                        <span className="ml-auto rounded-full bg-black/40 px-1.5 py-0.5 text-[9px] font-black text-yellow-300">
+                          🔒{cost}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
+
               </div>
             </div>
           )}
