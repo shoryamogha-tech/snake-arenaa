@@ -1961,6 +1961,12 @@ function Game() {
             </p>
           </div>
 
+          {/* Coin wallet */}
+          <div className="mt-4 flex items-center gap-2 rounded-full bg-black/40 px-5 py-2 text-lg font-black text-yellow-300 ring-2 ring-yellow-300/50 shadow-[0_4px_0_rgba(0,0,0,0.3)]">
+            🪙 {coins}
+            <span className="text-[10px] font-bold text-white/70">COINS</span>
+          </div>
+
 
           {/* Stats */}
           <div className="mt-4 grid w-full max-w-xs grid-cols-2 gap-2 text-center">
