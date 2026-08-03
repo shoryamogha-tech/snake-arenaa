@@ -497,7 +497,9 @@ export default function CustomRoom({
               if (s === p) {
                 scoreRef.current = Math.round(p.length - START_LEN);
                 setScore(scoreRef.current);
+                sfx(f.value >= 8 ? "bigEat" : "eat");
               }
+
             }
           }
         }
