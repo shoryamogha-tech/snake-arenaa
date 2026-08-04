@@ -1835,14 +1835,23 @@ function Game() {
                           filter: unlocked ? undefined : "grayscale(0.8)",
                         }}
                       />
-                      <span className="text-xs font-black text-white">{t.name}</span>
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-black text-white">{t.name}</div>
+                        <div className="text-[8px] font-black tracking-wider" style={{ color: tier.color }}>
+                          {tier.label}
+                        </div>
+                      </div>
                       {unlocked ? (
                         selected && <span className="ml-auto text-yellow-200">✓</span>
                       ) : (
-                        <span className="ml-auto rounded-full bg-black/40 px-1.5 py-0.5 text-[9px] font-black text-yellow-300">
+                        <span
+                          className="ml-auto rounded-full bg-black/40 px-1.5 py-0.5 text-[9px] font-black"
+                          style={{ color: tier.color }}
+                        >
                           🔒{cost}
                         </span>
                       )}
+
                     </button>
                   );
                 })}
