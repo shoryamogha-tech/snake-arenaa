@@ -1888,11 +1888,18 @@ function Game() {
                     >
                       <div className={`text-3xl ${unlocked ? "" : "opacity-40 grayscale"}`}>{e.icon}</div>
                       <div className="mt-1 text-[11px] font-black text-white">{e.label}</div>
+                      <div className="text-[8px] font-black tracking-wider" style={{ color: tier.color }}>
+                        {tier.label}
+                      </div>
                       {!unlocked && (
-                        <div className="mt-1 rounded-full bg-black/40 px-2 text-[9px] font-black text-yellow-300">
+                        <div
+                          className="mt-1 rounded-full bg-black/40 px-2 text-[9px] font-black"
+                          style={{ color: tier.color }}
+                        >
                           🔒 {cost}🪙
                         </div>
                       )}
+
                     </button>
                   );
                 })}
