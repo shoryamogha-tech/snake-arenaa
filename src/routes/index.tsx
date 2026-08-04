@@ -411,8 +411,7 @@ function Game() {
   const [stats, setStats] = useState<Stats>({ best: 0, longest: 0, games: 0, mostKills: 0 });
   const [coins, setCoins] = useState(0);
   const [owned, setOwned] = useState<string[]>([]);
-  const [adReadyAt, setAdReadyAt] = useState<number>(0);
-  const [watchingAd, setWatchingAd] = useState(0);
+  const [lastPayout, setLastPayout] = useState(0);
   const [shopMsg, setShopMsg] = useState("");
   const [nowTick, setTick] = useState(0);
   useEffect(() => {
