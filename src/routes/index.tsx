@@ -1691,7 +1691,8 @@ function Game() {
                 {SKINS.map((s, idx) => {
                   const selected = skinId === s.id;
                   const unlocked = isOwned("skin", s.id, idx);
-                  const cost = priceFor(idx, SKINS.length);
+                  const tier = tierOf(idx, SKINS.length);
+                  const cost = tier.price;
                   return (
                     <button
                       key={s.id}
