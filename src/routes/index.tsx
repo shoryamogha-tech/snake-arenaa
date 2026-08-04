@@ -2,14 +2,14 @@ import CustomRoom from "@/components/CustomRoom";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  AD_COOLDOWN_MS,
-  AD_KEY,
-  AD_REWARD,
   COINS_PER_KILL,
   COIN_EVENT,
+  RARITY,
   addCoins,
   itemKey,
+  matchPayout,
   priceFor,
+  rarityFor,
   readCoins,
   readOwned,
   writeOwned,
@@ -411,8 +411,7 @@ function Game() {
   const [stats, setStats] = useState<Stats>({ best: 0, longest: 0, games: 0, mostKills: 0 });
   const [coins, setCoins] = useState(0);
   const [owned, setOwned] = useState<string[]>([]);
-  const [adReadyAt, setAdReadyAt] = useState<number>(0);
-  const [watchingAd, setWatchingAd] = useState(0);
+  const [lastPayout, setLastPayout] = useState(0);
   const [shopMsg, setShopMsg] = useState("");
   const [nowTick, setTick] = useState(0);
   useEffect(() => {
@@ -426,7 +425,7 @@ function Game() {
     setStats(loadStats());
     setCoins(readCoins());
     setOwned(readOwned());
-    setAdReadyAt(Number(localStorage.getItem(AD_KEY) || 0) + AD_COOLDOWN_MS);
+    
     const onCoins = () => setCoins(readCoins());
     window.addEventListener(COIN_EVENT, onCoins);
     return () => window.removeEventListener(COIN_EVENT, onCoins);
@@ -1313,6 +1312,10 @@ function Game() {
         }
         setStats(next);
 
+        const payout = matchPayout(s, defeatsRef.current);
+        addCoins(payout);
+        setLastPayout(payout);
+
         setDead(true);
         return;
       }
@@ -1387,6 +1390,7 @@ function Game() {
   };
 
   // ---- shop: locked cosmetics can be unlocked with gold coins ----
+  const tierOf = (index: number, total: number) => RARITY[rarityFor(index, total)];
   const isOwned = (kind: string, id: string, index: number) =>
     index === 0 || owned.includes(itemKey(kind, id));
   const tryUnlock = (kind: string, id: string, index: number, total: number, select: () => void) => {
@@ -1409,25 +1413,6 @@ function Game() {
     setTimeout(() => setShopMsg(""), 2000);
   };
 
-  const adReady = watchingAd === 0 && Date.now() >= adReadyAt;
-  const watchAd = () => {
-    if (!adReady) return;
-    setWatchingAd(5);
-    const timer = setInterval(() => {
-      setWatchingAd((v) => {
-        if (v <= 1) {
-          clearInterval(timer);
-          addCoins(AD_REWARD);
-          try {
-            localStorage.setItem(AD_KEY, String(Date.now()));
-          } catch { /* ignore */ }
-          setAdReadyAt(Date.now() + AD_COOLDOWN_MS);
-          return 0;
-        }
-        return v - 1;
-      });
-    }, 1000);
-  };
 
   const exitToMenu = () => {
     setShowSettings(false);
@@ -1695,7 +1680,9 @@ function Game() {
             🪙 {coins} COINS
             {shopMsg && <span className="ml-2 text-[11px] font-bold text-white/90">{shopMsg}</span>}
           </div>
-
+          <p className="mb-3 text-center text-[10px] font-bold text-white/70">
+            Earn 🪙 {COINS_PER_KILL} per kill plus a match bonus for score & streaks — unlock COMMON → MYTHIC gear.
+          </p>
 
           {skinsTab === "SKINS" && (
             <div className="rounded-3xl bg-[#5cb340] p-4 shadow-inner ring-4 ring-[#2b6b23]">
@@ -1706,7 +1693,8 @@ function Game() {
                 {SKINS.map((s, idx) => {
                   const selected = skinId === s.id;
                   const unlocked = isOwned("skin", s.id, idx);
-                  const cost = priceFor(idx, SKINS.length);
+                  const tier = tierOf(idx, SKINS.length);
+                  const cost = tier.price;
                   return (
                     <button
                       key={s.id}
@@ -1736,7 +1724,12 @@ function Game() {
                           {s.flag}
                         </div>
                       </div>
-                      <span className="text-sm font-bold text-white">{s.name}</span>
+                      <div className="flex flex-col items-end">
+                        <span className="text-sm font-bold text-white">{s.name}</span>
+                        <span className="text-[8px] font-black tracking-wider" style={{ color: tier.color }}>
+                          {tier.label}
+                        </span>
+                      </div>
                       {unlocked ? (
                         <div
                           className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${
@@ -1746,10 +1739,14 @@ function Game() {
                           {selected && <span className="text-white">✓</span>}
                         </div>
                       ) : (
-                        <span className="rounded-full bg-black/40 px-2 py-1 text-[10px] font-black text-yellow-300">
+                        <span
+                          className="rounded-full bg-black/40 px-2 py-1 text-[10px] font-black"
+                          style={{ color: tier.color, boxShadow: `0 0 0 2px ${tier.ring}` }}
+                        >
                           🔒 {cost}🪙
                         </span>
                       )}
+
                     </button>
                   );
                 })}
@@ -1767,7 +1764,8 @@ function Game() {
                 {AVATARS.map((a, idx) => {
                   const selected = avatarId === a.id;
                   const unlocked = isOwned("avatar", a.id, idx);
-                  const cost = priceFor(idx, AVATARS.length);
+                  const tier = tierOf(idx, AVATARS.length);
+                  const cost = tier.price;
                   return (
                     <button
                       key={a.id}
@@ -1788,10 +1786,14 @@ function Game() {
                         {a.emoji || <span className="text-[10px] font-black text-white">NONE</span>}
                       </span>
                       {!unlocked && (
-                        <span className="absolute bottom-0.5 rounded-full bg-black/60 px-1 text-[8px] font-black text-yellow-300">
+                        <span
+                          className="absolute bottom-0.5 rounded-full bg-black/70 px-1 text-[8px] font-black"
+                          style={{ color: tier.color }}
+                        >
                           {cost}🪙
                         </span>
                       )}
+
                     </button>
                   );
                 })}
@@ -1812,7 +1814,8 @@ function Game() {
                 {THEMES.map((t, idx) => {
                   const selected = themeId === t.id;
                   const unlocked = isOwned("theme", t.id, idx);
-                  const cost = priceFor(idx, THEMES.length);
+                  const tier = tierOf(idx, THEMES.length);
+                  const cost = tier.price;
                   return (
                     <button
                       key={t.id}
@@ -1834,14 +1837,23 @@ function Game() {
                           filter: unlocked ? undefined : "grayscale(0.8)",
                         }}
                       />
-                      <span className="text-xs font-black text-white">{t.name}</span>
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-black text-white">{t.name}</div>
+                        <div className="text-[8px] font-black tracking-wider" style={{ color: tier.color }}>
+                          {tier.label}
+                        </div>
+                      </div>
                       {unlocked ? (
                         selected && <span className="ml-auto text-yellow-200">✓</span>
                       ) : (
-                        <span className="ml-auto rounded-full bg-black/40 px-1.5 py-0.5 text-[9px] font-black text-yellow-300">
+                        <span
+                          className="ml-auto rounded-full bg-black/40 px-1.5 py-0.5 text-[9px] font-black"
+                          style={{ color: tier.color }}
+                        >
                           🔒{cost}
                         </span>
                       )}
+
                     </button>
                   );
                 })}
@@ -1859,7 +1871,8 @@ function Game() {
                 {EFFECTS.map((e, idx) => {
                   const selected = effectId === e.id;
                   const unlocked = isOwned("effect", e.id, idx);
-                  const cost = priceFor(idx, EFFECTS.length);
+                  const tier = tierOf(idx, EFFECTS.length);
+                  const cost = tier.price;
                   return (
                     <button
                       key={e.id}
@@ -1877,11 +1890,18 @@ function Game() {
                     >
                       <div className={`text-3xl ${unlocked ? "" : "opacity-40 grayscale"}`}>{e.icon}</div>
                       <div className="mt-1 text-[11px] font-black text-white">{e.label}</div>
+                      <div className="text-[8px] font-black tracking-wider" style={{ color: tier.color }}>
+                        {tier.label}
+                      </div>
                       {!unlocked && (
-                        <div className="mt-1 rounded-full bg-black/40 px-2 text-[9px] font-black text-yellow-300">
+                        <div
+                          className="mt-1 rounded-full bg-black/40 px-2 text-[9px] font-black"
+                          style={{ color: tier.color }}
+                        >
                           🔒 {cost}🪙
                         </div>
                       )}
+
                     </button>
                   );
                 })}
@@ -2020,23 +2040,6 @@ function Game() {
             />
           </div>
 
-          {/* Rewarded ad — bottom-left */}
-          <button
-            onClick={watchAd}
-            disabled={!adReady}
-            className="fixed bottom-5 left-5 z-20 flex flex-col items-center gap-1 disabled:opacity-70"
-          >
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-pink-500 text-3xl shadow-[0_5px_0_#9d174d] ring-2 ring-white/30 active:translate-y-0.5">
-              {watchingAd > 0 ? <span className="text-lg font-black text-white">{watchingAd}s</span> : "🎬"}
-            </div>
-            <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">
-              {watchingAd > 0
-                ? "PLAYING…"
-                : adReady
-                  ? `+${AD_REWARD}🪙 AD`
-                  : `WAIT ${Math.max(0, Math.ceil((adReadyAt - nowTick) / 1000))}s`}
-            </div>
-          </button>
 
           {/* Custom (private match) — bottom-right */}
           <button
@@ -2084,6 +2087,10 @@ function Game() {
               <div className="text-lg font-bold text-cyan-300">{stats.games}</div>
             </div>
           </div>
+          <div className="rounded-full bg-yellow-400/15 px-5 py-2 text-sm font-black text-yellow-300 ring-2 ring-yellow-300/40">
+            +{lastPayout} 🪙 EARNED · BALANCE {coins}
+          </div>
+
           <div className="flex gap-2">
             <button
               onClick={restart}

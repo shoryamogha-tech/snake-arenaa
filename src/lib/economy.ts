@@ -1,11 +1,9 @@
-// Gold coin economy: earn coins from kills and rewarded ads, spend on cosmetics.
+// Gold coin economy: earn coins from kills and match performance, spend on cosmetics.
 export const COINS_KEY = "slitherCoins";
 export const OWNED_KEY = "slitherOwned";
-export const AD_KEY = "slitherLastAd";
 
-export const COINS_PER_KILL = 10;
-export const AD_REWARD = 50;
-export const AD_COOLDOWN_MS = 90_000; // a new ad becomes available every 90s
+/** Coins granted instantly for every snake you take down. */
+export const COINS_PER_KILL = 12;
 
 export const COIN_EVENT = "slither-coins";
 
@@ -41,15 +39,48 @@ export function writeOwned(list: string[]) {
   window.dispatchEvent(new CustomEvent(COIN_EVENT, { detail: readCoins() }));
 }
 
-/**
- * Price ladder for a cosmetic list: the first entry is free, then prices climb
- * from 200 coins up to 3000 coins for the very last (best) item.
- */
+/* ------------------------------------------------------------------ */
+/* Rarity tiers — a proper progression ladder instead of a flat price  */
+/* ------------------------------------------------------------------ */
+
+export type Rarity = "starter" | "common" | "rare" | "epic" | "legendary" | "mythic";
+
+export const RARITY: Record<
+  Rarity,
+  { label: string; price: number; color: string; ring: string }
+> = {
+  starter: { label: "STARTER", price: 0, color: "#e5e7eb", ring: "rgba(229,231,235,0.5)" },
+  common: { label: "COMMON", price: 400, color: "#9ae6b4", ring: "rgba(154,230,180,0.5)" },
+  rare: { label: "RARE", price: 1200, color: "#60a5fa", ring: "rgba(96,165,250,0.6)" },
+  epic: { label: "EPIC", price: 3000, color: "#c084fc", ring: "rgba(192,132,252,0.6)" },
+  legendary: { label: "LEGENDARY", price: 6500, color: "#fbbf24", ring: "rgba(251,191,36,0.7)" },
+  mythic: { label: "MYTHIC", price: 12000, color: "#fb7185", ring: "rgba(251,113,133,0.7)" },
+};
+
+/** Later entries in a cosmetic list are rarer (and pricier). */
+export function rarityFor(index: number, total: number): Rarity {
+  if (index <= 0) return "starter";
+  const t = total <= 1 ? 0 : index / (total - 1);
+  if (t <= 0.25) return "common";
+  if (t <= 0.5) return "rare";
+  if (t <= 0.72) return "epic";
+  if (t <= 0.9) return "legendary";
+  return "mythic";
+}
+
 export function priceFor(index: number, total: number): number {
-  if (index <= 0) return 0;
-  if (total <= 2) return 200;
-  const t = (index - 1) / (total - 2);
-  return Math.round((200 + (3000 - 200) * t) / 50) * 50;
+  return RARITY[rarityFor(index, total)].price;
+}
+
+/**
+ * End-of-match payout. Rewards long survival and aggression so unlocking a
+ * high-tier cosmetic takes real playtime rather than a single lucky run.
+ */
+export function matchPayout(score: number, kills: number): number {
+  const base = Math.floor(score / 20);
+  const combat = kills * 8;
+  const streak = kills >= 5 ? 100 : kills >= 3 ? 40 : 0;
+  return Math.max(5, base + combat + streak);
 }
 
 export function itemKey(kind: string, id: string) {
