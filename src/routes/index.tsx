@@ -2085,6 +2085,10 @@ function Game() {
               <div className="text-lg font-bold text-cyan-300">{stats.games}</div>
             </div>
           </div>
+          <div className="rounded-full bg-yellow-400/15 px-5 py-2 text-sm font-black text-yellow-300 ring-2 ring-yellow-300/40">
+            +{lastPayout} 🪙 EARNED · BALANCE {coins}
+          </div>
+
           <div className="flex gap-2">
             <button
               onClick={restart}
