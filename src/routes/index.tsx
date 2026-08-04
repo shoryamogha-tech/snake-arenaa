@@ -425,7 +425,7 @@ function Game() {
     setStats(loadStats());
     setCoins(readCoins());
     setOwned(readOwned());
-    setAdReadyAt(Number(localStorage.getItem(AD_KEY) || 0) + AD_COOLDOWN_MS);
+    
     const onCoins = () => setCoins(readCoins());
     window.addEventListener(COIN_EVENT, onCoins);
     return () => window.removeEventListener(COIN_EVENT, onCoins);
