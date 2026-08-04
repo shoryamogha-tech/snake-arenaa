@@ -1812,7 +1812,8 @@ function Game() {
                 {THEMES.map((t, idx) => {
                   const selected = themeId === t.id;
                   const unlocked = isOwned("theme", t.id, idx);
-                  const cost = priceFor(idx, THEMES.length);
+                  const tier = tierOf(idx, THEMES.length);
+                  const cost = tier.price;
                   return (
                     <button
                       key={t.id}
