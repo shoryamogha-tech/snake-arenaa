@@ -1784,10 +1784,14 @@ function Game() {
                         {a.emoji || <span className="text-[10px] font-black text-white">NONE</span>}
                       </span>
                       {!unlocked && (
-                        <span className="absolute bottom-0.5 rounded-full bg-black/60 px-1 text-[8px] font-black text-yellow-300">
+                        <span
+                          className="absolute bottom-0.5 rounded-full bg-black/70 px-1 text-[8px] font-black"
+                          style={{ color: tier.color }}
+                        >
                           {cost}🪙
                         </span>
                       )}
+
                     </button>
                   );
                 })}
