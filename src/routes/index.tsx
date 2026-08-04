@@ -2000,23 +2000,6 @@ function Game() {
             />
           </div>
 
-          {/* Rewarded ad — bottom-left */}
-          <button
-            onClick={watchAd}
-            disabled={!adReady}
-            className="fixed bottom-5 left-5 z-20 flex flex-col items-center gap-1 disabled:opacity-70"
-          >
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-pink-500 text-3xl shadow-[0_5px_0_#9d174d] ring-2 ring-white/30 active:translate-y-0.5">
-              {watchingAd > 0 ? <span className="text-lg font-black text-white">{watchingAd}s</span> : "🎬"}
-            </div>
-            <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">
-              {watchingAd > 0
-                ? "PLAYING…"
-                : adReady
-                  ? `+${AD_REWARD}🪙 AD`
-                  : `WAIT ${Math.max(0, Math.ceil((adReadyAt - nowTick) / 1000))}s`}
-            </div>
-          </button>
 
           {/* Custom (private match) — bottom-right */}
           <button
