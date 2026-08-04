@@ -1312,6 +1312,10 @@ function Game() {
         }
         setStats(next);
 
+        const payout = matchPayout(s, defeatsRef.current);
+        addCoins(payout);
+        setLastPayout(payout);
+
         setDead(true);
         return;
       }
