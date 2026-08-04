@@ -1869,7 +1869,8 @@ function Game() {
                 {EFFECTS.map((e, idx) => {
                   const selected = effectId === e.id;
                   const unlocked = isOwned("effect", e.id, idx);
-                  const cost = priceFor(idx, EFFECTS.length);
+                  const tier = tierOf(idx, EFFECTS.length);
+                  const cost = tier.price;
                   return (
                     <button
                       key={e.id}
