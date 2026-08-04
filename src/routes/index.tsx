@@ -1680,7 +1680,9 @@ function Game() {
             🪙 {coins} COINS
             {shopMsg && <span className="ml-2 text-[11px] font-bold text-white/90">{shopMsg}</span>}
           </div>
-
+          <p className="mb-3 text-center text-[10px] font-bold text-white/70">
+            Earn 🪙 {COINS_PER_KILL} per kill plus a match bonus for score & streaks — unlock COMMON → MYTHIC gear.
+          </p>
 
           {skinsTab === "SKINS" && (
             <div className="rounded-3xl bg-[#5cb340] p-4 shadow-inner ring-4 ring-[#2b6b23]">
