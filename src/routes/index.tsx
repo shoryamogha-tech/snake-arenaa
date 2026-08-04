@@ -1408,25 +1408,6 @@ function Game() {
     setTimeout(() => setShopMsg(""), 2000);
   };
 
-  const adReady = watchingAd === 0 && Date.now() >= adReadyAt;
-  const watchAd = () => {
-    if (!adReady) return;
-    setWatchingAd(5);
-    const timer = setInterval(() => {
-      setWatchingAd((v) => {
-        if (v <= 1) {
-          clearInterval(timer);
-          addCoins(AD_REWARD);
-          try {
-            localStorage.setItem(AD_KEY, String(Date.now()));
-          } catch { /* ignore */ }
-          setAdReadyAt(Date.now() + AD_COOLDOWN_MS);
-          return 0;
-        }
-        return v - 1;
-      });
-    }, 1000);
-  };
 
   const exitToMenu = () => {
     setShowSettings(false);
