@@ -1722,7 +1722,12 @@ function Game() {
                           {s.flag}
                         </div>
                       </div>
-                      <span className="text-sm font-bold text-white">{s.name}</span>
+                      <div className="flex flex-col items-end">
+                        <span className="text-sm font-bold text-white">{s.name}</span>
+                        <span className="text-[8px] font-black tracking-wider" style={{ color: tier.color }}>
+                          {tier.label}
+                        </span>
+                      </div>
                       {unlocked ? (
                         <div
                           className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${
@@ -1732,10 +1737,14 @@ function Game() {
                           {selected && <span className="text-white">✓</span>}
                         </div>
                       ) : (
-                        <span className="rounded-full bg-black/40 px-2 py-1 text-[10px] font-black text-yellow-300">
+                        <span
+                          className="rounded-full bg-black/40 px-2 py-1 text-[10px] font-black"
+                          style={{ color: tier.color, boxShadow: `0 0 0 2px ${tier.ring}` }}
+                        >
                           🔒 {cost}🪙
                         </span>
                       )}
+
                     </button>
                   );
                 })}
