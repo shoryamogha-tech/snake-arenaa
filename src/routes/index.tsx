@@ -1390,7 +1390,8 @@ function Game() {
   };
 
   // ---- shop: locked cosmetics can be unlocked with gold coins ----
-  const tierOf = (index: number, total: number) => RARITY[rarityFor(index, total)];
+  const tierOf = (index: number, total: number, key?: string) =>
+    RARITY[rarityFor(index, total, key)];
   const isOwned = (kind: string, id: string, index: number) =>
     index === 0 || owned.includes(itemKey(kind, id));
   const tryUnlock = (kind: string, id: string, index: number, total: number, select: () => void) => {
@@ -1398,7 +1399,7 @@ function Game() {
       select();
       return;
     }
-    const cost = priceFor(index, total);
+    const cost = priceFor(index, total, itemKey(kind, id));
     if (coins < cost) {
       setShopMsg(`Need ${cost - coins} more coins 🪙`);
       setTimeout(() => setShopMsg(""), 2000);
@@ -1681,7 +1682,7 @@ function Game() {
             {shopMsg && <span className="ml-2 text-[11px] font-bold text-white/90">{shopMsg}</span>}
           </div>
           <p className="mb-3 text-center text-[10px] font-bold text-white/70">
-            Earn 🪙 {COINS_PER_KILL} per kill plus a match bonus for score & streaks — unlock COMMON → MYTHIC gear.
+            Earn 🪙 {COINS_PER_KILL} per kill plus 🪙 15 for every 1000 score — unlock COMMON → MYTHIC gear.
           </p>
 
           {skinsTab === "SKINS" && (
@@ -1764,7 +1765,7 @@ function Game() {
                 {AVATARS.map((a, idx) => {
                   const selected = avatarId === a.id;
                   const unlocked = isOwned("avatar", a.id, idx);
-                  const tier = tierOf(idx, AVATARS.length);
+                  const tier = tierOf(idx, AVATARS.length, itemKey("avatar", a.id));
                   const cost = tier.price;
                   return (
                     <button

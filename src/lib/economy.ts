@@ -3,7 +3,10 @@ export const COINS_KEY = "slitherCoins";
 export const OWNED_KEY = "slitherOwned";
 
 /** Coins granted instantly for every snake you take down. */
-export const COINS_PER_KILL = 12;
+export const COINS_PER_KILL = 30;
+
+/** Coins granted per full 1000 score at the end of a match. */
+export const COINS_PER_1000_SCORE = 15;
 
 export const COIN_EVENT = "slither-coins";
 
@@ -53,12 +56,19 @@ export const RARITY: Record<
   common: { label: "COMMON", price: 400, color: "#9ae6b4", ring: "rgba(154,230,180,0.5)" },
   rare: { label: "RARE", price: 1200, color: "#60a5fa", ring: "rgba(96,165,250,0.6)" },
   epic: { label: "EPIC", price: 3000, color: "#c084fc", ring: "rgba(192,132,252,0.6)" },
-  legendary: { label: "LEGENDARY", price: 6500, color: "#fbbf24", ring: "rgba(251,191,36,0.7)" },
-  mythic: { label: "MYTHIC", price: 12000, color: "#fb7185", ring: "rgba(251,113,133,0.7)" },
+  legendary: { label: "LEGENDARY", price: 6000, color: "#fbbf24", ring: "rgba(251,191,36,0.7)" },
+  mythic: { label: "MYTHIC", price: 9000, color: "#fb7185", ring: "rgba(251,113,133,0.7)" },
+};
+
+/** Hand-tuned tiers for signature items (skull faces are legendary, 6000 🪙). */
+export const RARITY_OVERRIDES: Record<string, Rarity> = {
+  "avatar:skull": "legendary",
+  "avatar:skull-bones": "legendary",
 };
 
 /** Later entries in a cosmetic list are rarer (and pricier). */
-export function rarityFor(index: number, total: number): Rarity {
+export function rarityFor(index: number, total: number, key?: string): Rarity {
+  if (key && RARITY_OVERRIDES[key]) return RARITY_OVERRIDES[key];
   if (index <= 0) return "starter";
   const t = total <= 1 ? 0 : index / (total - 1);
   if (t <= 0.25) return "common";
@@ -68,19 +78,18 @@ export function rarityFor(index: number, total: number): Rarity {
   return "mythic";
 }
 
-export function priceFor(index: number, total: number): number {
-  return RARITY[rarityFor(index, total)].price;
+export function priceFor(index: number, total: number, key?: string): number {
+  return RARITY[rarityFor(index, total, key)].price;
 }
 
 /**
- * End-of-match payout. Rewards long survival and aggression so unlocking a
- * high-tier cosmetic takes real playtime rather than a single lucky run.
+ * End-of-match payout: 15 coins per full 1000 score, plus a streak bonus.
+ * (Kills already pay out live at COINS_PER_KILL each.)
  */
 export function matchPayout(score: number, kills: number): number {
-  const base = Math.floor(score / 20);
-  const combat = kills * 8;
+  const base = Math.floor(score / 1000) * COINS_PER_1000_SCORE;
   const streak = kills >= 5 ? 100 : kills >= 3 ? 40 : 0;
-  return Math.max(5, base + combat + streak);
+  return Math.max(5, base + streak);
 }
 
 export function itemKey(kind: string, id: string) {
