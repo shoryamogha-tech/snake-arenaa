@@ -479,6 +479,21 @@ function Game() {
   const playSfxRef = useRef(playSfx);
   playSfxRef.current = playSfx;
 
+  // UI click feedback: any button anywhere in the app gets a soft tick
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest) return;
+      const el = target.closest("button, [role='button'], a[href]") as HTMLElement | null;
+      if (!el || (el as HTMLButtonElement).disabled) return;
+      playSfxRef.current("click");
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, []);
+
+
+
   // live-feeling scoreboard populated with real-sounding world player names
   type TopPlayer = { name: string; flag: string; color: string; score: number };
   const [topPlayers, setTopPlayers] = useState<TopPlayer[]>(() => {
