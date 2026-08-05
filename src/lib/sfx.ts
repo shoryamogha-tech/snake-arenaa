@@ -1,5 +1,5 @@
 // Shared procedural sound effects (WebAudio) used by both game modes.
-export type SfxKind = "eat" | "bigEat" | "kill" | "death";
+export type SfxKind = "eat" | "bigEat" | "kill" | "death" | "click";
 
 let ctxRef: AudioContext | null = null;
 
@@ -8,6 +8,7 @@ const CFG: Record<SfxKind, { f1: number; f2: number; dur: number; type: Oscillat
   bigEat: { f1: 440, f2: 1320, dur: 0.22, type: "square", g: 0.22 },
   kill: { f1: 220, f2: 880, dur: 0.32, type: "sawtooth", g: 0.26 },
   death: { f1: 380, f2: 60, dur: 0.6, type: "triangle", g: 0.3 },
+  click: { f1: 900, f2: 1500, dur: 0.06, type: "triangle", g: 0.12 },
 };
 
 /** volPct: 0-100 */
