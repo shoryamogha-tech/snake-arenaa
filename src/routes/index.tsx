@@ -1305,6 +1305,8 @@ function Game() {
         addCoins(payout);
         setLastPayout(payout);
 
+        // Duck gameplay audio while the death screen is up.
+        duckRef.current = 0.25;
         setDead(true);
         return;
       }
