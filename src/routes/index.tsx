@@ -1372,11 +1372,16 @@ function Game() {
     setActivePowers({});
     setDefeats(0);
     defeatsRef.current = 0;
+    playSfxRef.current("respawn");
+    duckFor(900, (m) => { duckRef.current = m; });
     setTimeout(() => setStarted(true), 50);
   };
   const startGame = () => {
     setDefeats(0);
     defeatsRef.current = 0;
+    duckRef.current = 1;
+    setStarted(true);
+  };
     setStarted(true);
   };
 
