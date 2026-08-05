@@ -3,7 +3,10 @@ export const COINS_KEY = "slitherCoins";
 export const OWNED_KEY = "slitherOwned";
 
 /** Coins granted instantly for every snake you take down. */
-export const COINS_PER_KILL = 12;
+export const COINS_PER_KILL = 30;
+
+/** Coins granted per full 1000 score at the end of a match. */
+export const COINS_PER_1000_SCORE = 15;
 
 export const COIN_EVENT = "slither-coins";
 
