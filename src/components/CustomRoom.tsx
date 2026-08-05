@@ -9,7 +9,7 @@ import {
   endCustomMatch,
   leaveCustomRoom,
 } from "@/lib/customRoom.functions";
-import { playSfx } from "@/lib/sfx";
+import { playSfx, duckFor } from "@/lib/sfx";
 import { addCoins, COINS_PER_KILL } from "@/lib/economy";
 
 // particle palettes mirroring the main game's EFFECTS list
