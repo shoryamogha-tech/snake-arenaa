@@ -1765,7 +1765,7 @@ function Game() {
                 {AVATARS.map((a, idx) => {
                   const selected = avatarId === a.id;
                   const unlocked = isOwned("avatar", a.id, idx);
-                  const tier = tierOf(idx, AVATARS.length);
+                  const tier = tierOf(idx, AVATARS.length, itemKey("avatar", a.id));
                   const cost = tier.price;
                   return (
                     <button
