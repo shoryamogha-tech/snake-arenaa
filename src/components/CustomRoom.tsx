@@ -196,7 +196,16 @@ export default function CustomRoom({
   const [music, setMusic] = useState(musicVol);
   const soundRef = useRef(sound);
   soundRef.current = sound;
-  const sfx = useCallback((kind: "eat" | "bigEat" | "kill" | "death") => playSfx(kind, soundRef.current), []);
+  // Post-death duck: gameplay audio quiets down, then swells back on respawn.
+  const duckRef = useRef(1);
+  const sfx = useCallback(
+    (kind: "eat" | "bigEat" | "kill" | "death" | "respawn") =>
+      playSfx(
+        kind,
+        soundRef.current * (kind === "death" || kind === "respawn" ? 1 : duckRef.current),
+      ),
+    [],
+  );
   const particlesRef = useRef<{ x: number; y: number; vx: number; vy: number; life: number; c: string }[]>([]);
 
   useEffect(() => {
