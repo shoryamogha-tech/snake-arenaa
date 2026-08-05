@@ -9,7 +9,7 @@ import {
   endCustomMatch,
   leaveCustomRoom,
 } from "@/lib/customRoom.functions";
-import { playSfx } from "@/lib/sfx";
+import { playSfx, duckFor } from "@/lib/sfx";
 import { addCoins, COINS_PER_KILL } from "@/lib/economy";
 
 // particle palettes mirroring the main game's EFFECTS list
@@ -196,7 +196,16 @@ export default function CustomRoom({
   const [music, setMusic] = useState(musicVol);
   const soundRef = useRef(sound);
   soundRef.current = sound;
-  const sfx = useCallback((kind: "eat" | "bigEat" | "kill" | "death") => playSfx(kind, soundRef.current), []);
+  // Post-death duck: gameplay audio quiets down, then swells back on respawn.
+  const duckRef = useRef(1);
+  const sfx = useCallback(
+    (kind: "eat" | "bigEat" | "kill" | "death" | "respawn") =>
+      playSfx(
+        kind,
+        soundRef.current * (kind === "death" || kind === "respawn" ? 1 : duckRef.current),
+      ),
+    [],
+  );
   const particlesRef = useRef<{ x: number; y: number; vx: number; vy: number; life: number; c: string }[]>([]);
 
   useEffect(() => {
@@ -736,6 +745,8 @@ export default function CustomRoom({
           setScore(0);
           deadRef.current = false;
           setDeath(null);
+          sfx("respawn");
+          duckFor(900, (m) => { duckRef.current = m; });
           logEvent("respawn", `${name} respawned`);
           return 0;
         }
