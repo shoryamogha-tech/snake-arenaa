@@ -745,6 +745,8 @@ export default function CustomRoom({
           setScore(0);
           deadRef.current = false;
           setDeath(null);
+          sfx("respawn");
+          duckFor(900, (m) => { duckRef.current = m; });
           logEvent("respawn", `${name} respawned`);
           return 0;
         }
