@@ -1390,7 +1390,8 @@ function Game() {
   };
 
   // ---- shop: locked cosmetics can be unlocked with gold coins ----
-  const tierOf = (index: number, total: number) => RARITY[rarityFor(index, total)];
+  const tierOf = (index: number, total: number, key?: string) =>
+    RARITY[rarityFor(index, total, key)];
   const isOwned = (kind: string, id: string, index: number) =>
     index === 0 || owned.includes(itemKey(kind, id));
   const tryUnlock = (kind: string, id: string, index: number, total: number, select: () => void) => {
@@ -1398,7 +1399,7 @@ function Game() {
       select();
       return;
     }
-    const cost = priceFor(index, total);
+    const cost = priceFor(index, total, itemKey(kind, id));
     if (coins < cost) {
       setShopMsg(`Need ${cost - coins} more coins 🪙`);
       setTimeout(() => setShopMsg(""), 2000);
