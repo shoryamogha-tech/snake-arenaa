@@ -443,7 +443,7 @@ function Game() {
   const soundVolRef = useRef(soundVol);
   useEffect(() => { soundVolRef.current = soundVol; }, [soundVol]);
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const playSfx = (kind: "eat" | "bigEat" | "kill" | "death") => {
+  const playSfx = (kind: "eat" | "bigEat" | "kill" | "death" | "click") => {
     if (typeof window === "undefined") return;
     const vol = soundVolRef.current / 100;
     if (vol <= 0) return;
@@ -462,6 +462,7 @@ function Game() {
         bigEat: { f1: 440,  f2: 1320, dur: 0.22, type: "square"   as OscillatorType, g: 0.22 },
         kill:   { f1: 220,  f2: 880,  dur: 0.32, type: "sawtooth" as OscillatorType, g: 0.26 },
         death:  { f1: 380,  f2: 60,   dur: 0.6,  type: "triangle" as OscillatorType, g: 0.3  },
+        click:  { f1: 900,  f2: 1500, dur: 0.06, type: "triangle" as OscillatorType, g: 0.12 },
       }[kind];
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
