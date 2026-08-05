@@ -1,6 +1,7 @@
 import CustomRoom from "@/components/CustomRoom";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { playSfx as playLibSfx, duckFor, type SfxKind } from "@/lib/sfx";
 import {
   COINS_PER_KILL,
   COIN_EVENT,
