@@ -1382,8 +1382,6 @@ function Game() {
     duckRef.current = 1;
     setStarted(true);
   };
-    setStarted(true);
-  };
 
   // ---- shop: locked cosmetics can be unlocked with gold coins ----
   const tierOf = (index: number, total: number, key?: string) =>
