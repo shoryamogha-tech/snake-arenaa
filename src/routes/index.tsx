@@ -1447,17 +1447,20 @@ function Game() {
       {started && !dead && (
         <>
           {/* Top players board — top-right, small, transparent */}
-          <div className="pointer-events-none absolute right-3 top-3 rounded-xl bg-black/25 px-3 py-2 text-[10px] shadow-md ring-1 ring-white/10 backdrop-blur-md">
-            <div className="mb-1 flex items-center justify-between gap-3 text-[9px] font-black tracking-widest text-white/80">
+          <div className="pointer-events-none absolute right-2 top-2 max-w-[52vw] rounded-xl bg-black/25 px-2 py-1.5 text-[9px] shadow-md ring-1 ring-white/10 backdrop-blur-md sm:right-3 sm:top-3 sm:max-w-none sm:px-3 sm:py-2 sm:text-[10px]">
+            <div className="mb-1 flex items-center justify-between gap-2 text-[8px] font-black tracking-widest text-white/80 sm:gap-3 sm:text-[9px]">
               <span>🌍 {server.toUpperCase()}</span>
               <span className="text-green-300">● LIVE</span>
             </div>
             <div className="space-y-0.5 font-mono">
               {topPlayers.slice(0, 8).map((p, i) => (
-                <div key={p.name + i} className="flex items-center gap-1.5">
+                <div
+                  key={p.name + i}
+                  className={`items-center gap-1.5 ${i >= 5 ? "hidden sm:flex" : "flex"}`}
+                >
                   <span className="w-4 text-yellow-300/90">#{i + 1}</span>
                   <span>{p.flag}</span>
-                  <span className="w-16 truncate font-bold" style={{ color: p.color }}>{p.name}</span>
+                  <span className="w-12 truncate font-bold sm:w-16" style={{ color: p.color }}>{p.name}</span>
                   <span className="ml-auto tabular-nums text-white/85">{p.score}</span>
                 </div>
               ))}
@@ -1471,16 +1474,16 @@ function Game() {
           </div>
 
           {/* Live join feed — persistent world feel */}
-          <div className="pointer-events-none absolute right-3 top-40 flex flex-col gap-1">
+          <div className="pointer-events-none absolute right-2 top-28 flex max-w-[60vw] flex-col items-end gap-1 sm:right-3 sm:top-40 sm:max-w-none">
             {joinFeed.map((j) => (
-              <div key={j.id} className="rounded-full bg-black/40 px-3 py-1 text-[10px] font-bold text-white/90 ring-1 ring-white/10 backdrop-blur animate-in fade-in slide-in-from-right">
+              <div key={j.id} className="truncate rounded-full bg-black/40 px-2.5 py-1 text-[9px] font-bold text-white/90 ring-1 ring-white/10 backdrop-blur animate-in fade-in slide-in-from-right sm:px-3 sm:text-[10px]">
                 {j.text}
               </div>
             ))}
           </div>
 
           {/* Active powers */}
-          <div className="pointer-events-none absolute left-16 top-3 flex flex-row gap-1">
+          <div className="pointer-events-none absolute left-14 top-2 flex flex-row flex-wrap gap-1 sm:left-16 sm:top-3">
             {(Object.keys(activePowers) as PowerType[]).map((k) => (
               <div
                 key={k}
@@ -1498,29 +1501,30 @@ function Game() {
           {/* Settings button — top-left, smaller */}
           <button
             onClick={() => setShowSettings(true)}
-            className="absolute left-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/30 text-lg shadow-md ring-1 ring-white/15 backdrop-blur-md active:scale-95"
+            className="absolute left-2 top-2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/30 text-base shadow-md ring-1 ring-white/15 backdrop-blur-md active:scale-95 sm:left-3 sm:top-3 sm:h-10 sm:w-10 sm:text-lg"
             aria-label="Settings"
           >
             ⚙️
           </button>
 
-          {/* Bottom stats: LENGTH & DEFEATS */}
-          <div className="pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-3">
-            <div className="flex items-center gap-3 rounded-2xl bg-[#0d3b1c]/90 px-5 py-3 shadow-lg ring-2 ring-black/30 backdrop-blur">
-              <span className="text-2xl">📏</span>
+          {/* Bottom stats: LENGTH & KILLS — kept clear of the minimap on phones */}
+          <div className="pointer-events-none absolute bottom-3 right-2 flex gap-2 sm:bottom-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:gap-3">
+            <div className="flex items-center gap-2 rounded-2xl bg-[#0d3b1c]/90 px-3 py-2 shadow-lg ring-2 ring-black/30 backdrop-blur sm:gap-3 sm:px-5 sm:py-3">
+              <span className="text-lg sm:text-2xl">📏</span>
               <div>
-                <div className="text-xl font-black leading-none">{score}</div>
-                <div className="text-[10px] tracking-widest text-white/70">LENGTH</div>
+                <div className="text-base font-black leading-none sm:text-xl">{score}</div>
+                <div className="text-[9px] tracking-widest text-white/70 sm:text-[10px]">LENGTH</div>
               </div>
             </div>
-            <div className="flex items-center gap-3 rounded-2xl bg-[#0d3b1c]/90 px-5 py-3 shadow-lg ring-2 ring-black/30 backdrop-blur">
-              <span className="text-2xl">💀</span>
+            <div className="flex items-center gap-2 rounded-2xl bg-[#0d3b1c]/90 px-3 py-2 shadow-lg ring-2 ring-black/30 backdrop-blur sm:gap-3 sm:px-5 sm:py-3">
+              <span className="text-lg sm:text-2xl">💀</span>
               <div>
-                <div className="text-xl font-black leading-none">{defeats}</div>
-                <div className="text-[10px] tracking-widest text-white/70">KILLS</div>
+                <div className="text-base font-black leading-none sm:text-xl">{defeats}</div>
+                <div className="text-[9px] tracking-widest text-white/70 sm:text-[10px]">KILLS</div>
               </div>
             </div>
           </div>
+
 
           {/* touch surface: first finger steers (joystick), any extra finger = boost */}
           <div
