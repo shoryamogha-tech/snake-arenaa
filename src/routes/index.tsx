@@ -1164,8 +1164,12 @@ function Game() {
       drawSnake(st.player, st.cam);
 
       // ---- Circular Minimap (bottom-left, aesthetic) ----
-      const mmSize = Math.min(180, Math.max(120, canvas.width * 0.16));
-      const mmPad = 16;
+      // scales off the smaller viewport edge so phones keep it compact
+      const mmSize = Math.min(
+        180,
+        Math.max(84, Math.min(canvas.width, canvas.height) * 0.22),
+      );
+      const mmPad = canvas.width < 640 ? 10 : 16;
       const mmCx = mmPad + mmSize / 2;
       const mmCy = canvas.height - mmPad - mmSize / 2;
       const mmR = mmSize / 2;
