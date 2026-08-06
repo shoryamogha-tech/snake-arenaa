@@ -1923,11 +1923,28 @@ function Game() {
       {!started && !showSkins && !showCustom && (
         <div
           className="absolute inset-0 flex flex-col items-center overflow-y-auto p-6"
-          style={{
-            background:
-              "repeating-conic-gradient(from 0deg at 50% 42%, #6dc142 0deg 12deg, #5cb340 12deg 24deg)",
-          }}
+          style={{ background: "#5cb340" }}
         >
+          {/* Slowly rotating light-green sunburst */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute left-1/2 top-[42%] -z-0 h-[220vmax] w-[220vmax] -translate-x-1/2 -translate-y-1/2 animate-[spin_60s_linear_infinite]"
+            style={{
+              background:
+                "repeating-conic-gradient(from 0deg, #7fd452 0deg 12deg, #5cb340 12deg 24deg)",
+            }}
+          />
+          {/* Soft breathing glow */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 -z-0 animate-[pulse_6s_ease-in-out_infinite]"
+            style={{
+              background:
+                "radial-gradient(circle at 50% 42%, rgba(220,255,180,0.45), rgba(0,0,0,0) 55%)",
+            }}
+          />
+          <div className="relative z-10 flex w-full flex-col items-center">
+
           {/* Top row: Options / Servers / Skins */}
           <div className="mt-2 flex w-full max-w-md items-start justify-around">
             <button
