@@ -132,7 +132,13 @@
   --sidebar-ring: oklch(0.551 0.027 264.364);
 }
 
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-10px) rotate(1deg); }
+}
+
 @layer base {
+
   * {
     border-color: var(--color-border);
   }
