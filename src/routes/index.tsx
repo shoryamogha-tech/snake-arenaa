@@ -113,18 +113,32 @@ const COLORS: [string, string][] = [
 ];
 
 type Skin = { id: string; name: string; flag: string; colors: [string, string] };
+// Colors taken from each country's actual flag palette.
 const SKINS: Skin[] = [
   { id: "cyan", name: "Cyan", flag: "🐍", colors: ["#22d3ee", "#0ea5b7"] },
-  { id: "usa", name: "USA", flag: "🇺🇸", colors: ["#ef4444", "#1e3a8a"] },
-  { id: "jp", name: "Japan", flag: "🇯🇵", colors: ["#f8fafc", "#dc2626"] },
-  { id: "br", name: "Brazil", flag: "🇧🇷", colors: ["#22c55e", "#facc15"] },
-  { id: "fr", name: "France", flag: "🇫🇷", colors: ["#2563eb", "#ef4444"] },
-  { id: "de", name: "Germany", flag: "🇩🇪", colors: ["#111827", "#f59e0b"] },
-  { id: "in", name: "India", flag: "🇮🇳", colors: ["#f97316", "#16a34a"] },
-  { id: "za", name: "S. Africa", flag: "🇿🇦", colors: ["#16a34a", "#f59e0b"] },
-  { id: "mx", name: "Mexico", flag: "🇲🇽", colors: ["#16a34a", "#dc2626"] },
-  { id: "kr", name: "Korea", flag: "🇰🇷", colors: ["#f8fafc", "#1e40af"] },
+  { id: "usa", name: "USA", flag: "🇺🇸", colors: ["#b31942", "#0a3161"] },
+  { id: "jp", name: "Japan", flag: "🇯🇵", colors: ["#ffffff", "#bc002d"] },
+  { id: "br", name: "Brazil", flag: "🇧🇷", colors: ["#009c3b", "#ffdf00"] },
+  { id: "fr", name: "France", flag: "🇫🇷", colors: ["#0055a4", "#ef4135"] },
+  { id: "in", name: "India", flag: "🇮🇳", colors: ["#ff9933", "#138808"] },
+  { id: "it", name: "Italy", flag: "🇮🇹", colors: ["#008c45", "#cd212a"] },
+  { id: "de", name: "Germany", flag: "🇩🇪", colors: ["#000000", "#ffce00"] },
+  { id: "mx", name: "Mexico", flag: "🇲🇽", colors: ["#006341", "#c8102e"] },
+  { id: "pt", name: "Portugal", flag: "🇵🇹", colors: ["#046a38", "#da291c"] },
+  { id: "kr", name: "Korea", flag: "🇰🇷", colors: ["#cd2e3a", "#0047a0"] },
+  { id: "za", name: "S. Africa", flag: "🇿🇦", colors: ["#007a4d", "#ffb612"] },
+  { id: "ar", name: "Argentina", flag: "🇦🇷", colors: ["#74acdf", "#f6b40e"] },
+  { id: "gb", name: "UK", flag: "🇬🇧", colors: ["#012169", "#c8102e"] },
+  { id: "es", name: "Spain", flag: "🇪🇸", colors: ["#aa151b", "#f1bf00"] },
+  { id: "se", name: "Sweden", flag: "🇸🇪", colors: ["#006aa7", "#fecc00"] },
+  { id: "ng", name: "Nigeria", flag: "🇳🇬", colors: ["#008751", "#ffffff"] },
+  { id: "tr", name: "Türkiye", flag: "🇹🇷", colors: ["#e30a17", "#ffffff"] },
+  { id: "au", name: "Australia", flag: "🇦🇺", colors: ["#00008b", "#ff0000"] },
+  { id: "ca", name: "Canada", flag: "🇨🇦", colors: ["#d80621", "#ffffff"] },
+  { id: "cn", name: "China", flag: "🇨🇳", colors: ["#ee1c25", "#ffff00"] },
+  { id: "jm", name: "Jamaica", flag: "🇯🇲", colors: ["#009b3a", "#fed100"] },
 ];
+
 
 // Popular emoji avatars (worn on the snake's face). Includes skulls & popular faces.
 const AVATARS: { id: string; emoji: string; label: string }[] = [
