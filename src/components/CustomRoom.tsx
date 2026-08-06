@@ -805,27 +805,27 @@ export default function CustomRoom({
           style={{ touchAction: "none" }}
         />
 
-        {/* live event feed — top-left */}
-        <div className="pointer-events-none absolute left-3 top-3 z-20 w-52 space-y-1">
-          <div className="rounded-lg bg-black/40 px-2 py-1 text-[10px] font-black tracking-widest text-white/80 backdrop-blur">
+        {/* live event feed — top-left, under the settings button */}
+        <div className="pointer-events-none absolute left-2 top-12 z-20 w-40 space-y-1 sm:left-3 sm:top-14 sm:w-52">
+          <div className="rounded-lg bg-black/40 px-2 py-1 text-[9px] font-black tracking-widest text-white/80 backdrop-blur sm:text-[10px]">
             📡 LIVE FEED {connected ? "●" : "○"}
           </div>
           {events.slice(0, 5).map((ev) => (
-            <div key={ev.id} className="rounded-lg bg-black/30 px-2 py-1 text-[10px] text-white/90 backdrop-blur">
+            <div key={ev.id} className="truncate rounded-lg bg-black/30 px-2 py-1 text-[9px] text-white/90 backdrop-blur sm:text-[10px]">
               {ev.kind === "kill" ? "💀" : ev.kind === "respawn" ? "✨" : "👋"} {ev.message}
             </div>
           ))}
         </div>
 
-        {/* settings — top-left under the feed */}
+        {/* settings — top-left */}
         <button
           onClick={() => setShowSettings(true)}
-          className="absolute left-3 top-3 z-30 -translate-y-9 rounded-full bg-black/50 p-2 text-lg ring-1 ring-white/20 backdrop-blur"
-          style={{ left: "14.5rem" }}
+          className="absolute left-2 top-2 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-base ring-1 ring-white/20 backdrop-blur sm:left-3 sm:top-3 sm:h-10 sm:w-10 sm:text-lg"
           aria-label="Settings"
         >
           ⚙️
         </button>
+
 
         {showSettings && (
           <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-6 backdrop-blur">
