@@ -2064,7 +2064,9 @@ function Game() {
             <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">CUSTOM</div>
           </button>
 
+          </div>
         </div>
+
       )}
 
       {showCustom && (
