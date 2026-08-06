@@ -1979,7 +1979,8 @@ function Game() {
           {/* Title */}
           <div className="mt-8 flex flex-col items-center">
             <h1
-              className="text-5xl font-black italic tracking-tight sm:text-6xl md:text-7xl"
+              className="animate-[bob_3s_ease-in-out_infinite] text-5xl font-black italic tracking-tight sm:text-6xl md:text-7xl"
+
               style={{
                 color: "#fbbf24",
                 WebkitTextStroke: "3px #000",
