@@ -805,27 +805,27 @@ export default function CustomRoom({
           style={{ touchAction: "none" }}
         />
 
-        {/* live event feed — top-left */}
-        <div className="pointer-events-none absolute left-3 top-3 z-20 w-52 space-y-1">
-          <div className="rounded-lg bg-black/40 px-2 py-1 text-[10px] font-black tracking-widest text-white/80 backdrop-blur">
+        {/* live event feed — top-left, under the settings button */}
+        <div className="pointer-events-none absolute left-2 top-12 z-20 w-40 space-y-1 sm:left-3 sm:top-14 sm:w-52">
+          <div className="rounded-lg bg-black/40 px-2 py-1 text-[9px] font-black tracking-widest text-white/80 backdrop-blur sm:text-[10px]">
             📡 LIVE FEED {connected ? "●" : "○"}
           </div>
           {events.slice(0, 5).map((ev) => (
-            <div key={ev.id} className="rounded-lg bg-black/30 px-2 py-1 text-[10px] text-white/90 backdrop-blur">
+            <div key={ev.id} className="truncate rounded-lg bg-black/30 px-2 py-1 text-[9px] text-white/90 backdrop-blur sm:text-[10px]">
               {ev.kind === "kill" ? "💀" : ev.kind === "respawn" ? "✨" : "👋"} {ev.message}
             </div>
           ))}
         </div>
 
-        {/* settings — top-left under the feed */}
+        {/* settings — top-left */}
         <button
           onClick={() => setShowSettings(true)}
-          className="absolute left-3 top-3 z-30 -translate-y-9 rounded-full bg-black/50 p-2 text-lg ring-1 ring-white/20 backdrop-blur"
-          style={{ left: "14.5rem" }}
+          className="absolute left-2 top-2 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-base ring-1 ring-white/20 backdrop-blur sm:left-3 sm:top-3 sm:h-10 sm:w-10 sm:text-lg"
           aria-label="Settings"
         >
           ⚙️
         </button>
+
 
         {showSettings && (
           <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-6 backdrop-blur">
@@ -865,33 +865,34 @@ export default function CustomRoom({
 
 
         {/* scoreboard — top-right */}
-        <div className="pointer-events-none absolute right-3 top-3 z-20 rounded-xl bg-black/35 px-3 py-2 text-[11px] ring-1 ring-white/10 backdrop-blur-md">
-          <div className="mb-1 flex items-center justify-between gap-4 text-[9px] font-black tracking-widest text-white/70">
+        <div className="pointer-events-none absolute right-2 top-2 z-20 max-w-[52vw] rounded-xl bg-black/35 px-2 py-1.5 text-[9px] ring-1 ring-white/10 backdrop-blur-md sm:right-3 sm:top-3 sm:max-w-none sm:px-3 sm:py-2 sm:text-[11px]">
+          <div className="mb-1 flex items-center justify-between gap-2 text-[8px] font-black tracking-widest text-white/70 sm:gap-4 sm:text-[9px]">
             <span>ROOM {room?.code}</span>
             <span className="text-yellow-300">{fmtClock(timeLeft)}</span>
           </div>
           <div className="space-y-0.5 font-mono">
             {ranked.map((p, i) => (
-              <div key={p.id} className={`flex items-center gap-2 ${p.player_id === playerId ? "text-green-300" : "text-white/85"}`}>
+              <div key={p.id} className={`items-center gap-1.5 sm:gap-2 ${i >= 5 ? "hidden sm:flex" : "flex"} ${p.player_id === playerId ? "text-green-300" : "text-white/85"}`}>
                 <span className="w-4 text-yellow-300/80">#{i + 1}</span>
-                <span className="w-20 truncate font-bold">{p.name}</span>
-                <span className="w-10 text-right tabular-nums">{p.score}</span>
-                <span className="w-8 text-right tabular-nums text-red-300">💀{p.kills}</span>
+                <span className="w-14 truncate font-bold sm:w-20">{p.name}</span>
+                <span className="w-8 text-right tabular-nums sm:w-10">{p.score}</span>
+                <span className="w-7 text-right tabular-nums text-red-300 sm:w-8">💀{p.kills}</span>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 gap-3">
-          <div className="rounded-2xl bg-black/50 px-5 py-2 text-center backdrop-blur">
-            <div className="text-xl font-black leading-none text-white">{score}</div>
-            <div className="text-[10px] tracking-widest text-white/70">SCORE</div>
+        <div className="pointer-events-none absolute bottom-3 right-2 z-20 flex gap-2 sm:bottom-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:gap-3">
+          <div className="rounded-2xl bg-black/50 px-3 py-2 text-center backdrop-blur sm:px-5">
+            <div className="text-base font-black leading-none text-white sm:text-xl">{score}</div>
+            <div className="text-[9px] tracking-widest text-white/70 sm:text-[10px]">SCORE</div>
           </div>
-          <div className="rounded-2xl bg-black/50 px-5 py-2 text-center backdrop-blur">
-            <div className="text-xl font-black leading-none text-red-300">{kills}</div>
-            <div className="text-[10px] tracking-widest text-white/70">KILLS</div>
+          <div className="rounded-2xl bg-black/50 px-3 py-2 text-center backdrop-blur sm:px-5">
+            <div className="text-base font-black leading-none text-red-300 sm:text-xl">{kills}</div>
+            <div className="text-[9px] tracking-widest text-white/70 sm:text-[10px]">KILLS</div>
           </div>
         </div>
+
 
         {joy && (
           <>
