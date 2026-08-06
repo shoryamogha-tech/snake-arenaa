@@ -60,7 +60,13 @@ export const RARITY: Record<
   mythic: { label: "MYTHIC", price: 2000, color: "#fb7185", ring: "rgba(251,113,133,0.7)" },
 };
 
-/** Signature skull avatars are priced separately at 3000 🪙. */
+/** Signature skull avatars are legendary tier for display. */
+export const RARITY_OVERRIDES: Record<string, Rarity> = {
+  "avatar:skull": "legendary",
+  "avatar:skull-bones": "legendary",
+};
+
+/** Skull avatars are priced separately at 3000 🪙. */
 export const PRICE_OVERRIDES: Record<string, number> = {
   "avatar:skull": 3000,
   "avatar:skull-bones": 3000,
@@ -79,6 +85,7 @@ export function rarityFor(index: number, total: number, key?: string): Rarity {
 }
 
 export function priceFor(index: number, total: number, key?: string): number {
+  if (key && PRICE_OVERRIDES[key]) return PRICE_OVERRIDES[key];
   return RARITY[rarityFor(index, total, key)].price;
 }
 
