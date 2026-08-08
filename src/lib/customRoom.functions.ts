@@ -17,7 +17,7 @@ function randomCode() {
 }
 
 export const createCustomRoom = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     playerSchema
       .extend({
         durationSeconds: z.union([z.literal(180), z.literal(300), z.literal(600)]),
@@ -71,7 +71,7 @@ export const createCustomRoom = createServerFn({ method: "POST" })
   });
 
 export const joinCustomRoom = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     playerSchema
       .extend({
         code: z
@@ -135,7 +135,7 @@ export const joinCustomRoom = createServerFn({ method: "POST" })
   });
 
 export const startCustomMatch = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z.object({ playerId: z.string().min(6).max(64), roomId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data }) => {
@@ -176,7 +176,7 @@ export const startCustomMatch = createServerFn({ method: "POST" })
   });
 
 export const rematchCustomRoom = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z.object({ playerId: z.string().min(6).max(64), roomId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data }) => {
@@ -211,7 +211,7 @@ export const rematchCustomRoom = createServerFn({ method: "POST" })
   });
 
 export const endCustomMatch = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => z.object({ roomId: z.string().uuid() }).parse(input))
+  .validator((input: unknown) => z.object({ roomId: z.string().uuid() }).parse(input))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: room } = await supabaseAdmin
@@ -229,7 +229,7 @@ export const endCustomMatch = createServerFn({ method: "POST" })
   });
 
 export const leaveCustomRoom = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z.object({ playerId: z.string().min(6).max(64), roomId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data }) => {
