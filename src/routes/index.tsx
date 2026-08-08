@@ -2017,7 +2017,7 @@ function Game() {
             >
               Snake<span style={{ color: "#e879f9" }}>Arena</span>
             </h1>
-            <p className="mt-2 hidden max-w-xs text-center text-xs font-bold text-white/90 drop-shadow sm:block sm:text-sm">
+            <p className="mt-1 hidden max-w-xs text-center text-xs font-bold text-white/90 drop-shadow sm:block sm:text-sm">
               Eat orbs, grow big, and slither past rivals!
             </p>
           </div>
