@@ -1974,100 +1974,84 @@ function Game() {
           <div className="relative z-10 flex w-full flex-col items-center">
 
           {/* Top row: Options / Servers / Skins */}
-          <div className="mt-2 flex w-full max-w-md items-start justify-around">
+          <div className="mt-1 flex w-full max-w-md items-start justify-around sm:mt-2">
             <button
               onClick={() => setShowSettings(true)}
               className="flex flex-col items-center gap-1"
             >
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-purple-500 text-3xl shadow-[0_5px_0_#6b21a8] ring-2 ring-white/30 active:translate-y-0.5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-purple-500 text-xl shadow-[0_3px_0_#6b21a8] ring-2 ring-white/30 active:translate-y-0.5 sm:h-14 sm:w-14 sm:text-3xl">
                 ⚙️
               </div>
-              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">OPTIONS</div>
+              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[8px] font-black text-white sm:text-[10px]">OPTIONS</div>
             </button>
             <button
               onClick={() => setShowServers(true)}
               className="flex flex-col items-center gap-1"
             >
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-500 text-3xl shadow-[0_5px_0_#1e40af] ring-2 ring-white/30 active:translate-y-0.5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-500 text-xl shadow-[0_3px_0_#1e40af] ring-2 ring-white/30 active:translate-y-0.5 sm:h-14 sm:w-14 sm:text-3xl">
                 🌍
               </div>
-              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">{server.toUpperCase()}</div>
+              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[8px] font-black text-white sm:text-[10px]">{server.toUpperCase()}</div>
             </button>
             <button
               onClick={() => setShowSkins(true)}
               className="flex flex-col items-center gap-1"
             >
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-purple-500 text-3xl shadow-[0_5px_0_#6b21a8] ring-2 ring-white/30 active:translate-y-0.5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-purple-500 text-xl shadow-[0_3px_0_#6b21a8] ring-2 ring-white/30 active:translate-y-0.5 sm:h-14 sm:w-14 sm:text-3xl">
                 🐍
               </div>
-              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">SKINS</div>
+              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[8px] font-black text-white sm:text-[10px]">SKINS</div>
             </button>
           </div>
 
           {/* Title */}
-          <div className="mt-8 flex flex-col items-center">
+          <div className="mt-2 flex flex-col items-center sm:mt-6">
             <h1
-              className="animate-[bob_3s_ease-in-out_infinite] text-5xl font-black italic tracking-tight sm:text-6xl md:text-7xl"
+              className="animate-[bob_3s_ease-in-out_infinite] text-4xl font-black italic tracking-tight sm:text-5xl md:text-6xl"
 
               style={{
                 color: "#fbbf24",
-                WebkitTextStroke: "3px #000",
-                textShadow: "0 6px 0 #000, 0 8px 20px rgba(0,0,0,0.6)",
+                WebkitTextStroke: "2px #000",
+                textShadow: "0 4px 0 #000, 0 6px 16px rgba(0,0,0,0.6)",
               }}
             >
-              snake<span style={{ color: "#e879f9" }}>arena</span>
+              Snake<span style={{ color: "#e879f9" }}>Arena</span>
             </h1>
-            <p className="mt-3 max-w-xs text-center text-sm font-bold text-white/90 drop-shadow">
+            <p className="mt-1 hidden max-w-xs text-center text-xs font-bold text-white/90 drop-shadow sm:block sm:text-sm">
               Eat orbs, grow big, and slither past rivals!
             </p>
           </div>
 
           {/* Coin wallet */}
-          <div className="mt-4 flex items-center gap-2 rounded-full bg-black/40 px-5 py-2 text-lg font-black text-yellow-300 ring-2 ring-yellow-300/50 shadow-[0_4px_0_rgba(0,0,0,0.3)]">
+          <div className="mt-2 flex items-center gap-2 rounded-full bg-black/40 px-4 py-1.5 text-base font-black text-yellow-300 ring-2 ring-yellow-300/50 shadow-[0_4px_0_rgba(0,0,0,0.3)] sm:mt-4 sm:px-5 sm:py-2 sm:text-lg">
             🪙 {coins}
             <span className="text-[10px] font-bold text-white/70">COINS</span>
           </div>
 
 
           {/* Stats */}
-          <div className="mt-4 grid w-full max-w-xs grid-cols-2 gap-2 text-center">
-            <div className="rounded-xl bg-black/30 px-2 py-2 ring-2 ring-white/20">
-              <div className="text-[9px] uppercase text-white/70">Best</div>
-              <div className="text-lg font-black text-yellow-300">{stats.best}</div>
+          <div className="mt-2 grid w-full max-w-xs grid-cols-2 gap-2 text-center sm:mt-3">
+            <div className="rounded-xl bg-black/30 px-2 py-1 ring-2 ring-white/20">
+              <div className="text-[8px] uppercase text-white/70">Best</div>
+              <div className="text-sm font-black text-yellow-300">{stats.best}</div>
             </div>
-            <div className="rounded-xl bg-black/30 px-2 py-2 ring-2 ring-white/20">
-              <div className="text-[9px] uppercase text-white/70">Longest</div>
-              <div className="text-lg font-black text-pink-300">{stats.longest}</div>
+            <div className="rounded-xl bg-black/30 px-2 py-1 ring-2 ring-white/20">
+              <div className="text-[8px] uppercase text-white/70">Longest</div>
+              <div className="text-sm font-black text-pink-300">{stats.longest}</div>
             </div>
-            <div className="rounded-xl bg-black/30 px-2 py-2 ring-2 ring-white/20">
-              <div className="text-[9px] uppercase text-white/70">Most Kills</div>
-              <div className="text-lg font-black text-red-300">💀 {stats.mostKills}</div>
+            <div className="rounded-xl bg-black/30 px-2 py-1 ring-2 ring-white/20">
+              <div className="text-[8px] uppercase text-white/70">Most Kills</div>
+              <div className="text-sm font-black text-red-300">💀 {stats.mostKills}</div>
             </div>
-            <div className="rounded-xl bg-black/30 px-2 py-2 ring-2 ring-white/20">
-              <div className="text-[9px] uppercase text-white/70">Games</div>
-              <div className="text-lg font-black text-cyan-300">{stats.games}</div>
+            <div className="rounded-xl bg-black/30 px-2 py-1 ring-2 ring-white/20">
+              <div className="text-[8px] uppercase text-white/70">Games</div>
+              <div className="text-sm font-black text-cyan-300">{stats.games}</div>
             </div>
           </div>
 
 
-          {/* Play buttons */}
-          <button
-            onClick={startGame}
-            className="mt-6 flex items-center gap-3 rounded-full bg-gradient-to-b from-yellow-300 to-amber-500 px-8 py-4 text-xl font-black text-white shadow-[0_6px_0_#a16207] ring-2 ring-white/50 active:translate-y-1 active:shadow-[0_2px_0_#a16207]"
-            style={{ WebkitTextStroke: "1.5px #78350f" }}
-          >
-            🌍 PLAY ONLINE!
-          </button>
-          <button
-            onClick={startGame}
-            className="mt-3 flex items-center gap-2 rounded-full bg-purple-500 px-6 py-3 text-base font-black text-white shadow-[0_5px_0_#6b21a8] ring-2 ring-white/40 active:translate-y-0.5"
-            style={{ WebkitTextStroke: "1px #3b0764" }}
-          >
-            🐍 PLAY VS AI
-          </button>
-
           {/* Nickname */}
-          <div className="mt-5 flex w-full max-w-xs items-center gap-2 rounded-full bg-black/30 px-4 py-2 ring-2 ring-white/20">
+          <div className="mt-2 flex w-full max-w-xs items-center gap-2 rounded-full bg-black/30 px-4 py-1.5 ring-2 ring-white/20 sm:mt-4 sm:py-2">
             <span className="text-white/70">👤</span>
             <input
               value={nickname}
@@ -2080,6 +2064,22 @@ function Game() {
               maxLength={16}
             />
           </div>
+
+          {/* Play buttons */}
+          <button
+            onClick={startGame}
+            className="mt-1.5 flex items-center gap-2 rounded-full bg-gradient-to-b from-yellow-300 to-amber-500 px-6 py-2 text-base font-black text-white shadow-[0_4px_0_#a16207] ring-2 ring-white/50 active:translate-y-1 active:shadow-[0_2px_0_#a16207] sm:mt-3 sm:px-8 sm:py-4 sm:text-xl"
+            style={{ WebkitTextStroke: "1.5px #78350f" }}
+          >
+            🌍 PLAY ONLINE!
+          </button>
+          <button
+            onClick={startGame}
+            className="mt-1 flex items-center gap-2 rounded-full bg-purple-500 px-5 py-1.5 text-sm font-black text-white shadow-[0_4px_0_#6b21a8] ring-2 ring-white/40 active:translate-y-0.5 sm:px-6 sm:py-3 sm:text-base"
+            style={{ WebkitTextStroke: "1px #3b0764" }}
+          >
+            🐍 PLAY VS AI
+          </button>
 
 
           {/* Custom (private match) — bottom-right */}
