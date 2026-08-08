@@ -1974,33 +1974,33 @@ function Game() {
           <div className="relative z-10 flex w-full flex-col items-center">
 
           {/* Top row: Options / Servers / Skins */}
-          <div className="mt-2 flex w-full max-w-md items-start justify-around">
+          <div className="mt-1 flex w-full max-w-md items-start justify-around sm:mt-2">
             <button
               onClick={() => setShowSettings(true)}
               className="flex flex-col items-center gap-1"
             >
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-500 text-2xl shadow-[0_4px_0_#6b21a8] ring-2 ring-white/30 active:translate-y-0.5 sm:h-14 sm:w-14 sm:text-3xl">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-purple-500 text-xl shadow-[0_3px_0_#6b21a8] ring-2 ring-white/30 active:translate-y-0.5 sm:h-14 sm:w-14 sm:text-3xl">
                 ⚙️
               </div>
-              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[9px] font-black text-white sm:text-[10px]">OPTIONS</div>
+              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[8px] font-black text-white sm:text-[10px]">OPTIONS</div>
             </button>
             <button
               onClick={() => setShowServers(true)}
               className="flex flex-col items-center gap-1"
             >
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-500 text-2xl shadow-[0_4px_0_#1e40af] ring-2 ring-white/30 active:translate-y-0.5 sm:h-14 sm:w-14 sm:text-3xl">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-500 text-xl shadow-[0_3px_0_#1e40af] ring-2 ring-white/30 active:translate-y-0.5 sm:h-14 sm:w-14 sm:text-3xl">
                 🌍
               </div>
-              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[9px] font-black text-white sm:text-[10px]">{server.toUpperCase()}</div>
+              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[8px] font-black text-white sm:text-[10px]">{server.toUpperCase()}</div>
             </button>
             <button
               onClick={() => setShowSkins(true)}
               className="flex flex-col items-center gap-1"
             >
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-500 text-2xl shadow-[0_4px_0_#6b21a8] ring-2 ring-white/30 active:translate-y-0.5 sm:h-14 sm:w-14 sm:text-3xl">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-purple-500 text-xl shadow-[0_3px_0_#6b21a8] ring-2 ring-white/30 active:translate-y-0.5 sm:h-14 sm:w-14 sm:text-3xl">
                 🐍
               </div>
-              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[9px] font-black text-white sm:text-[10px]">SKINS</div>
+              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[8px] font-black text-white sm:text-[10px]">SKINS</div>
             </button>
           </div>
 
