@@ -2013,7 +2013,7 @@ function Game() {
                 textShadow: "0 6px 0 #000, 0 8px 20px rgba(0,0,0,0.6)",
               }}
             >
-              snake<span style={{ color: "#e879f9" }}>.io</span>
+              snake<span style={{ color: "#e879f9" }}>arena</span>
             </h1>
             <p className="mt-3 max-w-xs text-center text-sm font-bold text-white/90 drop-shadow">
               Eat orbs, grow big, and slither past rivals!
