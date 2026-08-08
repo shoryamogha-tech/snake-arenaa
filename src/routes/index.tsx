@@ -2005,7 +2005,7 @@ function Game() {
           </div>
 
           {/* Title */}
-          <div className="mt-4 flex flex-col items-center sm:mt-6">
+          <div className="mt-2 flex flex-col items-center sm:mt-6">
             <h1
               className="animate-[bob_3s_ease-in-out_infinite] text-4xl font-black italic tracking-tight sm:text-5xl md:text-6xl"
 
@@ -2017,7 +2017,7 @@ function Game() {
             >
               Snake<span style={{ color: "#e879f9" }}>Arena</span>
             </h1>
-            <p className="mt-2 max-w-xs text-center text-xs font-bold text-white/90 drop-shadow sm:text-sm">
+            <p className="mt-2 hidden max-w-xs text-center text-xs font-bold text-white/90 drop-shadow sm:block sm:text-sm">
               Eat orbs, grow big, and slither past rivals!
             </p>
           </div>
