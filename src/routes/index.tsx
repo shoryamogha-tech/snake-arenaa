@@ -2030,22 +2030,22 @@ function Game() {
 
 
           {/* Stats */}
-          <div className="mt-2 grid w-full max-w-xs grid-cols-2 gap-2 text-center sm:mt-4">
-            <div className="rounded-xl bg-black/30 px-2 py-1 ring-2 ring-white/20 sm:py-2">
-              <div className="text-[8px] uppercase text-white/70 sm:text-[9px]">Best</div>
-              <div className="text-sm font-black text-yellow-300 sm:text-lg">{stats.best}</div>
+          <div className="mt-2 grid w-full max-w-xs grid-cols-2 gap-2 text-center sm:mt-3">
+            <div className="rounded-xl bg-black/30 px-2 py-1 ring-2 ring-white/20">
+              <div className="text-[8px] uppercase text-white/70">Best</div>
+              <div className="text-sm font-black text-yellow-300">{stats.best}</div>
             </div>
-            <div className="rounded-xl bg-black/30 px-2 py-1 ring-2 ring-white/20 sm:py-2">
-              <div className="text-[8px] uppercase text-white/70 sm:text-[9px]">Longest</div>
-              <div className="text-sm font-black text-pink-300 sm:text-lg">{stats.longest}</div>
+            <div className="rounded-xl bg-black/30 px-2 py-1 ring-2 ring-white/20">
+              <div className="text-[8px] uppercase text-white/70">Longest</div>
+              <div className="text-sm font-black text-pink-300">{stats.longest}</div>
             </div>
-            <div className="rounded-xl bg-black/30 px-2 py-1 ring-2 ring-white/20 sm:py-2">
-              <div className="text-[8px] uppercase text-white/70 sm:text-[9px]">Most Kills</div>
-              <div className="text-sm font-black text-red-300 sm:text-lg">💀 {stats.mostKills}</div>
+            <div className="rounded-xl bg-black/30 px-2 py-1 ring-2 ring-white/20">
+              <div className="text-[8px] uppercase text-white/70">Most Kills</div>
+              <div className="text-sm font-black text-red-300">💀 {stats.mostKills}</div>
             </div>
-            <div className="rounded-xl bg-black/30 px-2 py-1 ring-2 ring-white/20 sm:py-2">
-              <div className="text-[8px] uppercase text-white/70 sm:text-[9px]">Games</div>
-              <div className="text-sm font-black text-cyan-300 sm:text-lg">{stats.games}</div>
+            <div className="rounded-xl bg-black/30 px-2 py-1 ring-2 ring-white/20">
+              <div className="text-[8px] uppercase text-white/70">Games</div>
+              <div className="text-sm font-black text-cyan-300">{stats.games}</div>
             </div>
           </div>
 
