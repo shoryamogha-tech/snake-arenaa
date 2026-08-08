@@ -2051,7 +2051,7 @@ function Game() {
 
 
           {/* Nickname */}
-          <div className="mt-4 flex w-full max-w-xs items-center gap-2 rounded-full bg-black/30 px-4 py-2 ring-2 ring-white/20 sm:mt-5">
+          <div className="mt-3 flex w-full max-w-xs items-center gap-2 rounded-full bg-black/30 px-4 py-1.5 ring-2 ring-white/20 sm:mt-4 sm:py-2">
             <span className="text-white/70">👤</span>
             <input
               value={nickname}
@@ -2068,14 +2068,14 @@ function Game() {
           {/* Play buttons */}
           <button
             onClick={startGame}
-            className="mt-3 flex items-center gap-2 rounded-full bg-gradient-to-b from-yellow-300 to-amber-500 px-6 py-3 text-lg font-black text-white shadow-[0_5px_0_#a16207] ring-2 ring-white/50 active:translate-y-1 active:shadow-[0_2px_0_#a16207] sm:mt-4 sm:px-8 sm:py-4 sm:text-xl"
+            className="mt-2 flex items-center gap-2 rounded-full bg-gradient-to-b from-yellow-300 to-amber-500 px-6 py-2.5 text-base font-black text-white shadow-[0_4px_0_#a16207] ring-2 ring-white/50 active:translate-y-1 active:shadow-[0_2px_0_#a16207] sm:mt-3 sm:px-8 sm:py-4 sm:text-xl"
             style={{ WebkitTextStroke: "1.5px #78350f" }}
           >
             🌍 PLAY ONLINE!
           </button>
           <button
             onClick={startGame}
-            className="mt-2 flex items-center gap-2 rounded-full bg-purple-500 px-5 py-2.5 text-sm font-black text-white shadow-[0_4px_0_#6b21a8] ring-2 ring-white/40 active:translate-y-0.5 sm:px-6 sm:py-3 sm:text-base"
+            className="mt-1.5 flex items-center gap-2 rounded-full bg-purple-500 px-5 py-2 text-sm font-black text-white shadow-[0_4px_0_#6b21a8] ring-2 ring-white/40 active:translate-y-0.5 sm:px-6 sm:py-3 sm:text-base"
             style={{ WebkitTextStroke: "1px #3b0764" }}
           >
             🐍 PLAY VS AI
