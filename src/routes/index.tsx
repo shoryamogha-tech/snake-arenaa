@@ -33,8 +33,10 @@ export const Route = createFileRoute("/")({
           "Grow, boost and battle in a circular arena. Private custom rooms, flag skins, avatars, crazy effects and a coin shop.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://endless-worm-game.lovable.app/" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [{ rel: "canonical", href: "https://endless-worm-game.lovable.app/" }],
   }),
 
   component: Game,
