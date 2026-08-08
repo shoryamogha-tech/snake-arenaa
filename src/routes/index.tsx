@@ -20,19 +20,23 @@ import {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Slither Clone — Multiplayer-style Snake Game" },
+      { title: "Snake Arena — Online Snake Battle Game" },
       {
         name: "description",
         content:
-          "Play a slither-style snake game in your browser with touch controls, power-ups, country skins, and multiple maps.",
+          "Grow your snake, collect orbs, and outplay rivals in a fast circular arena. Custom private rooms, flag skins, avatars, effects and a coin shop.",
       },
-      { property: "og:title", content: "Slither Clone — Snake Game" },
+      { property: "og:title", content: "Snake Arena — Online Snake Battle Game" },
       {
         property: "og:description",
-        content: "Eat orbs, grow, and dodge enemies with power-ups, skins, and multiple maps.",
+        content:
+          "Grow, boost and battle in a circular arena. Private custom rooms, flag skins, avatars, crazy effects and a coin shop.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+
   component: Game,
 });
 
