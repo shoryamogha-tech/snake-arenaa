@@ -1404,6 +1404,7 @@ function Game() {
     defeatsRef.current = 0;
     playSfxRef.current("respawn");
     duckFor(900, (m) => { duckRef.current = m; });
+    matchStartRef.current = Date.now();
     setTimeout(() => setStarted(true), 50);
   };
   const startGame = () => {
