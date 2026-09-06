@@ -1959,12 +1959,12 @@ function Game() {
       {!started && !showSkins && !showCustom && (
         <div
           className="absolute inset-0 flex flex-col overflow-y-auto"
-          style={{ background: "radial-gradient(120% 90% at 50% 20%, #241a52 0%, #120e33 45%, #07061a 100%)" }}
+          style={{ background: "radial-gradient(120% 90% at 50% 15%, #1b1746 0%, #100c2e 45%, #06051a 100%)" }}
         >
-          {/* hex grid + starfield */}
+          {/* hex grid + neon glow */}
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-0 opacity-[0.18]"
+            className="pointer-events-none absolute inset-0 opacity-[0.16]"
             style={{
               backgroundImage:
                 "repeating-linear-gradient(60deg, rgba(120,160,255,0.35) 0 1px, transparent 1px 34px), repeating-linear-gradient(-60deg, rgba(120,160,255,0.35) 0 1px, transparent 1px 34px), repeating-linear-gradient(0deg, rgba(120,160,255,0.25) 0 1px, transparent 1px 30px)",
@@ -1972,27 +1972,32 @@ function Game() {
           />
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-0 animate-[pulse_7s_ease-in-out_infinite]"
+            className="pointer-events-none absolute inset-0 animate-[pulse_8s_ease-in-out_infinite]"
             style={{
               background:
-                "radial-gradient(circle at 20% 25%, rgba(56,189,248,0.18), transparent 45%), radial-gradient(circle at 82% 70%, rgba(217,70,239,0.18), transparent 45%)",
+                "radial-gradient(circle at 18% 22%, rgba(34,197,94,0.22), transparent 45%), radial-gradient(circle at 84% 68%, rgba(59,130,246,0.22), transparent 45%)",
             }}
           />
 
-          <div className="relative z-10 flex w-full flex-1 flex-col px-3 pb-6 pt-3 sm:px-5">
+          <div className="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col px-3 pb-5 pt-3">
             {/* Top bar: profile card + coins + settings */}
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2 rounded-2xl bg-white/5 px-2 py-1.5 ring-1 ring-white/15 backdrop-blur">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-b from-indigo-400 to-indigo-700 text-lg ring-2 ring-yellow-300/70">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 rounded-2xl bg-white/[0.06] px-2 py-1.5 ring-1 ring-white/15 backdrop-blur">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-700 text-lg ring-2 ring-yellow-300/70">
                   {AVATARS.find((a) => a.id === avatarId)?.emoji || "🐍"}
                 </div>
-                <div className="min-w-[86px]">
-                  <div className="truncate text-[11px] font-black text-white">{nickname || "Player"}</div>
-                  <div className="text-[8px] font-bold uppercase tracking-wide text-white/50">
-                    Lv. {1 + Math.floor(stats.games / 3)}
-                  </div>
-                  <div className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-white/15">
-                    <div className="h-full rounded-full bg-gradient-to-r from-fuchsia-400 to-violet-500" style={{ width: `${(stats.games % 3) * 33 + 10}%` }} />
+                <div className="min-w-[96px]">
+                  <div className="truncate text-xs font-black text-white">{nickname || "Player"}</div>
+                  <div className="mt-0.5 flex items-center gap-1">
+                    <span className="rounded bg-yellow-400/20 px-1 text-[8px] font-black text-yellow-300">
+                      LV {1 + Math.floor(stats.games / 3)}
+                    </span>
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400"
+                        style={{ width: `${(stats.games % 3) * 33 + 10}%` }}
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2000,31 +2005,37 @@ function Game() {
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-1.5 ring-1 ring-yellow-300/40">
                   <span className="text-base">🪙</span>
-                  <span className="text-sm font-black tabular-nums text-yellow-300">{coins}</span>
+                  <span className="text-sm font-black tabular-nums text-yellow-300">{coins.toLocaleString()}</span>
                 </div>
                 <button
                   onClick={() => setShowSettings(true)}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600/70 text-lg ring-1 ring-white/20 active:translate-y-0.5"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-lg ring-1 ring-white/20 active:translate-y-0.5"
                 >
                   ⚙️
                 </button>
               </div>
             </div>
 
-            {/* Title */}
-            <div className="mt-2 flex flex-col items-center">
+            {/* Hero title with snakes */}
+            <div className="relative mt-4 flex items-center justify-center">
+              <span className="absolute left-0 top-1/2 -translate-y-1/2 text-4xl drop-shadow-[0_0_18px_rgba(34,197,94,0.8)] sm:text-5xl">
+                🐍
+              </span>
               <h1
-                className="animate-[bob_3s_ease-in-out_infinite] text-center text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl"
-                style={{ WebkitTextStroke: "2px #06210c", textShadow: "0 5px 18px rgba(34,197,94,0.55)" }}
+                className="animate-[bob_3.5s_ease-in-out_infinite] text-center text-4xl font-black uppercase leading-[0.95] tracking-tight sm:text-6xl"
+                style={{ WebkitTextStroke: "2px #04180a", textShadow: "0 0 28px rgba(34,197,94,0.6)" }}
               >
                 <span style={{ color: "#4ade80" }}>SNAKE</span>
                 <br />
-                <span style={{ color: "#e5e7eb", WebkitTextStroke: "2px #0b1220" }}>ARENA</span>
+                <span style={{ color: "#7dd3fc", WebkitTextStroke: "2px #052033" }}>ARENA</span>
               </h1>
+              <span className="absolute right-0 top-1/2 -translate-y-1/2 scale-x-[-1] text-4xl drop-shadow-[0_0_18px_rgba(56,189,248,0.8)] sm:text-5xl">
+                🐍
+              </span>
             </div>
 
             {/* Body: side rail + play buttons */}
-            <div className="mt-3 flex flex-1 items-start gap-3">
+            <div className="mt-4 flex flex-1 items-start gap-3">
               <div className="flex flex-col gap-2">
                 {[
                   { icon: "🛒", label: "SHOP", color: "from-violet-500 to-violet-700", onClick: () => { setSkinsTab("SKINS"); setShowSkins(true); } },
@@ -2032,18 +2043,20 @@ function Game() {
                   { icon: "📊", label: "STATS", color: "from-sky-500 to-sky-700", onClick: () => setShowStatsPanel(true) },
                   { icon: "🏆", label: "RANKS", color: "from-rose-500 to-rose-700", onClick: () => setShowLeaderboard(true) },
                 ].map((b) => (
-                  <button key={b.label} onClick={b.onClick} className="flex flex-col items-center">
-                    <div className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-b ${b.color} text-xl ring-1 ring-white/25 shadow-[0_4px_14px_rgba(0,0,0,0.5)] active:translate-y-0.5 sm:h-14 sm:w-14 sm:text-2xl`}>
-                      {b.icon}
-                    </div>
-                    <span className="mt-0.5 text-[8px] font-black tracking-wide text-white/70">{b.label}</span>
+                  <button
+                    key={b.label}
+                    onClick={b.onClick}
+                    className={`flex w-[54px] flex-col items-center rounded-2xl bg-gradient-to-b ${b.color} py-1.5 ring-1 ring-white/25 shadow-[0_5px_16px_rgba(0,0,0,0.5)] active:translate-y-0.5`}
+                  >
+                    <span className="text-xl">{b.icon}</span>
+                    <span className="text-[8px] font-black tracking-wide text-white/90">{b.label}</span>
                   </button>
                 ))}
               </div>
 
-              <div className="flex flex-1 flex-col items-center gap-2">
+              <div className="flex flex-1 flex-col items-center gap-2.5">
                 {/* Nickname */}
-                <div className="flex w-full max-w-sm items-center gap-2 rounded-xl bg-white/5 px-3 py-1.5 ring-1 ring-white/15">
+                <div className="flex w-full items-center gap-2 rounded-xl bg-white/[0.06] px-3 py-2 ring-1 ring-white/15">
                   <span className="text-white/50">👤</span>
                   <input
                     value={nickname}
@@ -2057,64 +2070,53 @@ function Game() {
                   />
                 </div>
 
-                <button
-                  onClick={startGame}
-                  className="flex w-full max-w-sm items-center gap-3 rounded-xl bg-gradient-to-b from-amber-400 to-orange-500 px-4 py-2 text-left ring-1 ring-amber-200/60 shadow-[0_6px_20px_rgba(251,146,60,0.35)] active:translate-y-0.5"
-                >
-                  <span className="text-2xl">🌐</span>
-                  <span>
-                    <span className="block text-base font-black leading-tight text-white sm:text-lg">PLAY ONLINE</span>
-                    <span className="block text-[10px] font-bold text-white/85">Play against real players</span>
-                  </span>
-                </button>
-
-                <button
-                  onClick={() => setShowCustom(true)}
-                  className="flex w-full max-w-sm items-center gap-3 rounded-xl bg-gradient-to-b from-sky-500 to-blue-700 px-4 py-2 text-left ring-1 ring-sky-200/50 shadow-[0_6px_20px_rgba(56,189,248,0.3)] active:translate-y-0.5"
-                >
-                  <span className="text-2xl">👥</span>
-                  <span>
-                    <span className="block text-base font-black leading-tight text-white sm:text-lg">PLAY WITH FRIENDS</span>
-                    <span className="block text-[10px] font-bold text-white/85">Create or join a room</span>
-                  </span>
-                </button>
-
-                <button
-                  onClick={startGame}
-                  className="flex w-full max-w-sm items-center gap-3 rounded-xl bg-gradient-to-b from-violet-500 to-purple-700 px-4 py-2 text-left ring-1 ring-violet-200/50 shadow-[0_6px_20px_rgba(168,85,247,0.3)] active:translate-y-0.5"
-                >
-                  <span className="text-2xl">🤖</span>
-                  <span>
-                    <span className="block text-base font-black leading-tight text-white sm:text-lg">PLAY AI</span>
-                    <span className="block text-[10px] font-bold text-white/85">Play against bots</span>
-                  </span>
-                </button>
-
-                <div className="mt-1 flex w-full max-w-sm items-center gap-2 rounded-xl bg-white/5 px-3 py-1.5 ring-1 ring-white/15">
-                  <span className="text-xl">🎁</span>
-                  <span className="flex-1">
-                    <span className="block text-[10px] font-black text-white">DAILY REWARD</span>
-                    <span className="block text-[9px] font-bold tabular-nums text-white/60">
-                      {(() => {
-                        const left = 86400 - Math.floor((nowTick || Date.now()) / 1000) % 86400;
-                        const h = String(Math.floor(left / 3600)).padStart(2, "0");
-                        const m = String(Math.floor((left % 3600) / 60)).padStart(2, "0");
-                        const s = String(left % 60).padStart(2, "0");
-                        return `${h}:${m}:${s}`;
-                      })()}
-                    </span>
-                  </span>
+                {[
+                  { icon: "🌐", t: "PLAY ONLINE", s: "Play against real players", c: "from-emerald-400 to-green-600", r: "ring-emerald-200/50", g: "rgba(34,197,94,0.35)", on: startGame },
+                  { icon: "👥", t: "PLAY WITH FRIENDS", s: "Create or join a room", c: "from-sky-500 to-blue-700", r: "ring-sky-200/50", g: "rgba(56,189,248,0.3)", on: () => setShowCustom(true) },
+                  { icon: "🤖", t: "PLAY AI", s: "Play against bots", c: "from-violet-500 to-purple-700", r: "ring-violet-200/50", g: "rgba(168,85,247,0.3)", on: startGame },
+                ].map((b) => (
                   <button
-                    onClick={() => setShowServers(true)}
-                    className="rounded-lg bg-white/10 px-2 py-1 text-[9px] font-black text-white/80 ring-1 ring-white/15"
+                    key={b.t}
+                    onClick={b.on}
+                    className={`flex w-full items-center gap-3 rounded-2xl bg-gradient-to-b ${b.c} px-4 py-2.5 text-left ring-1 ${b.r} active:translate-y-0.5`}
+                    style={{ boxShadow: `0 8px 22px ${b.g}` }}
                   >
-                    🌍 {server.toUpperCase()}
+                    <span className="text-2xl">{b.icon}</span>
+                    <span className="flex-1">
+                      <span className="block text-base font-black leading-tight text-white sm:text-lg">{b.t}</span>
+                      <span className="block text-[10px] font-bold text-white/85">{b.s}</span>
+                    </span>
+                    <span className="text-white/70">›</span>
                   </button>
-                </div>
+                ))}
               </div>
+            </div>
+
+            {/* Daily reward */}
+            <div className="mt-3 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-amber-500/25 to-yellow-400/10 px-3 py-2.5 ring-1 ring-yellow-300/35">
+              <span className="text-2xl">🎁</span>
+              <span className="flex-1">
+                <span className="block text-[11px] font-black tracking-wide text-yellow-200">DAILY REWARD</span>
+                <span className="block text-[10px] font-bold tabular-nums text-white/60">
+                  {(() => {
+                    const left = 86400 - Math.floor((nowTick || Date.now()) / 1000) % 86400;
+                    const h = String(Math.floor(left / 3600)).padStart(2, "0");
+                    const m = String(Math.floor((left % 3600) / 60)).padStart(2, "0");
+                    const s = String(left % 60).padStart(2, "0");
+                    return `Next in ${h}:${m}:${s}`;
+                  })()}
+                </span>
+              </span>
+              <button
+                onClick={() => setShowServers(true)}
+                className="rounded-lg bg-white/10 px-2.5 py-1.5 text-[10px] font-black text-white/85 ring-1 ring-white/15 active:translate-y-0.5"
+              >
+                🌍 {server.toUpperCase()}
+              </button>
             </div>
           </div>
         </div>
+
 
       )}
 
