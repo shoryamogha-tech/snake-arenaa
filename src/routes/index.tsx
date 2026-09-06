@@ -2245,43 +2245,66 @@ function Game() {
 
 
       {dead && (
-        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-black/70 p-6 backdrop-blur">
-          <h2 className="text-5xl font-black text-red-400 drop-shadow">You died!</h2>
-          <p className="text-lg text-white/80">Length: {score}</p>
-          <div className="grid w-full max-w-md grid-cols-3 gap-2 text-center">
-            <div className="rounded-lg bg-white/10 px-3 py-2">
-              <div className="text-[10px] uppercase text-white/60">Best</div>
-              <div className="text-lg font-bold text-yellow-300">{stats.best}</div>
-            </div>
-            <div className="rounded-lg bg-white/10 px-3 py-2">
-              <div className="text-[10px] uppercase text-white/60">Longest</div>
-              <div className="text-lg font-bold text-pink-300">{stats.longest}</div>
-            </div>
-            <div className="rounded-lg bg-white/10 px-3 py-2">
-              <div className="text-[10px] uppercase text-white/60">Games</div>
-              <div className="text-lg font-bold text-cyan-300">{stats.games}</div>
-            </div>
-          </div>
-          <div className="rounded-full bg-yellow-400/15 px-5 py-2 text-sm font-black text-yellow-300 ring-2 ring-yellow-300/40">
-            +{lastPayout} 🪙 EARNED · BALANCE {coins}
-          </div>
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/85 p-4 backdrop-blur">
+          <div
+            className="w-full max-w-sm rounded-3xl p-5 ring-1 ring-white/12"
+            style={{ background: "radial-gradient(120% 100% at 50% 0%, #2a1030 0%, #120b26 60%, #0a0719 100%)" }}
+          >
+            <h2
+              className="text-center text-3xl font-black tracking-wide sm:text-4xl"
+              style={{ color: "#f43f5e", textShadow: "0 0 22px rgba(244,63,94,0.55)" }}
+            >
+              GAME OVER
+            </h2>
 
-          <div className="flex gap-2">
+            <div className="mt-3 text-center">
+              <div className="text-[10px] font-black tracking-widest text-white/50">SCORE</div>
+              <div className="text-4xl font-black tabular-nums text-white">{score.toLocaleString()}</div>
+              <div className="mt-1 text-[10px] font-black tracking-widest text-yellow-300/90">BEST SCORE</div>
+              <div className="text-lg font-black tabular-nums text-yellow-300">{stats.best.toLocaleString()}</div>
+            </div>
+
+            <div className="mx-auto mt-3 flex w-fit items-center gap-2 rounded-full bg-yellow-400/10 px-4 py-1.5 ring-1 ring-yellow-300/40">
+              <span className="text-lg">🪙</span>
+              <span className="text-lg font-black text-yellow-300">+{lastPayout}</span>
+            </div>
+
+            <div className="mt-4 divide-y divide-white/10 rounded-2xl bg-white/5 px-3 ring-1 ring-white/10">
+              {[
+                ["Time Survived", `${String(Math.floor(matchTime / 60)).padStart(2, "0")}:${String(matchTime % 60).padStart(2, "0")}`],
+                ["Length", String(score)],
+                ["Snakes Killed", String(defeats)],
+                ["Coin Balance", String(coins)],
+              ].map(([l, v]) => (
+                <div key={l} className="flex items-center justify-between py-2 text-sm">
+                  <span className="text-white/65">{l}</span>
+                  <span className="font-black tabular-nums text-white">{v}</span>
+                </div>
+              ))}
+            </div>
+
             <button
               onClick={restart}
-              className="rounded-full bg-yellow-400 px-8 py-3 font-black text-green-900 shadow-[0_4px_0_#a16207] active:translate-y-0.5"
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-400 to-orange-500 py-2.5 font-black text-white ring-1 ring-amber-200/50 active:translate-y-0.5"
             >
-              Play again
+              🔄 PLAY AGAIN
             </button>
             <button
               onClick={() => { setDead(false); setStarted(false); }}
-              className="rounded-full bg-white/20 px-8 py-3 font-black text-white ring-2 ring-white/40"
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-sky-500 to-blue-700 py-2.5 font-black text-white ring-1 ring-sky-200/40 active:translate-y-0.5"
             >
-              Menu
+              🏠 HOME
+            </button>
+            <button
+              onClick={() => { setDead(false); setStarted(false); setShowLeaderboard(true); }}
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-white/8 py-2.5 font-black text-white/85 ring-1 ring-white/15 active:translate-y-0.5"
+            >
+              🏆 LEADERBOARD
             </button>
           </div>
         </div>
       )}
+
     </div>
   );
 }
