@@ -1958,153 +1958,277 @@ function Game() {
       {/* Home screen */}
       {!started && !showSkins && !showCustom && (
         <div
-          className="absolute inset-0 flex flex-col items-center overflow-y-auto p-6"
-          style={{ background: "#5cb340" }}
+          className="absolute inset-0 flex flex-col overflow-y-auto"
+          style={{ background: "radial-gradient(120% 90% at 50% 20%, #241a52 0%, #120e33 45%, #07061a 100%)" }}
         >
-          {/* Slowly rotating light-green sunburst */}
+          {/* hex grid + starfield */}
           <div
             aria-hidden
-            className="pointer-events-none absolute left-1/2 top-[42%] -z-0 h-[220vmax] w-[220vmax] -translate-x-1/2 -translate-y-1/2 animate-[spin_60s_linear_infinite]"
+            className="pointer-events-none absolute inset-0 opacity-[0.18]"
             style={{
-              background:
-                "repeating-conic-gradient(from 0deg, #7fd452 0deg 12deg, #5cb340 12deg 24deg)",
+              backgroundImage:
+                "repeating-linear-gradient(60deg, rgba(120,160,255,0.35) 0 1px, transparent 1px 34px), repeating-linear-gradient(-60deg, rgba(120,160,255,0.35) 0 1px, transparent 1px 34px), repeating-linear-gradient(0deg, rgba(120,160,255,0.25) 0 1px, transparent 1px 30px)",
             }}
           />
-          {/* Soft breathing glow */}
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-0 -z-0 animate-[pulse_6s_ease-in-out_infinite]"
+            className="pointer-events-none absolute inset-0 animate-[pulse_7s_ease-in-out_infinite]"
             style={{
               background:
-                "radial-gradient(circle at 50% 42%, rgba(220,255,180,0.45), rgba(0,0,0,0) 55%)",
+                "radial-gradient(circle at 20% 25%, rgba(56,189,248,0.18), transparent 45%), radial-gradient(circle at 82% 70%, rgba(217,70,239,0.18), transparent 45%)",
             }}
           />
-          <div className="relative z-10 flex w-full flex-col items-center">
 
-          {/* Top row: Options / Servers / Skins */}
-          <div className="mt-1 flex w-full max-w-md items-start justify-around sm:mt-2">
-            <button
-              onClick={() => setShowSettings(true)}
-              className="flex flex-col items-center gap-1"
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-purple-500 text-xl shadow-[0_3px_0_#6b21a8] ring-2 ring-white/30 active:translate-y-0.5 sm:h-14 sm:w-14 sm:text-3xl">
-                ⚙️
+          <div className="relative z-10 flex w-full flex-1 flex-col px-3 pb-6 pt-3 sm:px-5">
+            {/* Top bar: profile card + coins + settings */}
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2 rounded-2xl bg-white/5 px-2 py-1.5 ring-1 ring-white/15 backdrop-blur">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-b from-indigo-400 to-indigo-700 text-lg ring-2 ring-yellow-300/70">
+                  {AVATARS.find((a) => a.id === avatarId)?.emoji || "🐍"}
+                </div>
+                <div className="min-w-[86px]">
+                  <div className="truncate text-[11px] font-black text-white">{nickname || "Player"}</div>
+                  <div className="text-[8px] font-bold uppercase tracking-wide text-white/50">
+                    Lv. {1 + Math.floor(stats.games / 3)}
+                  </div>
+                  <div className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-white/15">
+                    <div className="h-full rounded-full bg-gradient-to-r from-fuchsia-400 to-violet-500" style={{ width: `${(stats.games % 3) * 33 + 10}%` }} />
+                  </div>
+                </div>
               </div>
-              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[8px] font-black text-white sm:text-[10px]">OPTIONS</div>
-            </button>
-            <button
-              onClick={() => setShowServers(true)}
-              className="flex flex-col items-center gap-1"
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-500 text-xl shadow-[0_3px_0_#1e40af] ring-2 ring-white/30 active:translate-y-0.5 sm:h-14 sm:w-14 sm:text-3xl">
-                🌍
+
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-1.5 ring-1 ring-yellow-300/40">
+                  <span className="text-base">🪙</span>
+                  <span className="text-sm font-black tabular-nums text-yellow-300">{coins}</span>
+                </div>
+                <button
+                  onClick={() => setShowSettings(true)}
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600/70 text-lg ring-1 ring-white/20 active:translate-y-0.5"
+                >
+                  ⚙️
+                </button>
               </div>
-              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[8px] font-black text-white sm:text-[10px]">{server.toUpperCase()}</div>
-            </button>
-            <button
-              onClick={() => setShowSkins(true)}
-              className="flex flex-col items-center gap-1"
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-purple-500 text-xl shadow-[0_3px_0_#6b21a8] ring-2 ring-white/30 active:translate-y-0.5 sm:h-14 sm:w-14 sm:text-3xl">
-                🐍
+            </div>
+
+            {/* Title */}
+            <div className="mt-2 flex flex-col items-center">
+              <h1
+                className="animate-[bob_3s_ease-in-out_infinite] text-center text-3xl font-black uppercase leading-none tracking-tight sm:text-5xl"
+                style={{ WebkitTextStroke: "2px #06210c", textShadow: "0 5px 18px rgba(34,197,94,0.55)" }}
+              >
+                <span style={{ color: "#4ade80" }}>SNAKE</span>
+                <br />
+                <span style={{ color: "#e5e7eb", WebkitTextStroke: "2px #0b1220" }}>ARENA</span>
+              </h1>
+            </div>
+
+            {/* Body: side rail + play buttons */}
+            <div className="mt-3 flex flex-1 items-start gap-3">
+              <div className="flex flex-col gap-2">
+                {[
+                  { icon: "🛒", label: "SHOP", color: "from-violet-500 to-violet-700", onClick: () => { setSkinsTab("SKINS"); setShowSkins(true); } },
+                  { icon: "🐍", label: "SKINS", color: "from-emerald-500 to-emerald-700", onClick: () => { setSkinsTab("THEMES"); setShowSkins(true); } },
+                  { icon: "📊", label: "STATS", color: "from-sky-500 to-sky-700", onClick: () => setShowStatsPanel(true) },
+                  { icon: "🏆", label: "RANKS", color: "from-rose-500 to-rose-700", onClick: () => setShowLeaderboard(true) },
+                ].map((b) => (
+                  <button key={b.label} onClick={b.onClick} className="flex flex-col items-center">
+                    <div className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-b ${b.color} text-xl ring-1 ring-white/25 shadow-[0_4px_14px_rgba(0,0,0,0.5)] active:translate-y-0.5 sm:h-14 sm:w-14 sm:text-2xl`}>
+                      {b.icon}
+                    </div>
+                    <span className="mt-0.5 text-[8px] font-black tracking-wide text-white/70">{b.label}</span>
+                  </button>
+                ))}
               </div>
-              <div className="rounded-full bg-black/40 px-3 py-0.5 text-[8px] font-black text-white sm:text-[10px]">SKINS</div>
-            </button>
-          </div>
 
-          {/* Title */}
-          <div className="mt-2 flex flex-col items-center sm:mt-6">
-            <h1
-              className="animate-[bob_3s_ease-in-out_infinite] text-4xl font-black italic tracking-tight sm:text-5xl md:text-6xl"
+              <div className="flex flex-1 flex-col items-center gap-2">
+                {/* Nickname */}
+                <div className="flex w-full max-w-sm items-center gap-2 rounded-xl bg-white/5 px-3 py-1.5 ring-1 ring-white/15">
+                  <span className="text-white/50">👤</span>
+                  <input
+                    value={nickname}
+                    onChange={(e) => {
+                      setNickname(e.target.value);
+                      try { localStorage.setItem("slitherNick", e.target.value); } catch { /* ignore */ }
+                    }}
+                    placeholder="Enter Nickname"
+                    className="flex-1 bg-transparent text-sm text-white placeholder-white/40 outline-none"
+                    maxLength={16}
+                  />
+                </div>
 
-              style={{
-                color: "#fbbf24",
-                WebkitTextStroke: "2px #000",
-                textShadow: "0 4px 0 #000, 0 6px 16px rgba(0,0,0,0.6)",
-              }}
-            >
-              Snake<span style={{ color: "#e879f9" }}>Arena</span>
-            </h1>
-            <p className="mt-1 hidden max-w-xs text-center text-xs font-bold text-white/90 drop-shadow sm:block sm:text-sm">
-              Eat orbs, grow big, and slither past rivals!
-            </p>
-          </div>
+                <button
+                  onClick={startGame}
+                  className="flex w-full max-w-sm items-center gap-3 rounded-xl bg-gradient-to-b from-amber-400 to-orange-500 px-4 py-2 text-left ring-1 ring-amber-200/60 shadow-[0_6px_20px_rgba(251,146,60,0.35)] active:translate-y-0.5"
+                >
+                  <span className="text-2xl">🌐</span>
+                  <span>
+                    <span className="block text-base font-black leading-tight text-white sm:text-lg">PLAY ONLINE</span>
+                    <span className="block text-[10px] font-bold text-white/85">Play against real players</span>
+                  </span>
+                </button>
 
-          {/* Coin wallet */}
-          <div className="mt-2 flex items-center gap-2 rounded-full bg-black/40 px-4 py-1.5 text-base font-black text-yellow-300 ring-2 ring-yellow-300/50 shadow-[0_4px_0_rgba(0,0,0,0.3)] sm:mt-4 sm:px-5 sm:py-2 sm:text-lg">
-            🪙 {coins}
-            <span className="text-[10px] font-bold text-white/70">COINS</span>
-          </div>
+                <button
+                  onClick={() => setShowCustom(true)}
+                  className="flex w-full max-w-sm items-center gap-3 rounded-xl bg-gradient-to-b from-sky-500 to-blue-700 px-4 py-2 text-left ring-1 ring-sky-200/50 shadow-[0_6px_20px_rgba(56,189,248,0.3)] active:translate-y-0.5"
+                >
+                  <span className="text-2xl">👥</span>
+                  <span>
+                    <span className="block text-base font-black leading-tight text-white sm:text-lg">PLAY WITH FRIENDS</span>
+                    <span className="block text-[10px] font-bold text-white/85">Create or join a room</span>
+                  </span>
+                </button>
 
+                <button
+                  onClick={startGame}
+                  className="flex w-full max-w-sm items-center gap-3 rounded-xl bg-gradient-to-b from-violet-500 to-purple-700 px-4 py-2 text-left ring-1 ring-violet-200/50 shadow-[0_6px_20px_rgba(168,85,247,0.3)] active:translate-y-0.5"
+                >
+                  <span className="text-2xl">🤖</span>
+                  <span>
+                    <span className="block text-base font-black leading-tight text-white sm:text-lg">PLAY AI</span>
+                    <span className="block text-[10px] font-bold text-white/85">Play against bots</span>
+                  </span>
+                </button>
 
-          {/* Stats */}
-          <div className="mt-2 grid w-full max-w-xs grid-cols-2 gap-2 text-center sm:mt-3">
-            <div className="rounded-xl bg-black/30 px-2 py-1 ring-2 ring-white/20">
-              <div className="text-[8px] uppercase text-white/70">Best</div>
-              <div className="text-sm font-black text-yellow-300">{stats.best}</div>
+                <div className="mt-1 flex w-full max-w-sm items-center gap-2 rounded-xl bg-white/5 px-3 py-1.5 ring-1 ring-white/15">
+                  <span className="text-xl">🎁</span>
+                  <span className="flex-1">
+                    <span className="block text-[10px] font-black text-white">DAILY REWARD</span>
+                    <span className="block text-[9px] font-bold tabular-nums text-white/60">
+                      {(() => {
+                        const left = 86400 - Math.floor((nowTick || Date.now()) / 1000) % 86400;
+                        const h = String(Math.floor(left / 3600)).padStart(2, "0");
+                        const m = String(Math.floor((left % 3600) / 60)).padStart(2, "0");
+                        const s = String(left % 60).padStart(2, "0");
+                        return `${h}:${m}:${s}`;
+                      })()}
+                    </span>
+                  </span>
+                  <button
+                    onClick={() => setShowServers(true)}
+                    className="rounded-lg bg-white/10 px-2 py-1 text-[9px] font-black text-white/80 ring-1 ring-white/15"
+                  >
+                    🌍 {server.toUpperCase()}
+                  </button>
+                </div>
+              </div>
             </div>
-            <div className="rounded-xl bg-black/30 px-2 py-1 ring-2 ring-white/20">
-              <div className="text-[8px] uppercase text-white/70">Longest</div>
-              <div className="text-sm font-black text-pink-300">{stats.longest}</div>
-            </div>
-            <div className="rounded-xl bg-black/30 px-2 py-1 ring-2 ring-white/20">
-              <div className="text-[8px] uppercase text-white/70">Most Kills</div>
-              <div className="text-sm font-black text-red-300">💀 {stats.mostKills}</div>
-            </div>
-            <div className="rounded-xl bg-black/30 px-2 py-1 ring-2 ring-white/20">
-              <div className="text-[8px] uppercase text-white/70">Games</div>
-              <div className="text-sm font-black text-cyan-300">{stats.games}</div>
-            </div>
-          </div>
-
-
-          {/* Nickname */}
-          <div className="mt-2 flex w-full max-w-xs items-center gap-2 rounded-full bg-black/30 px-4 py-1.5 ring-2 ring-white/20 sm:mt-4 sm:py-2">
-            <span className="text-white/70">👤</span>
-            <input
-              value={nickname}
-              onChange={(e) => {
-                setNickname(e.target.value);
-                try { localStorage.setItem("slitherNick", e.target.value); } catch { /* ignore */ }
-              }}
-              placeholder="Enter Nickname"
-              className="flex-1 bg-transparent text-sm text-white placeholder-white/60 outline-none"
-              maxLength={16}
-            />
-          </div>
-
-          {/* Play buttons */}
-          <button
-            onClick={startGame}
-            className="mt-1.5 flex items-center gap-2 rounded-full bg-gradient-to-b from-yellow-300 to-amber-500 px-6 py-2 text-base font-black text-white shadow-[0_4px_0_#a16207] ring-2 ring-white/50 active:translate-y-1 active:shadow-[0_2px_0_#a16207] sm:mt-3 sm:px-8 sm:py-4 sm:text-xl"
-            style={{ WebkitTextStroke: "1.5px #78350f" }}
-          >
-            🌍 PLAY ONLINE!
-          </button>
-          <button
-            onClick={startGame}
-            className="mt-1 flex items-center gap-2 rounded-full bg-purple-500 px-5 py-1.5 text-sm font-black text-white shadow-[0_4px_0_#6b21a8] ring-2 ring-white/40 active:translate-y-0.5 sm:px-6 sm:py-3 sm:text-base"
-            style={{ WebkitTextStroke: "1px #3b0764" }}
-          >
-            🐍 PLAY VS AI
-          </button>
-
-
-          {/* Custom (private match) — bottom-right */}
-          <button
-            onClick={() => setShowCustom(true)}
-            className="fixed bottom-5 right-5 z-20 flex flex-col items-center gap-1"
-          >
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-500 text-3xl shadow-[0_5px_0_#9a3412] ring-2 ring-white/30 active:translate-y-0.5">
-              🎯
-            </div>
-            <div className="rounded-full bg-black/40 px-3 py-0.5 text-[10px] font-black text-white">CUSTOM</div>
-          </button>
-
           </div>
         </div>
 
       )}
+
+      {/* Stats panel */}
+      {showStatsPanel && !started && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/80 p-5 backdrop-blur">
+          <div className="w-full max-w-sm rounded-2xl bg-[#141034] p-5 ring-1 ring-white/15">
+            <h2 className="text-center text-xl font-black tracking-wide text-white">YOUR STATS</h2>
+            <div className="mt-4 grid grid-cols-2 gap-2 text-center">
+              {[
+                { l: "Best Score", v: stats.best, c: "text-yellow-300" },
+                { l: "Longest", v: stats.longest, c: "text-pink-300" },
+                { l: "Most Kills", v: stats.mostKills, c: "text-red-300" },
+                { l: "Games", v: stats.games, c: "text-cyan-300" },
+              ].map((s) => (
+                <div key={s.l} className="rounded-xl bg-white/5 px-3 py-2 ring-1 ring-white/10">
+                  <div className="text-[9px] uppercase text-white/50">{s.l}</div>
+                  <div className={`text-lg font-black ${s.c}`}>{s.v}</div>
+                </div>
+              ))}
+            </div>
+            <button
+              onClick={() => setShowStatsPanel(false)}
+              className="mt-4 w-full rounded-xl bg-violet-600 py-2.5 font-black text-white ring-1 ring-white/20 active:translate-y-0.5"
+            >
+              CLOSE
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Leaderboard page */}
+      {showLeaderboard && !started && (
+        <div className="absolute inset-0 z-40 flex flex-col overflow-y-auto bg-[#0b0824] p-4">
+          <div className="mx-auto w-full max-w-md">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setShowLeaderboard(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-lg ring-1 ring-white/20"
+              >
+                ←
+              </button>
+              <h2 className="flex-1 text-center text-xl font-black tracking-widest text-white">LEADERBOARD</h2>
+              <div className="h-9 w-9" />
+            </div>
+
+            <div className="mt-4 flex rounded-xl bg-white/5 p-1 ring-1 ring-white/10">
+              {(["GLOBAL", "WEEKLY", "FRIENDS"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setLbTab(t)}
+                  className={`flex-1 rounded-lg py-2 text-[11px] font-black tracking-wide ${
+                    lbTab === t ? "bg-violet-600 text-white" : "text-white/60"
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-3 rounded-2xl bg-white/5 p-2 ring-1 ring-white/10">
+              <div className="flex px-2 pb-1 text-[9px] font-black tracking-widest text-white/40">
+                <span className="w-10">RANK</span>
+                <span className="flex-1">PLAYER</span>
+                <span>SCORE</span>
+              </div>
+              {(() => {
+                const div = lbTab === "GLOBAL" ? 1 : lbTab === "WEEKLY" ? 3 : 9;
+                const rows = topPlayers
+                  .map((p) => ({ ...p, score: Math.round(p.score / div) }))
+                  .concat([{ name: nickname || "You", flag: "🎮", color: "#4ade80", score: stats.best }])
+                  .sort((a, b) => b.score - a.score)
+                  .slice(0, 10);
+                return rows.map((p, i) => {
+                  const you = p.name === (nickname || "You");
+                  return (
+                    <div
+                      key={`${p.name}-${i}`}
+                      className={`flex items-center gap-2 rounded-xl px-2 py-2 ${
+                        you ? "bg-emerald-500/15 ring-1 ring-emerald-400/40" : i % 2 ? "bg-white/[0.03]" : ""
+                      }`}
+                    >
+                      <span className="w-10 text-center text-sm font-black text-white/70">
+                        {i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1}
+                      </span>
+                      <span
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-sm ring-2 ring-white/15"
+                        style={{ background: p.color }}
+                      >
+                        {p.flag}
+                      </span>
+                      <span className={`flex-1 truncate text-sm font-bold ${you ? "text-emerald-300" : "text-white"}`}>
+                        {p.name}
+                      </span>
+                      <span className={`tabular-nums text-sm font-black ${you ? "text-yellow-300" : "text-white/80"}`}>
+                        {p.score.toLocaleString()}
+                      </span>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+
+            <div className="mt-3 flex items-center gap-3 rounded-2xl bg-violet-600/25 px-3 py-3 ring-1 ring-violet-400/40">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-500 text-lg">
+                {AVATARS.find((a) => a.id === avatarId)?.emoji || "🐍"}
+              </span>
+              <span className="flex-1 text-sm font-black text-white">{nickname || "You"}</span>
+              <span className="text-sm font-black tabular-nums text-yellow-300">{stats.best.toLocaleString()}</span>
+            </div>
+          </div>
+        </div>
+      )}
+
 
       {showCustom && (
         <CustomRoom
