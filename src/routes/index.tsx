@@ -1336,6 +1336,7 @@ function Game() {
 
         // Duck gameplay audio while the death screen is up.
         duckRef.current = 0.25;
+        setMatchTime(Math.max(0, Math.round((Date.now() - matchStartRef.current) / 1000)));
         setDead(true);
         return;
       }
