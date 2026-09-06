@@ -1409,6 +1409,7 @@ function Game() {
     setDefeats(0);
     defeatsRef.current = 0;
     duckRef.current = 1;
+    matchStartRef.current = Date.now();
     setStarted(true);
   };
 
