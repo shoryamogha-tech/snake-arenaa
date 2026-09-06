@@ -435,6 +435,11 @@ function Game() {
   const [lastPayout, setLastPayout] = useState(0);
   const [shopMsg, setShopMsg] = useState("");
   const [nowTick, setTick] = useState(0);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [lbTab, setLbTab] = useState<"GLOBAL" | "WEEKLY" | "FRIENDS">("GLOBAL");
+  const [showStatsPanel, setShowStatsPanel] = useState(false);
+  const matchStartRef = useRef(0);
+  const [matchTime, setMatchTime] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setTick(Date.now()), 1000);
     return () => clearInterval(t);
