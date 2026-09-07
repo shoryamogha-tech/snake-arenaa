@@ -2020,7 +2020,8 @@ function Game() {
           <aside className="arena-daily">
             <span className="arena-gift">🎁</span>
             <span><strong>DAILY REWARD</strong><small>{(() => {
-              const left = 86400 - Math.floor((nowTick || Date.now()) / 1000) % 86400;
+              if (!nowTick) return "--:--:--";
+              const left = 86400 - Math.floor(nowTick / 1000) % 86400;
               const h = String(Math.floor(left / 3600)).padStart(2, "0");
               const m = String(Math.floor((left % 3600) / 60)).padStart(2, "0");
               const s = String(left % 60).padStart(2, "0");
