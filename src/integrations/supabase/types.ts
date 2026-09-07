@@ -135,6 +135,48 @@ export type Database = {
         }
         Relationships: []
       }
+      ranked_player_profiles: {
+        Row: {
+          best_score: number
+          coins: number
+          created_at: string
+          display_name: string
+          games_played: number
+          id: string
+          longest_snake: number
+          most_kills: number
+          player_key_hash: string
+          updated_at: string
+          xp: number
+        }
+        Insert: {
+          best_score?: number
+          coins?: number
+          created_at?: string
+          display_name?: string
+          games_played?: number
+          id?: string
+          longest_snake?: number
+          most_kills?: number
+          player_key_hash: string
+          updated_at?: string
+          xp?: number
+        }
+        Update: {
+          best_score?: number
+          coins?: number
+          created_at?: string
+          display_name?: string
+          games_played?: number
+          id?: string
+          longest_snake?: number
+          most_kills?: number
+          player_key_hash?: string
+          updated_at?: string
+          xp?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

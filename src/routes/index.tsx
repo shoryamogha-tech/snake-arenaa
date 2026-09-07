@@ -1,8 +1,10 @@
 import CustomRoom from "@/components/CustomRoom";
-import homeArena from "@/assets/snake-arena-reference-home.jpg.asset.json";
+import homeArena from "@/assets/snake-arena-home-sharp.png.asset.json";
 import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { playSfx as playLibSfx, duckFor, type SfxKind } from "@/lib/sfx";
+import { getRankedLeaderboard, getRankedProfile, submitRankedResult } from "@/lib/ranked.functions";
 import {
   COINS_PER_KILL,
   COIN_EVENT,
@@ -14,6 +16,7 @@ import {
   rarityFor,
   readCoins,
   readOwned,
+  writeCoins,
   writeOwned,
 } from "@/lib/economy";
 
@@ -372,6 +375,15 @@ function loadStats(): Stats {
   }
 }
 
+function getRankedPlayerKey() {
+  if (typeof window === "undefined") return "";
+  const stored = localStorage.getItem("snakeArenaPlayerKey");
+  if (stored) return stored;
+  const key = `${crypto.randomUUID()}-${crypto.randomUUID()}`;
+  localStorage.setItem("snakeArenaPlayerKey", key);
+  return key;
+}
+
 
 const POWER_COLORS: Record<PowerType, string> = {
   speed: "#fbbf24",
@@ -387,6 +399,9 @@ const POWER_LABEL: Record<PowerType, string> = {
 const TOP_PLAYER_COLORS = ["#fbbf24", "#22d3ee", "#4ade80", "#c084fc", "#f87171", "#60a5fa", "#34d399", "#a78bfa", "#facc15", "#38bdf8"];
 
 function Game() {
+  const fetchRankings = useServerFn(getRankedLeaderboard);
+  const fetchRankedProfile = useServerFn(getRankedProfile);
+  const saveRankedResult = useServerFn(submitRankedResult);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [score, setScore] = useState(0);
   const [dead, setDead] = useState(false);
@@ -439,6 +454,9 @@ function Game() {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [lbTab, setLbTab] = useState<"GLOBAL" | "WEEKLY" | "FRIENDS">("GLOBAL");
   const [showStatsPanel, setShowStatsPanel] = useState(false);
+  const [rankStatus, setRankStatus] = useState("RANKED READY");
+  const [xp, setXp] = useState(0);
+  const playerKeyRef = useRef("");
   const matchStartRef = useRef(0);
   const [matchTime, setMatchTime] = useState(0);
   useEffect(() => {
@@ -493,38 +511,58 @@ function Game() {
 
 
 
-  // live-feeling scoreboard populated with real-sounding world player names
+  // Persistent global rankings, backed by online storage.
   type TopPlayer = { name: string; flag: string; color: string; score: number };
-  const [topPlayers, setTopPlayers] = useState<TopPlayer[]>(() => {
-    const pool = [...WORLD_PLAYERS].sort(() => Math.random() - 0.5).slice(0, 10);
-    return pool.map((p, i) => ({
-      name: p.name,
-      flag: p.flag,
-      color: TOP_PLAYER_COLORS[i % TOP_PLAYER_COLORS.length],
-      score: Math.round(28000 - i * 1900 + Math.random() * 500),
-    }));
-  });
+  const [topPlayers, setTopPlayers] = useState<TopPlayer[]>([]);
   const [joinFeed, setJoinFeed] = useState<{ id: number; text: string }[]>([]);
+
+  const refreshRankings = async () => {
+    const result = await fetchRankings();
+    setTopPlayers(result.players.map((p, i) => ({
+      name: p.display_name,
+      flag: i < 3 ? ["🥇", "🥈", "🥉"][i] : "🌍",
+      color: TOP_PLAYER_COLORS[i % TOP_PLAYER_COLORS.length],
+      score: p.best_score,
+    })));
+  };
+
+  useEffect(() => {
+    const playerKey = getRankedPlayerKey();
+    playerKeyRef.current = playerKey;
+    if (!playerKey) return;
+    Promise.all([fetchRankedProfile({ data: { playerKey } }), fetchRankings()])
+      .then(([profileResult, leaderboardResult]) => {
+        const profile = profileResult.profile;
+        if (profile) {
+          const synced: Stats = {
+            best: profile.best_score,
+            longest: profile.longest_snake,
+            games: profile.games_played,
+            mostKills: profile.most_kills,
+          };
+          setStats(synced);
+          setCoins(profile.coins);
+          setXp(profile.xp);
+          writeCoins(profile.coins);
+        }
+        setTopPlayers(leaderboardResult.players.map((p, i) => ({
+          name: p.display_name,
+          flag: i < 3 ? ["🥇", "🥈", "🥉"][i] : "🌍",
+          color: TOP_PLAYER_COLORS[i % TOP_PLAYER_COLORS.length],
+          score: p.best_score,
+        })));
+      })
+      .catch(() => setRankStatus("OFFLINE PROGRESS"));
+  }, []);
+
   useEffect(() => {
     if (!started || dead) return;
     const t = setInterval(() => {
       setTopPlayers((prev) => {
-        const next = prev.map((p) => ({ ...p, score: p.score + Math.floor(Math.random() * 60) }));
-        // occasionally a new player joins the top ranks (persistent world feel)
-        if (Math.random() < 0.18) {
-          const np = pickPlayer();
-          const nId = Date.now();
-          setJoinFeed((f) => [{ id: nId, text: `${np.flag} ${np.name} joined` }, ...f].slice(0, 3));
-          setTimeout(() => setJoinFeed((f) => f.filter((x) => x.id !== nId)), 3500);
-          next[next.length - 1] = {
-            name: np.name, flag: np.flag,
-            color: TOP_PLAYER_COLORS[Math.floor(Math.random() * TOP_PLAYER_COLORS.length)],
-            score: Math.round(1000 + Math.random() * 3000),
-          };
-        }
-        return next.sort((a, b) => b.score - a.score);
+        return [...prev].sort((a, b) => b.score - a.score);
       });
-    }, 1500);
+      refreshRankings().catch(() => undefined);
+    }, 12000);
     return () => clearInterval(t);
   }, [started, dead]);
 
@@ -1335,6 +1373,38 @@ function Game() {
         addCoins(payout);
         setLastPayout(payout);
 
+        const playerKey = playerKeyRef.current;
+        if (playerKey) {
+          const totalEarned = payout + defeatsRef.current * COINS_PER_KILL;
+          setRankStatus("SAVING RESULT");
+          saveRankedResult({
+            data: {
+              playerKey,
+              displayName: nickname.trim() || "Player",
+              score: s,
+              length: st.player.length,
+              kills: defeatsRef.current,
+              coinsEarned: totalEarned,
+            },
+          }).then((result) => {
+            if (!result.ok) {
+              setRankStatus("SAVE FAILED");
+              return;
+            }
+            setRankStatus("RANKED SAVED");
+            setCoins(result.profile.coins);
+            setXp(result.profile.xp);
+            writeCoins(result.profile.coins);
+            setStats({
+              best: result.profile.best_score,
+              longest: result.profile.longest_snake,
+              games: result.profile.games_played,
+              mostKills: result.profile.most_kills,
+            });
+            refreshRankings().catch(() => undefined);
+          }).catch(() => setRankStatus("OFFLINE PROGRESS"));
+        }
+
         // Duck gameplay audio while the death screen is up.
         duckRef.current = 0.25;
         setMatchTime(Math.max(0, Math.round((Date.now() - matchStartRef.current) / 1000)));
@@ -1967,6 +2037,13 @@ function Game() {
               width={853}
               height={602}
             />
+            <div className="arena-live-profile" aria-hidden="true">
+              <strong>{nickname || "Player_0000"}</strong>
+              <span>Lv. {Math.floor(xp / 1000)}</span>
+              <i><b style={{ width: `${xp % 1000 / 10}%` }} /></i>
+            </div>
+            <div className="arena-live-coins" aria-hidden="true">{coins.toLocaleString()}</div>
+            <div className="arena-mode-detail"><span>●</span> {rankStatus} · {server.toUpperCase()}</div>
             <button className="arena-hit profile" onClick={() => { setSkinsTab("AVATARS"); setShowSkins(true); }} aria-label="Choose avatar" />
             <input
               className="arena-name-input"
@@ -1989,6 +2066,7 @@ function Game() {
             <button className="arena-hit ai" onClick={startGame} aria-label="Play against AI" />
             <button className="arena-hit reward" onClick={() => setShowServers(true)} aria-label={`Daily reward. Current server ${server}. Change server`} />
           </div>
+          <div className="arena-rotate" role="status"><span>↻</span><strong>ROTATE YOUR PHONE</strong><small>Snake Arena is built for landscape play</small></div>
         </main>
 
 
