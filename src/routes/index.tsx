@@ -1,5 +1,5 @@
 import CustomRoom from "@/components/CustomRoom";
-import homeArena from "@/assets/snake-arena-home.jpg";
+import homeArena from "@/assets/snake-arena-reference-home.jpg.asset.json";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { playSfx as playLibSfx, duckFor, type SfxKind } from "@/lib/sfx";
@@ -1959,77 +1959,36 @@ function Game() {
       {/* Home screen */}
       {!started && !showSkins && !showCustom && (
         <main className="arena-home">
-          <img className="arena-home-art" src={homeArena} alt="" width={1536} height={1024} aria-hidden="true" />
-          <div className="arena-home-shade" aria-hidden="true" />
-
-          <section className="arena-profile" aria-label="Player profile">
-            <button className="arena-avatar" onClick={() => { setSkinsTab("AVATARS"); setShowSkins(true); }} aria-label="Choose avatar">
-              {AVATARS.find((a) => a.id === avatarId)?.emoji || "🐍"}
-              <span>👑</span>
-            </button>
-            <div className="arena-profile-copy">
-              <input
-                aria-label="Player name"
-                value={nickname}
-                onChange={(e) => {
-                  setNickname(e.target.value);
-                  try { localStorage.setItem("slitherNick", e.target.value); } catch { /* ignore */ }
-                }}
-                placeholder="Player_9217"
-                maxLength={16}
-              />
-              <strong>Lv. {1 + Math.floor(stats.games / 3)}</strong>
-              <div className="arena-level"><span style={{ width: `${(stats.games % 3) * 33 + 10}%` }} /></div>
-            </div>
-          </section>
-
-          <div className="arena-top-actions">
-            <div className="arena-coins"><span>★</span><strong>{coins.toLocaleString()}</strong><button onClick={() => { setSkinsTab("SKINS"); setShowSkins(true); }} aria-label="Open shop">+</button></div>
-            <button className="arena-settings" onClick={() => setShowSettings(true)} aria-label="Settings">⚙</button>
+          <div className="arena-reference-frame">
+            <img
+              className="arena-home-art"
+              src={homeArena.url}
+              alt="Snake Arena home screen with a green cobra and play menu"
+              width={853}
+              height={602}
+            />
+            <button className="arena-hit profile" onClick={() => { setSkinsTab("AVATARS"); setShowSkins(true); }} aria-label="Choose avatar" />
+            <input
+              className="arena-name-input"
+              aria-label="Player name"
+              value={nickname}
+              onChange={(e) => {
+                setNickname(e.target.value);
+                try { localStorage.setItem("slitherNick", e.target.value); } catch { /* ignore */ }
+              }}
+              maxLength={16}
+            />
+            <button className="arena-hit coins" onClick={() => { setSkinsTab("SKINS"); setShowSkins(true); }} aria-label={`Open shop. ${coins} coins`} />
+            <button className="arena-hit settings" onClick={() => setShowSettings(true)} aria-label="Settings" />
+            <button className="arena-hit shop" onClick={() => { setSkinsTab("SKINS"); setShowSkins(true); }} aria-label="Shop" />
+            <button className="arena-hit skins" onClick={() => { setSkinsTab("THEMES"); setShowSkins(true); }} aria-label="Skins" />
+            <button className="arena-hit stats" onClick={() => setShowStatsPanel(true)} aria-label="Stats" />
+            <button className="arena-hit missions" onClick={() => setShowLeaderboard(true)} aria-label="Missions and leaderboard" />
+            <button className="arena-hit online" onClick={startGame} aria-label="Play online" />
+            <button className="arena-hit friends" onClick={() => setShowCustom(true)} aria-label="Play with friends" />
+            <button className="arena-hit ai" onClick={startGame} aria-label="Play against AI" />
+            <button className="arena-hit reward" onClick={() => setShowServers(true)} aria-label={`Daily reward. Current server ${server}. Change server`} />
           </div>
-
-          <nav className="arena-side-nav" aria-label="Game menu">
-            {[
-              { icon: "🛒", label: "SHOP", kind: "shop", onClick: () => { setSkinsTab("SKINS"); setShowSkins(true); } },
-              { icon: "🐍", label: "SKINS", kind: "skins", onClick: () => { setSkinsTab("THEMES"); setShowSkins(true); } },
-              { icon: "▥", label: "STATS", kind: "stats", onClick: () => setShowStatsPanel(true) },
-              { icon: "◎", label: "MISSIONS", kind: "missions", onClick: () => setShowLeaderboard(true) },
-            ].map((item) => (
-              <button key={item.label} className={`arena-side-button ${item.kind}`} onClick={item.onClick}>
-                <span>{item.icon}</span><strong>{item.label}</strong>
-              </button>
-            ))}
-          </nav>
-
-          <div className="arena-main-menu">
-            <h1><span className="arena-crown">♛</span><span>SNAKE</span><strong>ARENA</strong></h1>
-            <div className="arena-play-stack">
-              {[
-                { icon: "◎", title: "PLAY ONLINE", subtitle: "Play against real players", kind: "online", onClick: startGame },
-                { icon: "♟", title: "PLAY WITH FRIENDS", subtitle: "Create or join a room", kind: "friends", onClick: () => setShowCustom(true) },
-                { icon: "♜", title: "PLAY AI", subtitle: "Play against bots", kind: "ai", onClick: startGame },
-              ].map((item) => (
-                <button key={item.title} className={`arena-play ${item.kind}`} onClick={item.onClick}>
-                  <span className="arena-play-icon">{item.icon}</span>
-                  <span><strong>{item.title}</strong><small>{item.subtitle}</small></span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <aside className="arena-daily">
-            <span className="arena-gift">🎁</span>
-            <span><strong>DAILY REWARD</strong><small>{(() => {
-              if (!nowTick) return "--:--:--";
-              const left = 86400 - Math.floor(nowTick / 1000) % 86400;
-              const h = String(Math.floor(left / 3600)).padStart(2, "0");
-              const m = String(Math.floor((left % 3600) / 60)).padStart(2, "0");
-              const s = String(left % 60).padStart(2, "0");
-              return `${h}:${m}:${s}`;
-            })()}</small></span>
-          </aside>
-
-          <button className="arena-server" onClick={() => setShowServers(true)}>🌍 {server.toUpperCase()}</button>
         </main>
 
 
