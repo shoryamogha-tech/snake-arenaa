@@ -1,5 +1,5 @@
 import CustomRoom from "@/components/CustomRoom";
-import homeArena from "@/assets/snake-arena-home-sharp.png.asset.json";
+import homeArena from "@/assets/snake-arena-home-clean.png";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
@@ -2032,10 +2032,10 @@ function Game() {
           <div className="arena-reference-frame">
             <img
               className="arena-home-art"
-              src={homeArena.url}
+              src={homeArena}
               alt="Snake Arena home screen with a green cobra and play menu"
-              width={853}
-              height={602}
+              width={1264}
+              height={848}
             />
             <div className="arena-live-profile" aria-hidden="true">
               <strong>{nickname || "Player_0000"}</strong>
