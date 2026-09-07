@@ -38,7 +38,7 @@ export const getRankedLeaderboard = createServerFn({ method: "GET" }).handler(as
 });
 
 export const getRankedProfile = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => z.object({ playerKey: playerKeySchema }).parse(input))
+  .validator((input: unknown) => z.object({ playerKey: playerKeySchema }).parse(input))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: profile } = await supabaseAdmin
@@ -50,7 +50,7 @@ export const getRankedProfile = createServerFn({ method: "POST" })
   });
 
 export const submitRankedResult = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z.object({
       playerKey: playerKeySchema,
       displayName: z.string().trim().min(1).max(16),
