@@ -159,77 +159,52 @@
 .arena-home {
   position: absolute;
   inset: 0;
+  display: grid;
+  place-items: center;
   overflow: hidden;
-  color: var(--arena-text);
   background: var(--arena-ink);
-  font-family: Arial Black, Arial, sans-serif;
 }
 
-.arena-home-art, .arena-home-shade {
-  position: absolute;
-  inset: 0;
+.arena-reference-frame {
+  position: relative;
+  width: min(100vw, calc(100vh * 1.417));
+  aspect-ratio: 853 / 602;
+  overflow: hidden;
+}
+
+.arena-home-art {
+  display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
-.arena-home-art { object-fit: cover; object-position: center 52%; }
-.arena-home-shade {
-  background: linear-gradient(90deg, oklch(0.06 0.03 270 / 56%) 0%, transparent 24%, transparent 75%, oklch(0.06 0.03 270 / 22%) 100%), linear-gradient(180deg, oklch(0.04 0.03 270 / 42%) 0%, transparent 36%, oklch(0.04 0.03 270 / 18%) 100%);
+.arena-hit,
+.arena-name-input {
+  position: absolute;
+  z-index: 2;
+  border: 0;
+  outline: 0;
+  background: transparent;
 }
 
-.arena-profile { position: absolute; z-index: 2; top: 3.2%; left: 2.4%; display: flex; align-items: center; gap: 10px; }
-.arena-avatar { position: relative; display: grid; place-items: center; width: clamp(42px, 6.2vw, 66px); aspect-ratio: 1; border: 2px solid var(--arena-violet); border-radius: 50%; background: var(--arena-panel); font-size: clamp(22px, 3.4vw, 40px); box-shadow: 0 0 15px color-mix(in oklab, var(--arena-violet) 60%, transparent), inset 0 0 10px color-mix(in oklab, var(--arena-blue) 30%, transparent); }
-.arena-avatar span { position: absolute; top: -28%; font-size: 48%; }
-.arena-profile-copy { width: clamp(92px, 14vw, 142px); }
-.arena-profile-copy input { display: block; width: 100%; border: 0; outline: 0; background: transparent; color: var(--arena-text); font-size: clamp(10px, 1.5vw, 17px); font-weight: 900; }
-.arena-profile-copy input::placeholder { color: color-mix(in oklab, var(--arena-text) 84%, transparent); }
-.arena-profile-copy strong { display: block; font: 700 clamp(8px, 1.05vw, 12px) Arial, sans-serif; margin-top: 2px; }
-.arena-level { margin-top: 4px; height: clamp(4px, .65vw, 7px); overflow: hidden; border-radius: 99px; background: color-mix(in oklab, var(--arena-text) 13%, transparent); }
-.arena-level span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--arena-violet), var(--arena-green)); }
-
-.arena-top-actions { position: absolute; z-index: 3; top: 3.2%; right: 2.2%; display: flex; align-items: center; gap: clamp(8px, 1.4vw, 16px); }
-.arena-coins { display: flex; align-items: center; gap: clamp(5px, 1vw, 10px); font-size: clamp(14px, 2.1vw, 25px); text-shadow: 0 2px 3px var(--arena-ink); }
-.arena-coins > span { display: grid; place-items: center; width: 1.55em; aspect-ratio: 1; border: 3px solid var(--arena-orange); border-radius: 50%; color: var(--arena-orange); background: var(--arena-gold); }
-.arena-coins button { display: grid; place-items: center; width: 1.2em; aspect-ratio: 1; border: 1px solid var(--arena-green); border-radius: 5px; color: var(--arena-text); background: var(--arena-green-dark); line-height: 1; }
-.arena-settings { display: grid; place-items: center; width: clamp(38px, 5.3vw, 56px); aspect-ratio: 1; border: 1px solid color-mix(in oklab, var(--arena-violet) 70%, transparent); border-radius: 8px; color: var(--arena-text); background: var(--arena-panel); font-size: clamp(20px, 2.8vw, 31px); box-shadow: inset 0 0 14px color-mix(in oklab, var(--arena-blue) 18%, transparent); }
-
-.arena-side-nav { position: absolute; z-index: 3; top: 22.5%; left: 2.8%; display: flex; flex-direction: column; gap: clamp(8px, 1.6vh, 15px); }
-.arena-side-button { display: flex; width: clamp(54px, 8vw, 78px); aspect-ratio: .93; flex-direction: column; align-items: center; justify-content: center; border: 2px solid currentColor; border-radius: 11px; background: var(--arena-panel); box-shadow: 0 0 12px currentColor, inset 0 0 14px color-mix(in oklab, currentColor 23%, transparent); }
-.arena-side-button > span { color: var(--arena-text); font-size: clamp(21px, 3.4vw, 37px); line-height: 1; }
-.arena-side-button > strong { margin-top: 7%; color: var(--arena-text); font-size: clamp(8px, 1.25vw, 13px); }
-.arena-side-button.shop { color: var(--arena-violet); }.arena-side-button.skins { color: var(--arena-green); }.arena-side-button.stats { color: var(--arena-blue); }.arena-side-button.missions { color: oklch(0.65 0.23 29); }
-
-.arena-main-menu { position: absolute; z-index: 2; top: 3.4%; left: 50%; width: clamp(285px, 45vw, 460px); height: 90%; transform: translateX(-50%); }
-.arena-main-menu h1 { position: relative; margin: 0; text-align: center; font-weight: 1000; line-height: .83; letter-spacing: 0; animation: arena-float 4s ease-in-out infinite; filter: drop-shadow(0 5px 1px var(--arena-ink)) drop-shadow(0 0 9px color-mix(in oklab, var(--arena-green) 45%, transparent)); }
-.arena-main-menu h1 > span:not(.arena-crown), .arena-main-menu h1 > strong { display: block; -webkit-text-stroke: clamp(1px, .3vw, 3px) var(--arena-ink); }
-.arena-main-menu h1 > span:not(.arena-crown) { color: var(--arena-green); font-size: clamp(41px, 7vw, 73px); }
-.arena-main-menu h1 > strong { color: var(--arena-text); font-size: clamp(37px, 6.1vw, 65px); }
-.arena-crown { position: absolute; top: -24%; left: 49%; color: var(--arena-gold); font-size: clamp(25px, 4vw, 44px); transform: translateX(-50%); -webkit-text-stroke: 1px var(--arena-orange); }
-.arena-play-stack { position: absolute; left: 50%; bottom: 2.8%; display: flex; width: 82%; flex-direction: column; gap: clamp(8px, 1.7vh, 15px); transform: translateX(-50%); }
-.arena-play { display: grid; min-height: clamp(55px, 10.3vh, 82px); grid-template-columns: 21% 1fr; align-items: center; border: 2px solid color-mix(in oklab, var(--arena-text) 58%, transparent); border-radius: 11px; color: var(--arena-text); text-align: left; box-shadow: 0 6px 0 color-mix(in oklab, var(--arena-ink) 75%, transparent), inset 0 2px 0 color-mix(in oklab, var(--arena-text) 35%, transparent), 0 0 18px color-mix(in oklab, currentColor 28%, transparent); text-shadow: 0 2px 2px var(--arena-ink); }
-.arena-play.online { background: linear-gradient(var(--arena-gold), var(--arena-orange)); }.arena-play.friends { background: linear-gradient(var(--arena-blue), var(--arena-blue-dark)); }.arena-play.ai { background: linear-gradient(var(--arena-violet), var(--arena-violet-dark)); }
-.arena-play-icon { text-align: center; font-size: clamp(25px, 4vw, 42px); }
-.arena-play strong, .arena-play small { display: block; }
-.arena-play strong { font-size: clamp(14px, 2.25vw, 25px); line-height: 1.08; }
-.arena-play small { margin-top: 3px; font: 700 clamp(9px, 1.35vw, 14px) Arial, sans-serif; }
-
-.arena-daily { position: absolute; z-index: 3; right: 3.5%; bottom: 4%; display: flex; align-items: center; gap: clamp(7px, 1.1vw, 12px); padding: clamp(7px, 1vw, 11px) clamp(10px, 1.6vw, 18px); border: 1px solid color-mix(in oklab, var(--arena-violet) 70%, transparent); border-radius: 10px; background: var(--arena-panel); box-shadow: inset 0 0 12px color-mix(in oklab, var(--arena-blue) 16%, transparent); }
-.arena-gift { font-size: clamp(25px, 4vw, 43px); }.arena-daily strong, .arena-daily small { display: block; }.arena-daily strong { font-size: clamp(9px, 1.35vw, 14px); }.arena-daily small { margin-top: 2px; font: 700 clamp(9px, 1.2vw, 13px) Arial, sans-serif; }
-.arena-server { position: absolute; z-index: 4; right: 3.5%; bottom: 17%; padding: 6px 10px; border: 1px solid color-mix(in oklab, var(--arena-text) 22%, transparent); border-radius: 7px; color: var(--arena-text); background: var(--arena-panel); font-size: clamp(8px, 1vw, 11px); font-weight: 900; }
-.arena-home button { cursor: pointer; transition: transform .15s ease, filter .15s ease; }.arena-home button:hover { filter: brightness(1.12); }.arena-home button:active { transform: translateY(2px); }
-
-@media (max-aspect-ratio: 1/1) {
-  .arena-home-art { object-position: 54% center; }
-  .arena-main-menu { top: 10%; width: min(62vw, 390px); height: 82%; }
-  .arena-main-menu h1 > span:not(.arena-crown) { font-size: clamp(38px, 9vw, 58px); }
-  .arena-main-menu h1 > strong { font-size: clamp(34px, 8vw, 52px); }
-  .arena-side-nav { top: 25%; left: 2%; }
-  .arena-side-button { width: clamp(48px, 10vw, 64px); }
-  .arena-play-stack { width: 96%; bottom: 4%; }
-  .arena-play { min-height: clamp(53px, 9.5vh, 72px); }
-  .arena-daily { right: 2%; bottom: 2%; }
-  .arena-server { right: 2%; bottom: 14%; }
-}
+.arena-hit { cursor: pointer; }
+.arena-hit:focus-visible { outline: 3px solid var(--arena-text); outline-offset: -3px; border-radius: 8px; }
+.arena-hit.profile { left: 1.7%; top: 2.3%; width: 7%; height: 9%; border-radius: 50%; }
+.arena-name-input { left: 8.4%; top: 2.4%; width: 11.7%; height: 4%; padding: 0; color: transparent; caret-color: var(--arena-text); font-size: clamp(8px, 1.35vw, 16px); font-weight: 900; }
+.arena-name-input:focus { color: var(--arena-text); background: var(--arena-ink); }
+.arena-hit.coins { left: 73.2%; top: 2%; width: 17.8%; height: 7%; }
+.arena-hit.settings { left: 92.6%; top: 2%; width: 5.5%; height: 7%; }
+.arena-hit.shop { left: 2.5%; top: 20.5%; width: 9%; height: 13.2%; }
+.arena-hit.skins { left: 2.5%; top: 34%; width: 9%; height: 13.2%; }
+.arena-hit.stats { left: 2.5%; top: 47.7%; width: 9%; height: 13.2%; }
+.arena-hit.missions { left: 2.5%; top: 61.5%; width: 9%; height: 13.2%; }
+.arena-hit.online { left: 30.3%; top: 47.1%; width: 38.6%; height: 11.9%; }
+.arena-hit.friends { left: 30.3%; top: 60.8%; width: 38.6%; height: 11.5%; }
+.arena-hit.ai { left: 30.3%; top: 73.7%; width: 38.6%; height: 11.4%; }
+.arena-hit.reward { left: 75%; top: 75.3%; width: 22.3%; height: 10.4%; }
 
 @media (prefers-reduced-motion: reduce) {
   .arena-main-menu h1 { animation: none; }
