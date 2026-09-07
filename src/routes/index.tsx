@@ -2030,7 +2030,6 @@ function Game() {
 
           <button className="arena-server" onClick={() => setShowServers(true)}>🌍 {server.toUpperCase()}</button>
         </main>
-        </div>
 
 
       )}
