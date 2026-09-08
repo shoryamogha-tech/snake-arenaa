@@ -10,6 +10,7 @@ import {
   leaveCustomRoom,
 } from "@/lib/customRoom.functions";
 import { playSfx, duckFor } from "@/lib/sfx";
+import { showRewardedAd, isTestAdMode } from "@/lib/adBridge";
 import { addCoins, COINS_PER_KILL } from "@/lib/economy";
 
 // particle palettes mirroring the main game's EFFECTS list
