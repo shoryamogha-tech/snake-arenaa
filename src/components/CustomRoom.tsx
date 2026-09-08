@@ -806,18 +806,7 @@ export default function CustomRoom({
       setRespawning((v) => {
         if (v <= 1) {
           clearInterval(t);
-          const st = stateRef.current;
-          if (st) {
-            st.player = makeSnake(color, glow, name, false);
-            st.cam = { x: st.player.x, y: st.player.y };
-          }
-          scoreRef.current = 0;
-          setScore(0);
-          deadRef.current = false;
-          setDeath(null);
-          sfx("respawn");
-          duckFor(900, (m) => { duckRef.current = m; });
-          logEvent("respawn", `${name} respawned`);
+          revive(false);
           return 0;
         }
         return v - 1;
