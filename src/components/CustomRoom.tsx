@@ -287,6 +287,9 @@ export default function CustomRoom({
         setScore(0);
         setKills(0);
         setDeath(null);
+        setRespawnUsed(false);
+        setSpectating(false);
+        setAdNote("");
         setView("playing");
       }
     }
