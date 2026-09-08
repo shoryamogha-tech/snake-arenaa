@@ -578,6 +578,12 @@ export default function CustomRoom({
           if (!p.alive) break;
         }
 
+        if (!p.alive && Date.now() < invulnUntilRef.current) {
+          // post-respawn shield: shrug off the hit instead of dying
+          p.alive = true;
+          killerRef.current = "the arena wall";
+        }
+
         if (!p.alive) {
           deadRef.current = true;
           sfx("death");
