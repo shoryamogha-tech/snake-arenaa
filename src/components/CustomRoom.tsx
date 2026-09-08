@@ -10,6 +10,7 @@ import {
   leaveCustomRoom,
 } from "@/lib/customRoom.functions";
 import { playSfx, duckFor } from "@/lib/sfx";
+import { showRewardedAd, isTestAdMode } from "@/lib/adBridge";
 import { addCoins, COINS_PER_KILL } from "@/lib/economy";
 
 // particle palettes mirroring the main game's EFFECTS list
@@ -171,6 +172,14 @@ export default function CustomRoom({
   const [kills, setKills] = useState(0);
   const [death, setDeath] = useState<{ killer: string; score: number; kills: number; at: number } | null>(null);
   const [respawning, setRespawning] = useState(0);
+  // rewarded-respawn state (one per match)
+  const [respawnUsed, setRespawnUsed] = useState(false);
+  const [spectating, setSpectating] = useState(false);
+  const [adRunning, setAdRunning] = useState(false);
+  const [adSeconds, setAdSeconds] = useState(0);
+  const [adNote, setAdNote] = useState("");
+  const invulnUntilRef = useRef(0);
+  const [invulnLeft, setInvulnLeft] = useState(0);
 
   const scoreRef = useRef(0);
   const killsRef = useRef(0);
@@ -279,6 +288,9 @@ export default function CustomRoom({
         setScore(0);
         setKills(0);
         setDeath(null);
+        setRespawnUsed(false);
+        setSpectating(false);
+        setAdNote("");
         setView("playing");
       }
     }
@@ -570,6 +582,12 @@ export default function CustomRoom({
           if (!p.alive) break;
         }
 
+        if (!p.alive && Date.now() < invulnUntilRef.current) {
+          // post-respawn shield: shrug off the hit instead of dying
+          p.alive = true;
+          killerRef.current = "the arena wall";
+        }
+
         if (!p.alive) {
           deadRef.current = true;
           sfx("death");
@@ -729,25 +747,70 @@ export default function CustomRoom({
     };
   }, [view, color, glow, name, playerId, logEvent, sfx, avatar, effectId]);
 
-  // death screen -> respawn countdown
+  // shared revive helper: puts the player back in the same room/match
+  const revive = useCallback(
+    (keepProgress: boolean) => {
+      const st = stateRef.current;
+      if (st) {
+        st.player = makeSnake(color, glow, name, false);
+        st.cam = { x: st.player.x, y: st.player.y };
+      }
+      if (!keepProgress) {
+        scoreRef.current = 0;
+        setScore(0);
+      }
+      invulnUntilRef.current = Date.now() + 3000;
+      setInvulnLeft(3);
+      deadRef.current = false;
+      setSpectating(false);
+      setDeath(null);
+      sfx("respawn");
+      duckFor(900, (m) => { duckRef.current = m; });
+      logEvent("respawn", `${name} respawned`);
+    },
+    [color, glow, name, sfx, logEvent],
+  );
+
+  // shield countdown display
+  useEffect(() => {
+    if (invulnLeft <= 0) return;
+    const t = setInterval(() => {
+      const left = Math.ceil((invulnUntilRef.current - Date.now()) / 1000);
+      setInvulnLeft(left > 0 ? left : 0);
+      if (left <= 0) clearInterval(t);
+    }, 250);
+    return () => clearInterval(t);
+  }, [invulnLeft]);
+
+  // rewarded ad -> resume only after the reward is confirmed
+  const watchAdToResume = async () => {
+    if (respawnUsed || adRunning) return;
+    setAdNote(isTestAdMode() ? "Test ad (no native ad SDK detected)…" : "Loading ad…");
+    setAdRunning(true);
+    setAdSeconds(0);
+    const result = await showRewardedAd((s) => setAdSeconds(s));
+    setAdRunning(false);
+    if (result.rewarded) {
+      setRespawnUsed(true);
+      setAdNote("");
+      revive(true); // keep score, kills, room and connection intact
+    } else {
+      setAdNote(
+        result.reason === "closed"
+          ? "Ad closed early — no respawn earned."
+          : "Ad unavailable right now. Try again or play again.",
+      );
+    }
+  };
+
+  // death screen -> respawn countdown (fresh start, score reset)
   const respawn = () => {
     setRespawning(3);
     const t = setInterval(() => {
       setRespawning((v) => {
         if (v <= 1) {
           clearInterval(t);
-          const st = stateRef.current;
-          if (st) {
-            st.player = makeSnake(color, glow, name, false);
-            st.cam = { x: st.player.x, y: st.player.y };
-          }
-          scoreRef.current = 0;
-          setScore(0);
-          deadRef.current = false;
-          setDeath(null);
-          sfx("respawn");
-          duckFor(900, (m) => { duckRef.current = m; });
-          logEvent("respawn", `${name} respawned`);
+          revive(false);
           return 0;
         }
         return v - 1;
@@ -915,7 +978,27 @@ export default function CustomRoom({
           </div>
         )}
 
-        {death && !inCountdown && (
+        {invulnLeft > 0 && !death && (
+          <div className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full bg-cyan-400/20 px-4 py-1 text-xs font-black text-cyan-100 ring-1 ring-cyan-300/50">
+            SHIELDED {invulnLeft}s
+          </div>
+        )}
+
+        {death && spectating && !inCountdown && (
+          <div className="absolute inset-x-0 bottom-4 z-30 flex justify-center gap-2">
+            <span className="rounded-full bg-black/60 px-4 py-2 text-xs font-black text-white/80 ring-1 ring-white/20">
+              👁 SPECTATING
+            </span>
+            <button
+              onClick={() => setSpectating(false)}
+              className="rounded-full bg-white/15 px-4 py-2 text-xs font-black text-white ring-1 ring-white/25"
+            >
+              BACK TO OPTIONS
+            </button>
+          </div>
+        )}
+
+        {death && !spectating && !inCountdown && (
           <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/75 p-6 backdrop-blur">
             <h2 className="text-4xl font-black text-red-400">ELIMINATED</h2>
             <p className="text-white/80">Killed by <span className="font-black text-white">{death.killer}</span></p>
@@ -929,19 +1012,46 @@ export default function CustomRoom({
                 <div className="text-xl font-black text-red-300">{death.kills}</div>
               </div>
             </div>
-            {respawning > 0 ? (
+            {adRunning ? (
+              <div className="mt-2 flex flex-col items-center gap-1">
+                <div className="text-lg font-black text-white/85">
+                  {adSeconds > 0 ? `Ad playing… ${adSeconds}s` : "Ad playing…"}
+                </div>
+                <div className="text-[11px] text-white/50">You resume only after the ad rewards you</div>
+              </div>
+            ) : respawning > 0 ? (
               <div className="mt-2 text-lg font-black text-white/80">Respawning in {respawning}…</div>
-            ) : now - death.at < 4000 ? (
-              <div className="mt-2 text-sm text-white/60">Respawn available in {Math.ceil((4000 - (now - death.at)) / 1000)}s</div>
             ) : (
-              <button
-                onClick={respawn}
-                className="mt-2 rounded-full bg-green-500 px-10 py-3 font-black text-white shadow-[0_5px_0_#166534] active:translate-y-1"
-              >
-                ⟳ RESPAWN
-              </button>
+              <div className="mt-2 flex flex-col items-center gap-2">
+                <button
+                  onClick={watchAdToResume}
+                  disabled={respawnUsed}
+                  className={`rounded-full px-10 py-3 font-black text-white shadow-[0_5px_0_#166534] active:translate-y-1 ${
+                    respawnUsed ? "cursor-not-allowed bg-white/15 shadow-none" : "bg-green-500"
+                  }`}
+                >
+                  {respawnUsed ? "RESPAWN USED" : "▶ WATCH AD TO RESUME"}
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setSpectating(true)}
+                    className="rounded-full bg-white/10 px-6 py-2 text-sm font-black text-white ring-1 ring-white/25"
+                  >
+                    👁 SPECTATE
+                  </button>
+                  <button
+                    onClick={respawn}
+                    className="rounded-full bg-white/10 px-6 py-2 text-sm font-black text-white ring-1 ring-white/25"
+                  >
+                    ⟳ PLAY AGAIN
+                  </button>
+                </div>
+              </div>
             )}
-            <p className="text-[11px] text-white/50">Respawning resets your score to 0</p>
+            {adNote && <p className="text-[11px] text-yellow-200/80">{adNote}</p>}
+            <p className="text-[11px] text-white/50">
+              Ad respawn keeps your score, kills and room • Play again resets your score to 0
+            </p>
           </div>
         )}
       </div>
