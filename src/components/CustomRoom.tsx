@@ -988,19 +988,46 @@ export default function CustomRoom({
                 <div className="text-xl font-black text-red-300">{death.kills}</div>
               </div>
             </div>
-            {respawning > 0 ? (
+            {adRunning ? (
+              <div className="mt-2 flex flex-col items-center gap-1">
+                <div className="text-lg font-black text-white/85">
+                  {adSeconds > 0 ? `Ad playing… ${adSeconds}s` : "Ad playing…"}
+                </div>
+                <div className="text-[11px] text-white/50">You resume only after the ad rewards you</div>
+              </div>
+            ) : respawning > 0 ? (
               <div className="mt-2 text-lg font-black text-white/80">Respawning in {respawning}…</div>
-            ) : now - death.at < 4000 ? (
-              <div className="mt-2 text-sm text-white/60">Respawn available in {Math.ceil((4000 - (now - death.at)) / 1000)}s</div>
             ) : (
-              <button
-                onClick={respawn}
-                className="mt-2 rounded-full bg-green-500 px-10 py-3 font-black text-white shadow-[0_5px_0_#166534] active:translate-y-1"
-              >
-                ⟳ RESPAWN
-              </button>
+              <div className="mt-2 flex flex-col items-center gap-2">
+                <button
+                  onClick={watchAdToResume}
+                  disabled={respawnUsed}
+                  className={`rounded-full px-10 py-3 font-black text-white shadow-[0_5px_0_#166534] active:translate-y-1 ${
+                    respawnUsed ? "cursor-not-allowed bg-white/15 shadow-none" : "bg-green-500"
+                  }`}
+                >
+                  {respawnUsed ? "RESPAWN USED" : "▶ WATCH AD TO RESUME"}
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setSpectating(true)}
+                    className="rounded-full bg-white/10 px-6 py-2 text-sm font-black text-white ring-1 ring-white/25"
+                  >
+                    👁 SPECTATE
+                  </button>
+                  <button
+                    onClick={respawn}
+                    className="rounded-full bg-white/10 px-6 py-2 text-sm font-black text-white ring-1 ring-white/25"
+                  >
+                    ⟳ PLAY AGAIN
+                  </button>
+                </div>
+              </div>
             )}
-            <p className="text-[11px] text-white/50">Respawning resets your score to 0</p>
+            {adNote && <p className="text-[11px] text-yellow-200/80">{adNote}</p>}
+            <p className="text-[11px] text-white/50">
+              Ad respawn keeps your score, kills and room • Play again resets your score to 0
+            </p>
           </div>
         )}
       </div>
