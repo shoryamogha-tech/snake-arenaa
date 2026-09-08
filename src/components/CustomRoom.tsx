@@ -743,7 +743,63 @@ export default function CustomRoom({
     };
   }, [view, color, glow, name, playerId, logEvent, sfx, avatar, effectId]);
 
-  // death screen -> respawn countdown
+  // shared revive helper: puts the player back in the same room/match
+  const revive = useCallback(
+    (keepProgress: boolean) => {
+      const st = stateRef.current;
+      if (st) {
+        st.player = makeSnake(color, glow, name, false);
+        st.cam = { x: st.player.x, y: st.player.y };
+      }
+      if (!keepProgress) {
+        scoreRef.current = 0;
+        setScore(0);
+      }
+      invulnUntilRef.current = Date.now() + 3000;
+      setInvulnLeft(3);
+      deadRef.current = false;
+      setSpectating(false);
+      setDeath(null);
+      sfx("respawn");
+      duckFor(900, (m) => { duckRef.current = m; });
+      logEvent("respawn", `${name} respawned`);
+    },
+    [color, glow, name, sfx, logEvent],
+  );
+
+  // shield countdown display
+  useEffect(() => {
+    if (invulnLeft <= 0) return;
+    const t = setInterval(() => {
+      const left = Math.ceil((invulnUntilRef.current - Date.now()) / 1000);
+      setInvulnLeft(left > 0 ? left : 0);
+      if (left <= 0) clearInterval(t);
+    }, 250);
+    return () => clearInterval(t);
+  }, [invulnLeft]);
+
+  // rewarded ad -> resume only after the reward is confirmed
+  const watchAdToResume = async () => {
+    if (respawnUsed || adRunning) return;
+    setAdNote(isTestAdMode() ? "Test ad (no native ad SDK detected)…" : "Loading ad…");
+    setAdRunning(true);
+    setAdSeconds(0);
+    const result = await showRewardedAd((s) => setAdSeconds(s));
+    setAdRunning(false);
+    if (result.rewarded) {
+      setRespawnUsed(true);
+      setAdNote("");
+      revive(true); // keep score, kills, room and connection intact
+    } else {
+      setAdNote(
+        result.reason === "closed"
+          ? "Ad closed early — no respawn earned."
+          : "Ad unavailable right now. Try again or play again.",
+      );
+    }
+  };
+
+  // death screen -> respawn countdown (fresh start, score reset)
   const respawn = () => {
     setRespawning(3);
     const t = setInterval(() => {
