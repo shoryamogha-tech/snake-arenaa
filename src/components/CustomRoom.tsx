@@ -978,7 +978,27 @@ export default function CustomRoom({
           </div>
         )}
 
-        {death && !inCountdown && (
+        {invulnLeft > 0 && !death && (
+          <div className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full bg-cyan-400/20 px-4 py-1 text-xs font-black text-cyan-100 ring-1 ring-cyan-300/50">
+            SHIELDED {invulnLeft}s
+          </div>
+        )}
+
+        {death && spectating && !inCountdown && (
+          <div className="absolute inset-x-0 bottom-4 z-30 flex justify-center gap-2">
+            <span className="rounded-full bg-black/60 px-4 py-2 text-xs font-black text-white/80 ring-1 ring-white/20">
+              👁 SPECTATING
+            </span>
+            <button
+              onClick={() => setSpectating(false)}
+              className="rounded-full bg-white/15 px-4 py-2 text-xs font-black text-white ring-1 ring-white/25"
+            >
+              BACK TO OPTIONS
+            </button>
+          </div>
+        )}
+
+        {death && !spectating && !inCountdown && (
           <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/75 p-6 backdrop-blur">
             <h2 className="text-4xl font-black text-red-400">ELIMINATED</h2>
             <p className="text-white/80">Killed by <span className="font-black text-white">{death.killer}</span></p>
