@@ -171,6 +171,14 @@ export default function CustomRoom({
   const [kills, setKills] = useState(0);
   const [death, setDeath] = useState<{ killer: string; score: number; kills: number; at: number } | null>(null);
   const [respawning, setRespawning] = useState(0);
+  // rewarded-respawn state (one per match)
+  const [respawnUsed, setRespawnUsed] = useState(false);
+  const [spectating, setSpectating] = useState(false);
+  const [adRunning, setAdRunning] = useState(false);
+  const [adSeconds, setAdSeconds] = useState(0);
+  const [adNote, setAdNote] = useState("");
+  const invulnUntilRef = useRef(0);
+  const [invulnLeft, setInvulnLeft] = useState(0);
 
   const scoreRef = useRef(0);
   const killsRef = useRef(0);
