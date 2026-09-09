@@ -8,6 +8,7 @@
 - [x] Rewarded respawn: watch-ad / spectate / play-again after elimination, one respawn per match, 3s shield, Android ad bridge + test mode
 
 ## Professional upgrade (staged)
+- [x] Rebuild the homepage in the supplied portrait arcade style, with animated scenery and universal pop/sound button feedback
 - [ ] Stage 1 — Progression core: gems, XP/level curve, rank tiers (Bronze III to Ruby I + Ace), rank points algorithm, season fields, new players start at zero
 - [ ] Stage 2 — Player identity: permanent Player ID (XXXX-XXXX-XX) with copy + search, profile screen with stats and achievements, edit name/avatar, log out, delete account
 - [ ] Stage 3 — Onboarding: welcome, username, avatar, controls explainer, short tutorial match
