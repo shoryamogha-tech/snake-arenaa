@@ -1,5 +1,6 @@
 import CustomRoom from "@/components/CustomRoom";
-import homeArena from "@/assets/snake-arena-home-clean.png";
+import portraitArena from "@/assets/portrait-arena-bg.jpg";
+import portraitLogo from "@/assets/snake-arena-portrait-logo.png";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
@@ -496,7 +497,7 @@ function Game() {
   const playSfxRef = useRef(playSfx);
   playSfxRef.current = playSfx;
 
-  // UI click feedback: any button anywhere in the app gets a soft tick
+  // UI click feedback: every control gets a soft tick and a tactile visual pop.
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
@@ -504,6 +505,10 @@ function Game() {
       const el = target.closest("button, [role='button'], a[href]") as HTMLElement | null;
       if (!el || (el as HTMLButtonElement).disabled) return;
       playSfxRef.current("click");
+      el.classList.remove("ui-pop");
+      void el.offsetWidth;
+      el.classList.add("ui-pop");
+      window.setTimeout(() => el.classList.remove("ui-pop"), 260);
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
@@ -2029,44 +2034,85 @@ function Game() {
       {/* Home screen */}
       {!started && !showSkins && !showCustom && (
         <main className="arena-home">
-          <div className="arena-reference-frame">
-            <img
-              className="arena-home-art"
-              src={homeArena}
-              alt="Snake Arena home screen with a green cobra and play menu"
-              width={1264}
-              height={848}
-            />
-            <div className="arena-live-profile" aria-hidden="true">
-              <strong>{nickname || "Player_0000"}</strong>
-              <span>Lv. {Math.floor(xp / 1000)}</span>
-              <i><b style={{ width: `${xp % 1000 / 10}%` }} /></i>
+          <img
+            className="arena-portrait-bg"
+            src={portraitArena}
+            alt=""
+            width={1024}
+            height={1792}
+            aria-hidden="true"
+          />
+          <div className="arena-light-sweep" aria-hidden="true" />
+          <div className="arena-sparkles" aria-hidden="true"><i /><i /><i /><i /><i /></div>
+
+          <section className="portrait-home-shell" aria-label="Snake Arena main menu">
+            <header className="portrait-home-topbar">
+              <button className="portrait-icon-action" onClick={() => setShowSettings(true)} aria-label="Settings">
+                <span aria-hidden="true">⚙</span>
+                <strong>SETTINGS</strong>
+              </button>
+              <button className="portrait-coin-action" onClick={() => { setSkinsTab("SKINS"); setShowSkins(true); }} aria-label={`Open shop. ${coins} coins`}>
+                <span aria-hidden="true">$</span>
+                <strong>{coins.toLocaleString()}</strong>
+              </button>
+            </header>
+
+            <div className="portrait-logo-wrap">
+              <img className="portrait-logo" src={portraitLogo} alt="Snake Arena" width={1200} height={608} />
             </div>
-            <div className="arena-live-coins" aria-hidden="true">{coins.toLocaleString()}</div>
-            <div className="arena-mode-detail"><span>●</span> {rankStatus} · {server.toUpperCase()}</div>
-            <button className="arena-hit profile" onClick={() => { setSkinsTab("AVATARS"); setShowSkins(true); }} aria-label="Choose avatar" />
-            <input
-              className="arena-name-input"
-              aria-label="Player name"
-              value={nickname}
-              onChange={(e) => {
-                setNickname(e.target.value);
-                try { localStorage.setItem("slitherNick", e.target.value); } catch { /* ignore */ }
-              }}
-              maxLength={16}
-            />
-            <button className="arena-hit coins" onClick={() => { setSkinsTab("SKINS"); setShowSkins(true); }} aria-label={`Open shop. ${coins} coins`} />
-            <button className="arena-hit settings" onClick={() => setShowSettings(true)} aria-label="Settings" />
-            <button className="arena-hit shop" onClick={() => { setSkinsTab("SKINS"); setShowSkins(true); }} aria-label="Shop" />
-            <button className="arena-hit skins" onClick={() => { setSkinsTab("THEMES"); setShowSkins(true); }} aria-label="Skins" />
-            <button className="arena-hit stats" onClick={() => setShowStatsPanel(true)} aria-label="Stats" />
-            <button className="arena-hit missions" onClick={() => setShowLeaderboard(true)} aria-label="Missions and leaderboard" />
-            <button className="arena-hit online" onClick={startGame} aria-label="Play online" />
-            <button className="arena-hit friends" onClick={() => setShowCustom(true)} aria-label="Play with friends" />
-            <button className="arena-hit ai" onClick={startGame} aria-label="Play against AI" />
-            <button className="arena-hit reward" onClick={() => setShowServers(true)} aria-label={`Daily reward. Current server ${server}. Change server`} />
+
+            <nav className="portrait-play-stack" aria-label="Play modes">
+              <button className="portrait-play-button online" onClick={startGame}>
+                <span aria-hidden="true">ϟ</span><strong>PLAY ONLINE</strong>
+              </button>
+              <button className="portrait-play-button offline" onClick={startGame}>
+                <span aria-hidden="true">🎮</span><strong>PLAY OFFLINE</strong>
+              </button>
+              <button className="portrait-play-button custom" onClick={() => setShowCustom(true)}>
+                <span aria-hidden="true">⚙</span><strong>CUSTOM MATCH</strong>
+              </button>
+            </nav>
+
+            <div className="portrait-side-actions">
+              <button className="portrait-side-button shop" onClick={() => { setSkinsTab("SKINS"); setShowSkins(true); }}>
+                <span aria-hidden="true">🛒</span><strong>SHOP</strong>
+              </button>
+              <button className="portrait-side-button stats" onClick={() => setShowStatsPanel(true)}>
+                <span aria-hidden="true">▥</span><strong>STATS</strong>
+              </button>
+            </div>
+
+            <footer className="portrait-player-area">
+              <button className="portrait-best" onClick={() => setShowLeaderboard(true)} aria-label={`Best score ${stats.best}. Open leaderboard`}>
+                BEST: {stats.best.toLocaleString()}
+              </button>
+              <div className="portrait-profile">
+                <button className="portrait-avatar" onClick={() => { setSkinsTab("AVATARS"); setShowSkins(true); }} aria-label="Choose avatar">
+                  {AVATARS.find((a) => a.id === avatarId)?.emoji || "🐍"}
+                </button>
+                <label className="portrait-player-copy">
+                  <span>PLAYER NAME</span>
+                  <input
+                    aria-label="Player name"
+                    value={nickname}
+                    placeholder="Player_0000"
+                    maxLength={16}
+                    onChange={(e) => {
+                      setNickname(e.target.value);
+                      try { localStorage.setItem("slitherNick", e.target.value); } catch { /* ignore */ }
+                    }}
+                  />
+                </label>
+                <button className="portrait-server" onClick={() => setShowServers(true)} aria-label={`Server ${server}`}>
+                  <span>●</span>{server}
+                </button>
+              </div>
+            </footer>
+          </section>
+          {/* Legacy artwork hit-map retained nowhere; all actions above are real controls. */}
+          <div className="arena-reference-frame" aria-hidden="true">
+            {/* Kept empty so older installed versions transition cleanly after an update. */}
           </div>
-          <div className="arena-rotate" role="status"><span>↻</span><strong>ROTATE YOUR PHONE</strong><small>Snake Arena is built for landscape play</small></div>
         </main>
 
 
