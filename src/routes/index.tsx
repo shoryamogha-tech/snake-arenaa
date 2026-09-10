@@ -2042,6 +2042,10 @@ function Game() {
             height={1792}
             aria-hidden="true"
           />
+          <div className="arena-energy-rings" aria-hidden="true"><i /><i /><i /></div>
+          <div className="arena-rise-particles" aria-hidden="true">
+            <i /><i /><i /><i /><i /><i /><i /><i />
+          </div>
           <div className="arena-light-sweep" aria-hidden="true" />
           <div className="arena-sparkles" aria-hidden="true"><i /><i /><i /><i /><i /></div>
 
@@ -2058,7 +2062,9 @@ function Game() {
             </header>
 
             <div className="portrait-logo-wrap">
-              <img className="portrait-logo" src={portraitLogo} alt="Snake Arena" width={1200} height={608} />
+              <div className="portrait-logo-glow">
+                <img className="portrait-logo" src={portraitLogo} alt="Snake Arena" width={1200} height={608} />
+              </div>
             </div>
 
             <nav className="portrait-play-stack" aria-label="Play modes">
