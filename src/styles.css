@@ -179,9 +179,20 @@
 
 @keyframes control-pop {
   0% { transform: scale(1); }
-  42% { transform: scale(.91); }
-  72% { transform: scale(1.07); }
+  38% { transform: scale(.88); }
+  70% { transform: scale(1.09); }
   100% { transform: scale(1); }
+}
+
+@keyframes menu-pop-in {
+  0% { opacity: 0; transform: translateY(12px) scale(.82); }
+  66% { opacity: 1; transform: translateY(-2px) scale(1.045); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes online-ready {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.14) saturate(1.1); }
 }
 
 :root {
@@ -305,7 +316,7 @@
 .portrait-coin-action span { display: grid; width: 54px; aspect-ratio: 1; place-items: center; border: 5px solid var(--arena-cream); border-radius: 50%; color: var(--arena-cream); background: linear-gradient(var(--arena-gold), var(--arena-orange)); box-shadow: inset 0 0 0 3px var(--arena-orange), 0 0 16px var(--arena-gold); font-size: 32px; font-weight: 900; }
 
 .portrait-logo-wrap { display: grid; min-height: 0; place-items: center; perspective: 800px; }
-.portrait-logo-glow { position: relative; display: grid; width: min(94%, 470px); max-height: 100%; place-items: center; }
+.portrait-logo-glow { position: relative; display: grid; width: min(82%, 410px); max-height: 100%; place-items: center; }
 .portrait-logo-glow::before { position: absolute; z-index: -1; width: 76%; height: 58%; border-radius: 50%; content: ""; background: color-mix(in oklab, var(--arena-cyan) 44%, transparent); filter: blur(25px); animation: logo-aura 3.2s ease-in-out infinite; }
 .portrait-logo { width: 100%; height: auto; max-height: 100%; object-fit: contain; transform-origin: 50% 55%; filter: drop-shadow(0 10px 9px color-mix(in oklab, var(--arena-navy) 58%, transparent)); animation: logo-hover 4.5s ease-in-out infinite; }
 
@@ -317,6 +328,10 @@
 .portrait-play-button.online { background: linear-gradient(var(--arena-cyan), var(--arena-blue)); }
 .portrait-play-button.offline { background: linear-gradient(color-mix(in oklab, var(--arena-pink) 70%, var(--arena-text)), var(--arena-violet)); }
 .portrait-play-button.custom { background: linear-gradient(var(--arena-gold), var(--arena-orange)); }
+.portrait-play-button { animation: menu-pop-in .48s cubic-bezier(.2, .85, .25, 1.15) both; }
+.portrait-play-button.online { animation: menu-pop-in .48s cubic-bezier(.2, .85, .25, 1.15) both, online-ready 2.8s ease-in-out .8s infinite; }
+.portrait-play-button.offline { animation-delay: .09s; }
+.portrait-play-button.custom { animation-delay: .18s; }
 
 .portrait-side-actions { align-self: center; display: grid; gap: 9px; width: min(46%, 230px); margin-left: calc(max(16px, (100vw - 560px) / 2) * -1); }
 .portrait-side-button { display: grid; grid-template-columns: 42px 1fr; align-items: center; min-height: 54px; padding: 0 18px 0 max(18px, env(safe-area-inset-left)); border: 3px solid var(--arena-text); border-left: 0; border-radius: 0 25px 25px 0; color: var(--arena-text); box-shadow: inset 0 0 0 3px color-mix(in oklab, var(--arena-navy) 55%, transparent), 0 4px 0 var(--arena-navy), 0 0 13px currentColor; text-shadow: 0 3px 0 var(--arena-navy); }
@@ -421,16 +436,17 @@
 }
 .arena-mode-detail span { color: var(--arena-green); }
 @media (max-height: 700px) {
-  .portrait-home-shell { grid-template-rows: auto minmax(80px, .55fr) auto .8fr auto; padding-block: 8px; }
-  .portrait-icon-action span, .portrait-coin-action span { width: 43px; font-size: 27px; }
+  .portrait-home-shell { grid-template-rows: auto minmax(54px, .42fr) auto .55fr auto; padding-block: 6px; }
+  .portrait-logo-glow { width: min(68%, 320px); }
+  .portrait-icon-action span, .portrait-coin-action span { width: 39px; border-width: 3px; font-size: 24px; }
   .portrait-icon-action strong, .portrait-coin-action strong { font-size: 11px; }
-  .portrait-play-stack { gap: 6px; }
-  .portrait-play-button { min-height: 50px; border-width: 3px; }
-  .portrait-play-button strong { font-size: clamp(19px, 5.4vw, 27px); }
-  .portrait-side-actions { gap: 6px; }
-  .portrait-side-button { min-height: 43px; }
-  .portrait-profile { min-height: 58px; padding-block: 5px; }
-  .portrait-avatar { width: 42px; }
+  .portrait-play-stack { gap: 5px; }
+  .portrait-play-button { min-height: 47px; border-width: 3px; }
+  .portrait-play-button strong { font-size: clamp(18px, 5.2vw, 25px); }
+  .portrait-side-actions { gap: 5px; }
+  .portrait-side-button { min-height: 39px; }
+  .portrait-profile { min-height: 52px; padding-block: 4px; }
+  .portrait-avatar { width: 39px; }
 }
 
 @media (orientation: landscape) and (max-height: 700px) {
@@ -445,7 +461,7 @@
 @media (prefers-reduced-motion: reduce) {
   .arena-main-menu h1 { animation: none; }
   .arena-home button { transition: none; }
-  .portrait-logo, .portrait-logo-glow::before, .arena-light-sweep, .arena-sparkles i, .arena-energy-rings i, .arena-rise-particles i { animation: none; }
+  .portrait-logo, .portrait-logo-glow::before, .portrait-play-button, .arena-light-sweep, .arena-sparkles i, .arena-energy-rings i, .arena-rise-particles i { animation: none; }
 }
 
 @layer base {
