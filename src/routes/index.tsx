@@ -78,9 +78,10 @@ const TURN_RATE = 0.12;
 const SEG_SPACING = 6;
 const START_LEN = 30;
 const POWER_DURATION = 8000;
-const GAME_VIEW_SCALE = 1.3;
-const FOOD_DENSITY_MULTIPLIER = 1.75;
-const BOT_COUNT_MULTIPLIER = 1.5;
+const GAME_VIEW_SCALE = 1.4;
+const FOOD_DENSITY_MULTIPLIER = 2;
+const BOT_COUNT_MULTIPLIER = 1.875;
+const START_SNAKE_SIZE = 11;
 
 // Realistic-looking player names from around the world
 const WORLD_PLAYERS: { name: string; flag: string }[] = [
@@ -352,7 +353,7 @@ function makeSnake(mapSize: number, isPlayer: boolean, colors?: [string, string]
     speed: BASE_SPEED,
     color: c,
     glow: g,
-    size: 8,
+    size: START_SNAKE_SIZE,
     length: START_LEN,
     boosting: false,
     alive: true,
@@ -804,12 +805,12 @@ function Game() {
       let d = s.targetAngle - s.angle;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
-      // Bots are 60% noobier: slower turning + slower speed
-      const turn = s.isPlayer ? TURN_RATE : TURN_RATE * 0.4;
+      // Bots stay approachable, but react cleanly enough to feel intentional.
+      const turn = s.isPlayer ? TURN_RATE : TURN_RATE * 0.58;
       s.angle += Math.max(-turn, Math.min(turn, d));
 
       const speedMult = s.powers.speed ? 1.35 : 1;
-      const botSlow = s.isPlayer ? 1 : 0.72;
+      const botSlow = s.isPlayer ? 1 : 0.82;
       s.speed = (s.boosting && s.length > START_LEN ? BOOST_SPEED : BASE_SPEED) * speedMult * botSlow;
 
 
@@ -868,9 +869,9 @@ function Game() {
       s.ai.boostCd -= dt;
       const head = s.segments[0];
 
-      // 1. Threat avoidance: noob bots barely notice threats
+      // 1. Threat avoidance: scan nearby bodies and choose a safer line.
       let avoidX = 0, avoidY = 0, danger = 0;
-      const senseR = 90 + s.size * 2; // was 180 + size*4
+      const senseR = 150 + s.size * 3;
       for (const other of [player, ...enemies]) {
         if (other === s || !other.alive) continue;
         for (let i = 0; i < other.segments.length; i += 6) {
@@ -887,28 +888,26 @@ function Game() {
         }
       }
 
-      // 2. Food: shorter sight, occasionally miss
+      // 2. Food: value-aware targeting without perfect omniscience.
       let best: Food | null = null;
       let bestScore = 0;
       for (const f of food) {
         const dx = f.x - head.x;
         const dy = f.y - head.y;
         const d = dx * dx + dy * dy;
-        if (d > 260 * 260) continue;
+        if (d > 390 * 390) continue;
         const score = f.value / (d + 100);
         if (score > bestScore) { bestScore = score; best = f; }
       }
 
-      if (danger > 0.0006) {
-        // add wobble so avoidance is imprecise
-        s.targetAngle = Math.atan2(avoidY, avoidX) + rand(-0.4, 0.4);
-        // rarely boost
-        if (s.length > START_LEN + 25 && s.ai.boostCd <= 0 && Math.random() < 0.15) {
+      if (danger > 0.00035) {
+        s.targetAngle = Math.atan2(avoidY, avoidX) + rand(-0.2, 0.2);
+        if (s.length > START_LEN + 20 && s.ai.boostCd <= 0 && Math.random() < 0.28) {
           s.boosting = true;
           s.ai.boostCd = 2500;
         }
-      } else if (best && Math.random() > 0.25) {
-        s.targetAngle = Math.atan2(best.y - head.y, best.x - head.x) + rand(-0.25, 0.25);
+      } else if (best && Math.random() > 0.12) {
+        s.targetAngle = Math.atan2(best.y - head.y, best.x - head.x) + rand(-0.12, 0.12);
         s.boosting = false;
       } else if (s.ai.changeIn <= 0) {
         s.targetAngle = rand(-Math.PI, Math.PI);
@@ -920,8 +919,9 @@ function Game() {
       {
         const dx = head.x - cxWorld, dy = head.y - cyWorld;
         const d = Math.hypot(dx, dy);
-        if (d > arenaR - 200) {
+        if (d > arenaR - 300) {
           s.targetAngle = Math.atan2(-dy, -dx);
+          if (s.length > START_LEN + 15 && s.ai.boostCd <= 0) s.boosting = true;
         }
       }
 
@@ -942,7 +942,7 @@ function Game() {
         const d2 = dx * dx + dy * dy;
         if (d2 < range * range) {
           s.length += f.value;
-          s.size = Math.min(22, 8 + s.length / 40);
+          s.size = Math.min(28, START_SNAKE_SIZE + s.length / 48);
           if (s.isPlayer) playSfxRef.current(f.value >= 8 ? "bigEat" : "eat");
           food.splice(i, 1);
         } else if (magnetR && d2 < magnetR * magnetR) {
@@ -1250,11 +1250,24 @@ function Game() {
       ctx.clip();
 
       // translucent background
-      ctx.fillStyle = "rgba(10,25,15,0.42)";
+      ctx.fillStyle = "rgba(4,18,15,0.68)";
       ctx.fillRect(mmCx - mmR, mmCy - mmR, mmSize, mmSize);
 
       const mmX = mmCx - mmR;
       const mmY = mmCy - mmR;
+
+      // tactical range rings and crosshair
+      ctx.strokeStyle = "rgba(125,255,188,0.16)";
+      ctx.lineWidth = 1;
+      for (const ring of [0.33, 0.66]) {
+        ctx.beginPath();
+        ctx.arc(mmCx, mmCy, mmR * ring, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(mmCx - mmR, mmCy); ctx.lineTo(mmCx + mmR, mmCy);
+      ctx.moveTo(mmCx, mmCy - mmR); ctx.lineTo(mmCx, mmCy + mmR);
+      ctx.stroke();
 
       // rush heatmap
       const bins = 14;
@@ -1279,8 +1292,10 @@ function Game() {
           const t = v / maxDen;
           const r = Math.round(255 * Math.min(1, t * 1.8));
           const g = Math.round(220 * (1 - Math.min(1, Math.max(0, t - 0.2) * 1.4)));
-          ctx.fillStyle = `rgba(${r},${g},60,${0.18 + t * 0.55})`;
-          ctx.fillRect(mmX + gx * cellW, mmY + gy * cellW, cellW + 0.5, cellW + 0.5);
+          ctx.fillStyle = `rgba(${r},${g},60,${0.14 + t * 0.48})`;
+          ctx.beginPath();
+          ctx.arc(mmX + (gx + 0.5) * cellW, mmY + (gy + 0.5) * cellW, cellW * (0.3 + t * 0.5), 0, Math.PI * 2);
+          ctx.fill();
         }
       }
 
@@ -1354,6 +1369,12 @@ function Game() {
       ctx.strokeStyle = "rgba(0,0,0,0.35)";
       ctx.lineWidth = 1;
       ctx.stroke();
+
+      ctx.fillStyle = "rgba(220,255,232,0.75)";
+      ctx.font = "bold 8px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("N", mmCx, mmCy - mmR + 8);
 
       setScore(st.player.length - START_LEN);
       uiTick += dt;
@@ -1543,29 +1564,32 @@ function Game() {
 
       {started && !dead && (
         <>
-          {/* Top players board — top-right, small, transparent */}
-          <div className="pointer-events-none absolute right-2 top-2 max-w-[52vw] rounded-xl bg-black/25 px-2 py-1.5 text-[9px] shadow-md ring-1 ring-white/10 backdrop-blur-md sm:right-3 sm:top-3 sm:max-w-none sm:px-3 sm:py-2 sm:text-[10px]">
-            <div className="mb-1 flex items-center justify-between gap-2 text-[8px] font-black tracking-widest text-white/80 sm:gap-3 sm:text-[9px]">
-              <span>🌍 {server.toUpperCase()}</span>
+          {/* Advanced live leaderboard — compact enough for phone gameplay. */}
+          <div className="pointer-events-none absolute right-2 top-2 min-w-[148px] max-w-[52vw] overflow-hidden rounded-xl bg-black/45 text-[9px] shadow-xl ring-1 ring-emerald-300/20 backdrop-blur-md sm:right-3 sm:top-3 sm:min-w-[180px] sm:max-w-none sm:text-[10px]">
+            <div className="flex items-center justify-between bg-emerald-950/55 px-2 py-1.5 sm:px-3">
+              <span className="font-black tracking-wider text-white">TOP PLAYERS</span>
               <span className="text-green-300">● LIVE</span>
             </div>
-            <div className="space-y-0.5 font-mono">
+            <div className="flex items-center px-2 py-1 text-[7px] font-bold tracking-widest text-white/45 sm:px-3 sm:text-[8px]">
+              <span className="w-5">#</span><span className="flex-1">PLAYER</span><span>SCORE</span>
+            </div>
+            <div className="space-y-0.5 px-2 font-mono sm:px-3">
               {topPlayers.slice(0, 8).map((p, i) => (
                 <div
                   key={p.name + i}
                   className={`items-center gap-1.5 ${i >= 5 ? "hidden sm:flex" : "flex"}`}
                 >
-                  <span className="w-4 text-yellow-300/90">#{i + 1}</span>
+                  <span className="w-4 text-yellow-300/90">{i < 3 ? ["①", "②", "③"][i] : i + 1}</span>
                   <span>{p.flag}</span>
                   <span className="w-12 truncate font-bold sm:w-16" style={{ color: p.color }}>{p.name}</span>
                   <span className="ml-auto tabular-nums text-white/85">{p.score}</span>
                 </div>
               ))}
             </div>
-            <div className="mt-1 border-t border-white/10 pt-1 font-mono">
+            <div className="mt-1 border-t border-emerald-300/15 bg-emerald-400/10 px-2 py-1.5 font-mono sm:px-3">
               <div className="flex items-center gap-2">
-                <span className="w-5 text-white/60">YOU</span>
-                <span className="ml-auto tabular-nums font-bold text-green-300">{score}</span>
+                <span className="text-emerald-200">YOU · {server.toUpperCase()}</span>
+                <span className="ml-auto tabular-nums font-black text-yellow-300">{score.toLocaleString()}</span>
               </div>
             </div>
           </div>
