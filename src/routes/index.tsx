@@ -78,6 +78,9 @@ const TURN_RATE = 0.12;
 const SEG_SPACING = 6;
 const START_LEN = 30;
 const POWER_DURATION = 8000;
+const GAME_VIEW_SCALE = 1.3;
+const FOOD_DENSITY_MULTIPLIER = 1.75;
+const BOT_COUNT_MULTIPLIER = 1.5;
 
 // Realistic-looking player names from around the world
 const WORLD_PLAYERS: { name: string; flag: string }[] = [
@@ -592,8 +595,8 @@ function Game() {
     let raf = 0;
 
     const resize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
+      canvas.width = Math.round(window.innerWidth * GAME_VIEW_SCALE);
+      canvas.height = Math.round(window.innerHeight * GAME_VIEW_SCALE);
     };
     resize();
     window.addEventListener("resize", resize);
@@ -630,7 +633,8 @@ function Game() {
     const av = AVATARS.find((a) => a.id === avatarId);
     if (av && av.emoji) player.avatar = av.emoji;
     const enemies: Snake[] = [];
-    const enemyCount = mapSize < 3500 ? 12 : mapSize < 5500 ? 24 : 40;
+    const baseEnemyCount = mapSize < 3500 ? 12 : mapSize < 5500 ? 24 : 40;
+    const enemyCount = Math.round(baseEnemyCount * BOT_COUNT_MULTIPLIER);
     for (let i = 0; i < enemyCount; i++) {
       const e = makeSnake(mapSize, false, pickRandomColors());
       const sp = randInArena(200);
@@ -641,7 +645,7 @@ function Game() {
 
     const food: Food[] = [];
     // circle area is ~pi/4 of square, so reduce food count proportionally
-    const foodCount = Math.round(((Math.PI * arenaR * arenaR)) / 32000);
+    const foodCount = Math.round(((Math.PI * arenaR * arenaR)) / 32000 * FOOD_DENSITY_MULTIPLIER);
     const makeFood = (): Food => {
       const p = randInArena(20);
       const roll = Math.random();
@@ -766,7 +770,10 @@ function Game() {
     };
 
     const onMove = (e: MouseEvent) => {
-      stateRef.current!.mouse = { x: e.clientX, y: e.clientY };
+      stateRef.current!.mouse = {
+        x: e.clientX * GAME_VIEW_SCALE,
+        y: e.clientY * GAME_VIEW_SCALE,
+      };
     };
     const onDown = () => (stateRef.current!.boost = true);
     const onUp = () => (stateRef.current!.boost = false);
@@ -2068,7 +2075,7 @@ function Game() {
             </div>
 
             <nav className="portrait-play-stack" aria-label="Play modes">
-              <button className="portrait-play-button online" onClick={startGame}>
+              <button className="portrait-play-button online" onClick={() => window.setTimeout(startGame, 260)}>
                 <span aria-hidden="true">ϟ</span><strong>PLAY ONLINE</strong>
               </button>
               <button className="portrait-play-button offline" onClick={startGame}>
