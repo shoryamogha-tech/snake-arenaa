@@ -1,6 +1,7 @@
 # Roadmap
 
 ## Done
+- [x] Tune classic arena: 75% more food, 30% wider gameplay view, and 50% more bots
 - [x] Add phone installation files and app icons
 - [x] Enforce landscape app presentation
 - [x] Remove duplicate artwork profile and coin displays
