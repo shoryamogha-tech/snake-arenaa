@@ -82,6 +82,8 @@ const GAME_VIEW_SCALE = 1.4;
 const FOOD_DENSITY_MULTIPLIER = 2;
 const BOT_COUNT_MULTIPLIER = 1.875;
 const START_SNAKE_SIZE = 11;
+const BOT_THINK_INTERVAL = 4;
+const BOT_SKILL_MULTIPLIER = 0.7;
 
 // Realistic-looking player names from around the world
 const WORLD_PLAYERS: { name: string; flag: string }[] = [
@@ -805,8 +807,8 @@ function Game() {
       let d = s.targetAngle - s.angle;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
-      // Bots stay approachable, but react cleanly enough to feel intentional.
-      const turn = s.isPlayer ? TURN_RATE : TURN_RATE * 0.58;
+      // Bots deliberately turn and react less precisely than the player.
+      const turn = s.isPlayer ? TURN_RATE : TURN_RATE * 0.58 * BOT_SKILL_MULTIPLIER;
       s.angle += Math.max(-turn, Math.min(turn, d));
 
       const speedMult = s.powers.speed ? 1.35 : 1;
@@ -871,7 +873,7 @@ function Game() {
 
       // 1. Threat avoidance: scan nearby bodies and choose a safer line.
       let avoidX = 0, avoidY = 0, danger = 0;
-      const senseR = 150 + s.size * 3;
+      const senseR = (150 + s.size * 3) * BOT_SKILL_MULTIPLIER;
       for (const other of [player, ...enemies]) {
         if (other === s || !other.alive) continue;
         for (let i = 0; i < other.segments.length; i += 6) {
@@ -895,19 +897,19 @@ function Game() {
         const dx = f.x - head.x;
         const dy = f.y - head.y;
         const d = dx * dx + dy * dy;
-        if (d > 390 * 390) continue;
+        if (d > (390 * BOT_SKILL_MULTIPLIER) ** 2) continue;
         const score = f.value / (d + 100);
         if (score > bestScore) { bestScore = score; best = f; }
       }
 
       if (danger > 0.00035) {
-        s.targetAngle = Math.atan2(avoidY, avoidX) + rand(-0.2, 0.2);
-        if (s.length > START_LEN + 20 && s.ai.boostCd <= 0 && Math.random() < 0.28) {
+        s.targetAngle = Math.atan2(avoidY, avoidX) + rand(-0.38, 0.38);
+        if (s.length > START_LEN + 20 && s.ai.boostCd <= 0 && Math.random() < 0.2) {
           s.boosting = true;
           s.ai.boostCd = 2500;
         }
-      } else if (best && Math.random() > 0.12) {
-        s.targetAngle = Math.atan2(best.y - head.y, best.x - head.x) + rand(-0.12, 0.12);
+      } else if (best && Math.random() > 0.3) {
+        s.targetAngle = Math.atan2(best.y - head.y, best.x - head.x) + rand(-0.25, 0.25);
         s.boosting = false;
       } else if (s.ai.changeIn <= 0) {
         s.targetAngle = rand(-Math.PI, Math.PI);
@@ -1029,15 +1031,18 @@ function Game() {
         ctx.stroke();
       }
 
-      ctx.shadowBlur = s.boosting || s.powers.speed ? 30 : 14;
+      ctx.shadowBlur = s.isPlayer ? (s.boosting || s.powers.speed ? 20 : 9) : 3;
       ctx.shadowColor = s.glow;
 
       for (let i = s.segments.length - 1; i >= 0; i--) {
         const seg = s.segments[i];
+        const sx = seg.x + offX;
+        const sy = seg.y + offY;
+        if (sx < -s.size || sy < -s.size || sx > canvas.width + s.size || sy > canvas.height + s.size) continue;
         const t = 1 - i / s.segments.length;
         ctx.fillStyle = s.color;
         ctx.beginPath();
-        ctx.arc(seg.x + offX, seg.y + offY, s.size * (0.85 + t * 0.15), 0, Math.PI * 2);
+        ctx.arc(sx, sy, s.size * (0.85 + t * 0.15), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.shadowBlur = 0;
@@ -1103,6 +1108,7 @@ function Game() {
 
     let last = performance.now();
     let uiTick = 0;
+    let frameNumber = 0;
     const loop = (t: number) => {
       const dt = Math.min(32, t - last);
       last = t;
@@ -1118,13 +1124,19 @@ function Game() {
       }
       st.player.boosting = st.boost;
 
-      for (const e of st.enemies) aiSteer(e, dt);
+      frameNumber += 1;
+      // Spread expensive bot decisions across frames to prevent mobile frame spikes.
+      for (let i = frameNumber % BOT_THINK_INTERVAL; i < st.enemies.length; i += BOT_THINK_INTERVAL) {
+        aiSteer(st.enemies[i], dt * BOT_THINK_INTERVAL);
+      }
       updateSnake(st.player, dt);
       for (const e of st.enemies) updateSnake(e, dt);
 
       eatCheck(st.player);
-      for (const e of st.enemies) eatCheck(e);
-      collisionCheck();
+      for (let i = frameNumber % BOT_THINK_INTERVAL; i < st.enemies.length; i += BOT_THINK_INTERVAL) {
+        eatCheck(st.enemies[i]);
+      }
+      if (frameNumber % 2 === 0) collisionCheck();
 
       for (let i = 0; i < st.enemies.length; i++) {
         if (!st.enemies[i].alive) {
@@ -1376,10 +1388,10 @@ function Game() {
       ctx.textBaseline = "middle";
       ctx.fillText("N", mmCx, mmCy - mmR + 8);
 
-      setScore(st.player.length - START_LEN);
       uiTick += dt;
       if (uiTick > 120) {
         uiTick = 0;
+        setScore(st.player.length - START_LEN);
         setActivePowers({ ...st.player.powers });
       }
 
