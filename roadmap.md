@@ -1,6 +1,7 @@
 # Roadmap
 
 ## Done
+- [x] Smooth gameplay frame pacing and reduce bot intelligence by 30%
 - [x] Tune classic arena: 75% more food, 30% wider gameplay view, and 50% more bots
 - [x] Retune classic arena: larger snakes, 40% wider view, 2× food, 87.5% more bots, smarter AI, tactical radar, and upgraded live leaderboard
 - [x] Add phone installation files and app icons
