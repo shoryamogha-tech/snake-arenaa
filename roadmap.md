@@ -1,29 +1,35 @@
 # Roadmap
 
-## Done
-- [x] Smooth gameplay frame pacing and reduce bot intelligence by 30%
-- [x] Tune classic arena: 75% more food, 30% wider gameplay view, and 50% more bots
-- [x] Retune classic arena: larger snakes, 40% wider view, 2× food, 87.5% more bots, smarter AI, tactical radar, and upgraded live leaderboard
-- [x] Add phone installation files and app icons
-- [x] Enforce landscape app presentation
-- [x] Remove duplicate artwork profile and coin displays
-- [x] Verify install metadata and mobile views
-- [x] Rewarded respawn: watch-ad / spectate / play-again after elimination, one respawn per match, 3s shield, Android ad bridge + test mode
+## Preserved and verified foundations
+- [x] Portrait-first installable mobile app, animated home screen, sound and pop feedback
+- [x] Canvas gameplay with desktop mouse and mobile touch steering
+- [x] Circular arena, tactical radar, local AI, skins, avatars, effects, settings, and shop
+- [x] Backend-backed private rooms with six-character codes and live player broadcasts
+- [x] Persistent ranked profile/leaderboard storage and rewarded-respawn web/native bridge
 
-## Professional upgrade (staged)
-- [x] Rebuild the homepage in the supplied portrait arcade style, with animated scenery and universal pop/sound button feedback
-- [ ] Stage 1 — Progression core: gems, XP/level curve, rank tiers (Bronze III to Ruby I + Ace), rank points algorithm, season fields, new players start at zero
-- [ ] Stage 2 — Player identity: permanent Player ID (XXXX-XXXX-XX) with copy + search, profile screen with stats and achievements, edit name/avatar, log out, delete account
-- [ ] Stage 3 — Onboarding: welcome, username, avatar, controls explainer, short tutorial match
-- [ ] Stage 4 — Homepage polish: living background, animated logo, currency/profile idle motion, friends + notification indicators, smooth screen transitions
-- [ ] Stage 5 — Friends: add/accept/decline/remove/block, search by Player ID, online status, invite and join room
-- [ ] Stage 6 — Rooms upgrade: 2-8 players, ready status, host transfer on disconnect, share code, robust error/reconnect states
-- [ ] Stage 7 — Gameplay feel: 60 FPS pass, remote interpolation, input latency, boost polish, collision audit, food tiers and feedback
-- [ ] Stage 8 — Controls: sensitivity presets + custom, joystick/boost size and position, haptics, saved per device
-- [ ] Stage 9 — Meta: missions (daily/weekly/season), 7-day reward cycle, seasons, leaderboards (global/weekly/country/friends) with "your rank" card
-- [ ] Stage 10 — Premium game-over screen: score reveal, rank change, XP/coins, personal best and rank-up moments
-- [ ] Stage 11 — Server-side validation of scores/rewards, duplicate reward prevention, connection indicator
-- [ ] Stage 12 — Friendly error handling, performance/lazy-loading audit, notch-safe landscape layout, final QA pass
+## Professional upgrade — uploaded brief
+- [ ] Phase 1 — Shared engine foundation: extract rules/config from the large screens, fixed-timestep physics, frame-independent movement, spatial grid, pooled particles, graphics quality, FPS profiling
+- [ ] Phase 2 — Controls and game feel: responsive joystick, dedicated boost with recoverable energy, sensitivity and handedness, desktop Space/ESC, haptics, camera zoom, collision and spawn audit
+- [ ] Phase 3 — Food system: centralized 70/25/5 ice-cream/burger/pizza configuration, original artwork, collection feedback, particles, score popups, sounds, energy, and smooth growth
+- [ ] Phase 4 — Honest game modes: Play vs AI with Easy/Normal/Hard; remove simulated online claims until real matchmaking is available
+- [ ] Phase 5 — Custom rooms: 2–10 players, ready state, host transfer, validation, reconnect states, interpolation, synchronized food/death/results, and multi-client tests
+- [ ] Phase 6 — Authoritative multiplayer: persistent game-server integration for matchmaking, movement validation, collisions, scores, food, disconnects, and reconnects
+- [ ] Phase 7 — Secure progression: nickname-first guest profile, levels/XP, complete stats, achievements, match results, transaction ledger, server-validated coins and ownership
+- [ ] Phase 8 — Missions and rewards: three daily missions, seven-day reward cycle, duplicate-claim protection, and server-side time validation
+- [ ] Phase 9 — Leaderboards and friends: global/weekly/friends/country views across score/length/kills/survival, friend requests, presence, invites, and share cards
+- [ ] Phase 10 — Cosmetics and settings: requested original skin set, trails/kill effects/food themes, purchase/equip/owned states, full audio/graphics/control/language/privacy/account preferences
+- [ ] Phase 11 — Screen polish: match-state flow, HUD, game-over metrics, fast restart, optional first-run tutorial, safe-area and phone/tablet/desktop layout audit
+- [ ] Phase 12 — Final QA: full matches, two-client rooms, reconnection, economy, cloud saving, responsive views, low-end profiling, memory/network checks, console/build/security pass
 
-## Blocked / needs external setup
-- [ ] Real AdMob unit IDs and Android app shell (web side ready via window.AndroidAdMob bridge)
+## Immediate correctness and security findings
+- [ ] PLAY ONLINE currently starts the same local-bot match as PLAY OFFLINE; relabel it until genuine matchmaking exists
+- [ ] Ranked score, kills, XP, and coin rewards currently trust client-submitted values
+- [ ] Custom-room player updates and event inserts are open to anonymous callers and lack player ownership checks
+- [ ] Classic collision, food lookup, and AI sensing use broad array scans; snake segment updates use costly array unshift operations
+- [ ] Classic and custom-room engines duplicate movement/rendering rules and have already drifted
+- [ ] Automated gameplay, economy, and multiplayer tests are currently absent
+
+## External requirements
+- [ ] A persistent authoritative game server is required for genuine public matchmaking and competitive anti-cheat; database subscriptions alone are not enough
+- [ ] Real AdMob requires the Android app shell and production ad unit IDs; the web/native bridge is prepared
+- [ ] In-app purchases require store products, verification credentials, and native billing integration
