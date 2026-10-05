@@ -287,6 +287,7 @@ export default function CustomRoom({
     if ((room.status === "countdown" || room.status === "active") && view !== "playing") {
       if (view === "lobby" || view === "results") {
         scoreRef.current = 0;
+        paidScoreCoinsRef.current = 0;
         killsRef.current = 0;
         setScore(0);
         setKills(0);
