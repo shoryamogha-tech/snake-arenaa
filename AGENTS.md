@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep shared arena rules in `src/lib/game`; both classic and Custom Match modes consume them to prevent gameplay drift.

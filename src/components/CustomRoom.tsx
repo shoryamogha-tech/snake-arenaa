@@ -12,6 +12,7 @@ import {
 import { playSfx, duckFor } from "@/lib/sfx";
 import { showRewardedAd, isTestAdMode } from "@/lib/adBridge";
 import { addCoins, COINS_PER_KILL } from "@/lib/economy";
+import { createArenaFood, drawArenaFood, type ArenaFood } from "@/lib/game/food";
 
 // particle palettes mirroring the main game's EFFECTS list
 const EFFECT_COLORS: Record<string, string[]> = {
@@ -76,7 +77,7 @@ type Snake = {
   isBot: boolean;
   name: string;
 };
-type Food = { x: number; y: number; r: number; color: string; value: number };
+type Food = ArenaFood;
 
 const MAP_SIZE = 5000; // 50% of the standard 10000-unit arena
 const ARENA_R = MAP_SIZE / 2 - 40;
@@ -437,15 +438,7 @@ export default function CustomRoom({
     );
     const food: Food[] = Array.from({ length: 900 }, () => {
       const p = randInArena(50);
-      const big = Math.random() < 0.08;
-      const mid = !big && Math.random() < 0.2;
-      return {
-        x: p.x,
-        y: p.y,
-        r: big ? 11 : mid ? 7 : 4,
-        color: big ? "#fbbf24" : mid ? "#22d3ee" : ["#f472b6", "#4ade80", "#93c5fd"][Math.floor(Math.random() * 3)],
-        value: big ? 8 : mid ? 3 : 1,
-      };
+      return createArenaFood(p);
     });
     stateRef.current = { player, bots, food, cam: { x: player.x, y: player.y }, mouse: { x: 0, y: 0 }, steer: null, boost: false };
     deadRef.current = false;
@@ -531,7 +524,7 @@ export default function CustomRoom({
               if (s === p) {
                 scoreRef.current = Math.round(p.length - START_LEN);
                 setScore(scoreRef.current);
-                sfx(f.value >= 8 ? "bigEat" : "eat");
+                sfx(f.value >= 5 ? "bigEat" : "eat");
               }
 
             }
@@ -640,10 +633,7 @@ export default function CustomRoom({
         const sx = f.x + ox;
         const sy = f.y + oy;
         if (sx < -20 || sy < -20 || sx > w + 20 || sy > h + 20) continue;
-        ctx.beginPath();
-        ctx.arc(sx, sy, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = f.color;
-        ctx.fill();
+        drawArenaFood(ctx, f, sx, sy);
       }
 
       // ---- cosmetic particle trail (matches the main game's effects) ----
