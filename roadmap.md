@@ -8,7 +8,7 @@
 - [x] Persistent ranked profile/leaderboard storage and rewarded-respawn web/native bridge
 
 ## Professional upgrade — uploaded brief
-- [ ] Phase 1 — Shared engine foundation: extract rules/config from the large screens, fixed-timestep physics, frame-independent movement, spatial grid, pooled particles, graphics quality, FPS profiling
+- [ ] Phase 1 — Shared engine foundation: shared food rules/art complete; remaining work is fixed-timestep physics, frame-independent movement, spatial grid, pooled particles, graphics quality, FPS profiling
 - [ ] Phase 2 — Controls and game feel: responsive joystick, dedicated boost with recoverable energy, sensitivity and handedness, desktop Space/ESC, haptics, camera zoom, collision and spawn audit
 - [ ] Phase 3 — Food system: centralized 70/25/5 ice-cream/burger/pizza configuration, original artwork, collection feedback, particles, score popups, sounds, energy, and smooth growth
 - [ ] Phase 4 — Honest game modes: Play vs AI with Easy/Normal/Hard; remove simulated online claims until real matchmaking is available
