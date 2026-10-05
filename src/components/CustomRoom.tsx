@@ -11,7 +11,7 @@ import {
 } from "@/lib/customRoom.functions";
 import { playSfx, duckFor } from "@/lib/sfx";
 import { showRewardedAd, isTestAdMode } from "@/lib/adBridge";
-import { addCoins, COINS_PER_KILL } from "@/lib/economy";
+import { addCoins, COINS_PER_KILL, matchPayout } from "@/lib/economy";
 import { createArenaFood, drawArenaFood, type ArenaFood } from "@/lib/game/food";
 
 // particle palettes mirroring the main game's EFFECTS list
@@ -89,6 +89,7 @@ const TURN_RATE = 0.12;
 const SEG_SPACING = 6;
 const START_LEN = 30;
 const BOT_COUNT = 6;
+const GAME_VIEW_SCALE = 1.3;
 const BOT_NAMES = ["Viper", "Kobra", "Rex", "Nyx", "Zulu", "Bolt", "Echo", "Onyx"];
 
 function rand(a: number, b: number) {
@@ -183,6 +184,7 @@ export default function CustomRoom({
   const [invulnLeft, setInvulnLeft] = useState(0);
 
   const scoreRef = useRef(0);
+  const paidScoreCoinsRef = useRef(0);
   const killsRef = useRef(0);
   const roomRef = useRef<Room | null>(null);
   roomRef.current = room;
@@ -285,6 +287,7 @@ export default function CustomRoom({
     if ((room.status === "countdown" || room.status === "active") && view !== "playing") {
       if (view === "lobby" || view === "results") {
         scoreRef.current = 0;
+        paidScoreCoinsRef.current = 0;
         killsRef.current = 0;
         setScore(0);
         setKills(0);
@@ -421,8 +424,8 @@ export default function CustomRoom({
     if (!ctx) return;
     let raf = 0;
     const resize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
+      canvas.width = Math.round(window.innerWidth * GAME_VIEW_SCALE);
+      canvas.height = Math.round(window.innerHeight * GAME_VIEW_SCALE);
     };
     resize();
     window.addEventListener("resize", resize);
@@ -445,7 +448,7 @@ export default function CustomRoom({
 
     const onMove = (e: MouseEvent) => {
       const st = stateRef.current;
-      if (st) st.mouse = { x: e.clientX, y: e.clientY };
+      if (st) st.mouse = { x: e.clientX * GAME_VIEW_SCALE, y: e.clientY * GAME_VIEW_SCALE };
     };
     const onDown = () => {
       const st = stateRef.current;
@@ -524,6 +527,11 @@ export default function CustomRoom({
               if (s === p) {
                 scoreRef.current = Math.round(p.length - START_LEN);
                 setScore(scoreRef.current);
+                const scoreCoins = matchPayout(scoreRef.current);
+                if (scoreCoins > paidScoreCoinsRef.current) {
+                  addCoins(scoreCoins - paidScoreCoinsRef.current);
+                  paidScoreCoinsRef.current = scoreCoins;
+                }
                 sfx(f.value >= 5 ? "bigEat" : "eat");
               }
 
@@ -747,6 +755,7 @@ export default function CustomRoom({
       }
       if (!keepProgress) {
         scoreRef.current = 0;
+        paidScoreCoinsRef.current = 0;
         setScore(0);
       }
       invulnUntilRef.current = Date.now() + 3000;
