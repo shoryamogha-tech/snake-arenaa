@@ -79,7 +79,7 @@ const TURN_RATE = 0.12;
 const SEG_SPACING = 6;
 const START_LEN = 30;
 const POWER_DURATION = 8000;
-const GAME_VIEW_SCALE = 1.4;
+const GAME_VIEW_SCALE = 1.82;
 const FOOD_DENSITY_MULTIPLIER = 2;
 const BOT_COUNT_MULTIPLIER = 1.875;
 const START_SNAKE_SIZE = 11;
@@ -1823,7 +1823,7 @@ function Game() {
             {shopMsg && <span className="ml-2 text-[11px] font-bold text-white/90">{shopMsg}</span>}
           </div>
           <p className="mb-3 text-center text-[10px] font-bold text-white/70">
-            Earn 🪙 {COINS_PER_KILL} per kill plus 🪙 15 for every 1000 score — unlock COMMON → MYTHIC gear.
+            Earn 🪙 1 for every 3 score plus 🪙 {COINS_PER_KILL} per kill — unlock COMMON → MYTHIC gear.
           </p>
 
           {skinsTab === "SKINS" && (
