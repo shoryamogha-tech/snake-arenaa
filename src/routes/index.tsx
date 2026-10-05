@@ -26,13 +26,13 @@ import {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Snake Arena — Online Snake Battle Game" },
+      { title: "SnakeArena — Snake Battle Game" },
       {
         name: "description",
         content:
-          "Grow your snake, collect orbs, and outplay rivals in a fast circular arena. Custom private rooms, flag skins, avatars, effects and a coin shop.",
+          "Grow your snake, collect food, and outplay rivals in a fast circular arena. Custom private rooms, flag skins, avatars, effects and a coin shop.",
       },
-      { property: "og:title", content: "Snake Arena — Online Snake Battle Game" },
+      { property: "og:title", content: "SnakeArena — Snake Battle Game" },
       {
         property: "og:description",
         content:
@@ -2104,10 +2104,10 @@ function Game() {
 
             <nav className="portrait-play-stack" aria-label="Play modes">
               <button className="portrait-play-button online" onClick={() => window.setTimeout(startGame, 260)}>
-                <span aria-hidden="true">ϟ</span><strong>PLAY ONLINE</strong>
+                <span aria-hidden="true">ϟ</span><strong>PLAY VS AI</strong>
               </button>
               <button className="portrait-play-button offline" onClick={startGame}>
-                <span aria-hidden="true">🎮</span><strong>PLAY OFFLINE</strong>
+                <span aria-hidden="true">🎮</span><strong>PRACTICE</strong>
               </button>
               <button className="portrait-play-button custom" onClick={() => setShowCustom(true)}>
                 <span aria-hidden="true">⚙</span><strong>CUSTOM MATCH</strong>
