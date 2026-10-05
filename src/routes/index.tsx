@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { playSfx as playLibSfx, duckFor, type SfxKind } from "@/lib/sfx";
 import { getRankedLeaderboard, getRankedProfile, submitRankedResult } from "@/lib/ranked.functions";
+import { createArenaFood, drawArenaFood, type ArenaFood } from "@/lib/game/food";
 import {
   COINS_PER_KILL,
   COIN_EVENT,
@@ -67,7 +68,7 @@ type Snake = {
   name?: string;
   avatar?: string;
 };
-type Food = { x: number; y: number; r: number; color: string; value: number };
+type Food = ArenaFood;
 type PowerUp = { x: number; y: number; type: PowerType };
 type Obstacle = { x: number; y: number; r: number };
 
@@ -651,14 +652,7 @@ function Game() {
     const foodCount = Math.round(((Math.PI * arenaR * arenaR)) / 32000 * FOOD_DENSITY_MULTIPLIER);
     const makeFood = (): Food => {
       const p = randInArena(20);
-      const roll = Math.random();
-      if (roll < 0.08) {
-        return { x: p.x, y: p.y, r: rand(9, 12), color: "#fde047", value: 8 };
-      }
-      if (roll < 0.28) {
-        return { x: p.x, y: p.y, r: rand(6, 8), color: COLORS[Math.floor(Math.random() * COLORS.length)][0], value: 3 };
-      }
-      return { x: p.x, y: p.y, r: rand(3, 5), color: COLORS[Math.floor(Math.random() * COLORS.length)][0], value: 1 };
+      return createArenaFood(p);
     };
     for (let i = 0; i < foodCount; i++) food.push(makeFood());
     const powerups: PowerUp[] = [];
@@ -792,6 +786,7 @@ function Game() {
           r: rand(4, 7),
           color: s.color,
           value: 3,
+          kind: "mass",
         });
       }
     };
@@ -827,7 +822,7 @@ function Game() {
         if (Math.random() < 0.08) {
           s.length -= 1;
           const tail = s.segments[s.segments.length - 1];
-          food.push({ x: tail.x, y: tail.y, r: 5, color: s.color, value: 2 });
+          food.push({ x: tail.x, y: tail.y, r: 5, color: s.color, value: 2, kind: "mass" });
         }
       }
 
@@ -945,7 +940,7 @@ function Game() {
         if (d2 < range * range) {
           s.length += f.value;
           s.size = Math.min(28, START_SNAKE_SIZE + s.length / 48);
-          if (s.isPlayer) playSfxRef.current(f.value >= 8 ? "bigEat" : "eat");
+          if (s.isPlayer) playSfxRef.current(f.value >= 5 ? "bigEat" : "eat");
           food.splice(i, 1);
         } else if (magnetR && d2 < magnetR * magnetR) {
           const d = Math.sqrt(d2) || 1;
@@ -1203,12 +1198,9 @@ function Game() {
         const fx = f.x + offX;
         const fy = f.y + offY;
         if (fx < -20 || fy < -20 || fx > canvas.width + 20 || fy > canvas.height + 20) continue;
-        ctx.shadowBlur = 10;
+        ctx.shadowBlur = f.kind === "mass" ? 5 : 2;
         ctx.shadowColor = f.color;
-        ctx.fillStyle = f.color;
-        ctx.beginPath();
-        ctx.arc(fx, fy, f.r, 0, Math.PI * 2);
-        ctx.fill();
+        drawArenaFood(ctx, f, fx, fy);
       }
       // powerups
       for (const p of powerups) {
