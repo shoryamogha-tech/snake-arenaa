@@ -1,4 +1,7 @@
 import CustomRoom from "@/components/CustomRoom";
+import { CosmeticPreview } from "@/components/CosmeticPreview";
+import { Button } from "@/components/ui/button";
+import { drawSkinSegment } from "@/lib/game/skinTexture";
 import portraitArena from "@/assets/portrait-arena-bg.jpg";
 import portraitLogo from "@/assets/snake-arena-portrait-logo.png";
 import { createFileRoute } from "@tanstack/react-router";
@@ -1035,10 +1038,7 @@ function Game() {
         const sy = seg.y + offY;
         if (sx < -s.size || sy < -s.size || sx > canvas.width + s.size || sy > canvas.height + s.size) continue;
         const t = 1 - i / s.segments.length;
-        ctx.fillStyle = s.color;
-        ctx.beginPath();
-        ctx.arc(sx, sy, s.size * (0.85 + t * 0.15), 0, Math.PI * 2);
-        ctx.fill();
+        drawSkinSegment(ctx, sx, sy, s.size * (0.85 + t * 0.15), s.color, s.glow, i);
       }
       ctx.shadowBlur = 0;
 
@@ -1524,8 +1524,9 @@ function Game() {
   };
 
   // ---- shop: locked cosmetics can be unlocked with gold coins ----
-  const tierOf = (index: number, total: number, key?: string) =>
-    RARITY[rarityFor(index, total, key)];
+  const tierOf = (index: number, total: number, key?: string) => ({
+    ...RARITY[rarityFor(index, total, key)], price: priceFor(index, total, key),
+  });
   const isOwned = (kind: string, id: string, index: number) =>
     index === 0 || owned.includes(itemKey(kind, id));
   const tryUnlock = (kind: string, id: string, index: number, total: number, select: () => void) => {
@@ -1793,7 +1794,7 @@ function Game() {
 
       {/* Skins panel */}
       {showSkins && !started && (
-        <div className="absolute inset-0 z-30 flex flex-col overflow-y-auto bg-gradient-to-b from-[#7fc94a] to-[#4fa347] p-4">
+        <div className="cosmetic-shop absolute inset-0 z-30 flex flex-col overflow-y-auto p-4">
           <div className="mb-4 grid grid-cols-4 gap-2">
             {([
               { icon: "🎨", label: "THEMES" as const },
@@ -1803,16 +1804,14 @@ function Game() {
             ]).map((tab) => {
               const active = skinsTab === tab.label;
               return (
-                <button
+                <Button variant="ghost"
                   key={tab.label}
                   onClick={() => setSkinsTab(tab.label)}
-                  className={`flex flex-col items-center rounded-2xl border-2 border-[#2b6b23] p-2 shadow-[0_3px_0_#2b6b23] ${
-                    active ? "bg-[#7fc94a]" : "bg-[#5cb340]"
-                  }`}
+                  className="cosmetic-tab" aria-pressed={active}
                 >
                   <div className="text-2xl">{tab.icon}</div>
                   <div className="text-[10px] font-black text-white">{tab.label}</div>
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -1822,12 +1821,10 @@ function Game() {
             🪙 {coins} COINS
             {shopMsg && <span className="ml-2 text-[11px] font-bold text-white/90">{shopMsg}</span>}
           </div>
-          <p className="mb-3 text-center text-[10px] font-bold text-white/70">
-            Earn 🪙 1 for every 3 score plus 🪙 {COINS_PER_KILL} per kill — unlock COMMON → MYTHIC gear.
-          </p>
+
 
           {skinsTab === "SKINS" && (
-            <div className="rounded-3xl bg-[#5cb340] p-4 shadow-inner ring-4 ring-[#2b6b23]">
+            <div className="cosmetic-section">
               <h2 className="mb-3 text-center text-lg font-black text-white drop-shadow">
                 🌿 CHOOSE YOUR CREATURE 🌿
               </h2>
@@ -1838,7 +1835,7 @@ function Game() {
                   const tier = tierOf(idx, SKINS.length);
                   const cost = tier.price;
                   return (
-                    <button
+                    <Button variant="ghost"
                       key={s.id}
                       onClick={() =>
                         tryUnlock("skin", s.id, idx, SKINS.length, () => {
@@ -1846,25 +1843,11 @@ function Game() {
                           try { localStorage.setItem("slitherSkin", s.id); } catch { /* ignore */ }
                         })
                       }
-                      className={`flex w-full items-center gap-3 rounded-2xl border-2 p-2 text-left transition ${
-                        selected ? "border-yellow-300 bg-white/20" : "border-transparent bg-white/5 hover:bg-white/10"
-                      } ${unlocked ? "" : "opacity-80"}`}
+                      className="cosmetic-skin-item" aria-pressed={selected}
                     >
-                      <div className="flex flex-1 items-center">
-                        {[...Array(9)].map((_, i) => (
-                          <div
-                            key={i}
-                            className="h-5 w-5 -ml-1.5 rounded-full ring-2 ring-black/20"
-                            style={{
-                              background: i % 2 === 0 ? s.colors[0] : s.colors[1],
-                              transform: `translateY(${Math.sin(i * 0.7) * 4}px)`,
-                              filter: unlocked ? undefined : "grayscale(0.7)",
-                            }}
-                          />
-                        ))}
-                        <div className="ml-1 flex h-6 w-6 items-center justify-center rounded-full bg-white text-xs">
-                          {s.flag}
-                        </div>
+                      <div className="cosmetic-skin-art">
+                        <CosmeticPreview colors={s.colors} label={s.name} selected={selected} />
+                        <span className="cosmetic-flag">{s.flag}</span>
                       </div>
                       <div className="flex flex-col items-end">
                         <span className="text-sm font-bold text-white">{s.name}</span>
@@ -1889,7 +1872,7 @@ function Game() {
                         </span>
                       )}
 
-                    </button>
+                    </Button>
                   );
                 })}
 
@@ -1898,7 +1881,7 @@ function Game() {
           )}
 
           {skinsTab === "AVATARS" && (
-            <div className="rounded-3xl bg-[#5cb340] p-4 shadow-inner ring-4 ring-[#2b6b23]">
+            <div className="cosmetic-section">
               <h2 className="mb-3 text-center text-lg font-black text-white drop-shadow">
                 💀 PICK YOUR FACE 💀
               </h2>
@@ -1909,7 +1892,7 @@ function Game() {
                   const tier = tierOf(idx, AVATARS.length, itemKey("avatar", a.id));
                   const cost = tier.price;
                   return (
-                    <button
+                    <Button variant="ghost"
                       key={a.id}
                       onClick={() =>
                         tryUnlock("avatar", a.id, idx, AVATARS.length, () => {
@@ -1936,7 +1919,7 @@ function Game() {
                         </span>
                       )}
 
-                    </button>
+                    </Button>
                   );
                 })}
 
@@ -1948,18 +1931,18 @@ function Game() {
           )}
 
           {skinsTab === "THEMES" && (
-            <div className="rounded-3xl bg-[#5cb340] p-4 shadow-inner ring-4 ring-[#2b6b23]">
+            <div className="cosmetic-section">
               <h2 className="mb-3 text-center text-lg font-black text-white drop-shadow">
                 🎨 CHOOSE YOUR THEME 🎨
               </h2>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="cosmetic-theme-grid">
                 {THEMES.map((t, idx) => {
                   const selected = themeId === t.id;
                   const unlocked = isOwned("theme", t.id, idx);
                   const tier = tierOf(idx, THEMES.length);
                   const cost = tier.price;
                   return (
-                    <button
+                    <Button variant="ghost"
                       key={t.id}
                       onClick={() =>
                         tryUnlock("theme", t.id, idx, THEMES.length, () => {
@@ -1967,18 +1950,9 @@ function Game() {
                           try { localStorage.setItem("slitherTheme", t.id); } catch { /* ignore */ }
                         })
                       }
-                      className={`flex items-center gap-2 rounded-2xl border-2 p-2 text-left transition ${
-                        selected ? "border-yellow-300 bg-white/25" : "border-transparent bg-white/10 hover:bg-white/20"
-                      }`}
+                      className="cosmetic-theme-item" aria-pressed={selected}
                     >
-                      <div
-                        className="h-8 w-8 shrink-0 rounded-full ring-2 ring-black/30"
-                        style={{
-                          background: `linear-gradient(135deg, ${t.colors[0]}, ${t.colors[1]})`,
-                          boxShadow: `0 0 12px ${t.colors[1]}`,
-                          filter: unlocked ? undefined : "grayscale(0.8)",
-                        }}
-                      />
+                      <CosmeticPreview colors={t.colors} label={t.name} selected={selected} />
                       <div className="min-w-0">
                         <div className="truncate text-xs font-black text-white">{t.name}</div>
                         <div className="text-[8px] font-black tracking-wider" style={{ color: tier.color }}>
@@ -1996,7 +1970,7 @@ function Game() {
                         </span>
                       )}
 
-                    </button>
+                    </Button>
                   );
                 })}
 
@@ -2005,7 +1979,7 @@ function Game() {
           )}
 
           {skinsTab === "EFFECTS" && (
-            <div className="rounded-3xl bg-[#5cb340] p-4 shadow-inner ring-4 ring-[#2b6b23]">
+            <div className="cosmetic-section">
               <h2 className="mb-3 text-center text-lg font-black text-white drop-shadow">
                 ✨ CRAZY VISUAL EFFECTS ✨
               </h2>
@@ -2016,7 +1990,7 @@ function Game() {
                   const tier = tierOf(idx, EFFECTS.length);
                   const cost = tier.price;
                   return (
-                    <button
+                    <Button variant="ghost"
                       key={e.id}
                       onClick={() =>
                         tryUnlock("effect", e.id, idx, EFFECTS.length, () => {
@@ -2044,7 +2018,7 @@ function Game() {
                         </div>
                       )}
 
-                    </button>
+                    </Button>
                   );
                 })}
 
@@ -2056,12 +2030,12 @@ function Game() {
           )}
 
 
-          <button
+          <Button variant="ghost"
             onClick={() => setShowSkins(false)}
-            className="mt-4 self-center rounded-full bg-green-500 px-10 py-3 font-black text-white shadow-[0_5px_0_#166534] ring-2 ring-white/40 active:translate-y-1 active:shadow-[0_2px_0_#166534]"
+            className="cosmetic-confirm"
           >
             ✓ CONFIRM
-          </button>
+          </Button>
         </div>
       )}
 
