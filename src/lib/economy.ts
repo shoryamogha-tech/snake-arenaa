@@ -53,11 +53,11 @@ export const RARITY: Record<
   { label: string; price: number; color: string; ring: string }
 > = {
   starter: { label: "STARTER", price: 0, color: "#e5e7eb", ring: "rgba(229,231,235,0.5)" },
-  common: { label: "COMMON", price: 2000, color: "#9ae6b4", ring: "rgba(154,230,180,0.5)" },
-  rare: { label: "RARE", price: 2000, color: "#60a5fa", ring: "rgba(96,165,250,0.6)" },
-  epic: { label: "EPIC", price: 2000, color: "#c084fc", ring: "rgba(192,132,252,0.6)" },
-  legendary: { label: "LEGENDARY", price: 2000, color: "#fbbf24", ring: "rgba(251,191,36,0.7)" },
-  mythic: { label: "MYTHIC", price: 2000, color: "#fb7185", ring: "rgba(251,113,133,0.7)" },
+  common: { label: "COMMON", price: 3000, color: "#9ae6b4", ring: "rgba(154,230,180,0.5)" },
+  rare: { label: "RARE", price: 3000, color: "#60a5fa", ring: "rgba(96,165,250,0.6)" },
+  epic: { label: "EPIC", price: 3000, color: "#c084fc", ring: "rgba(192,132,252,0.6)" },
+  legendary: { label: "LEGENDARY", price: 3000, color: "#fbbf24", ring: "rgba(251,191,36,0.7)" },
+  mythic: { label: "MYTHIC", price: 3000, color: "#fb7185", ring: "rgba(251,113,133,0.7)" },
 };
 
 /** Signature skull avatars are legendary tier for display. */
@@ -66,10 +66,10 @@ export const RARITY_OVERRIDES: Record<string, Rarity> = {
   "avatar:skull-bones": "legendary",
 };
 
-/** Skull avatars are priced separately at 3000 🪙. */
+/** Skull avatars are priced separately at 4500 🪙. */
 export const PRICE_OVERRIDES: Record<string, number> = {
-  "avatar:skull": 3000,
-  "avatar:skull-bones": 3000,
+  "avatar:skull": 4500,
+  "avatar:skull-bones": 4500,
 };
 
 /** Later entries in a cosmetic list are rarer (and pricier). */

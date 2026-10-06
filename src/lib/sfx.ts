@@ -2,6 +2,16 @@
 export type SfxKind = "eat" | "bigEat" | "kill" | "death" | "click" | "respawn";
 
 let ctxRef: AudioContext | null = null;
+let adAudioMuted = false;
+
+/** Silence procedural game audio while the native rewarded video is visible. */
+export function setAdAudioMuted(muted: boolean) {
+  adAudioMuted = muted;
+  if (ctxRef) {
+    if (muted) void ctxRef.suspend().catch(() => undefined);
+    else void ctxRef.resume().catch(() => undefined);
+  }
+}
 
 type Tone = {
   f1: number;
@@ -50,6 +60,7 @@ function getCtx(): AudioContext | null {
 
 /** volPct: 0-100 */
 export function playSfx(kind: SfxKind, volPct: number) {
+  if (adAudioMuted) return;
   const vol = volPct / 100;
   if (vol <= 0) return;
   try {
