@@ -1,5 +1,12 @@
 # Roadmap
 
+## Current request — shop, cosmetics, and Android ads
+- [ ] Raise all paid cosmetic prices by exactly 50%; preserve ownership and earned rewards
+- [ ] Add shared smooth skin textures and polished shop previews in both game modes
+- [ ] Harden rewarded-ad callbacks and separate explicit development tests from production availability
+- [ ] Prepare Google AdMob / Google Play integration handoff and document external release blockers
+- [ ] Run focused economy/ad tests and verify shop and gameplay rendering
+
 ## Preserved and verified foundations
 - [x] Portrait-first installable mobile app, animated home screen, sound and pop feedback
 - [x] Canvas gameplay with desktop mouse and mobile touch steering
