@@ -22,7 +22,7 @@ export function hasNativeAds() {
 }
 /** Simulation is explicit and only available in a development build. */
 export function isTestAdMode() {
-  return import.meta.env.DEV && typeof window !== "undefined" && window.__SNAKE_ARENA_TEST_ADS__ === true;
+  return Boolean(import.meta.env?.DEV) && typeof window !== "undefined" && window.__SNAKE_ARENA_TEST_ADS__ === true;
 }
 export function canShowRewardedAd() { return hasNativeAds() || isTestAdMode(); }
 export function preloadRewardedAd() {
