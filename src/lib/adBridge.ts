@@ -1,23 +1,11 @@
-/**
- * Bridge between the web game and the Android native layer (Google AdMob).
- *
- * Android side implements:
- *   window.AndroidAdMob.showRewardedAd(requestId: string): void
- * and calls back into the page with either:
- *   window.SnakeArenaAds.onRewardEarned(requestId)
- *   window.SnakeArenaAds.onAdClosed(requestId)     // dismissed, no reward
- *   window.SnakeArenaAds.onAdFailed(requestId, msg)
- * or by dispatching a CustomEvent named "admob:reward" / "admob:closed" / "admob:failed"
- * with detail = { requestId, message? }.
- *
- * If no native bridge is present (browser / dev), a test ad runs locally so the
- * whole flow stays testable without real ads.
- */
+import { setAdAudioMuted } from "./sfx";
 
+/** Native Android owns consent, loading, presentation, and earned-reward callbacks. */
 export type AdResult = { rewarded: boolean; reason?: string };
-
-type NativeBridge = { showRewardedAd?: (requestId: string) => void };
-
+type NativeBridge = {
+  showRewardedAd?: (requestId: string) => void;
+  preloadRewardedAd?: () => void;
+};
 declare global {
   interface Window {
     AndroidAdMob?: NativeBridge;
@@ -29,34 +17,25 @@ declare global {
     __SNAKE_ARENA_TEST_ADS__?: boolean;
   }
 }
-
 export function hasNativeAds() {
   return typeof window !== "undefined" && typeof window.AndroidAdMob?.showRewardedAd === "function";
 }
-
-/** Dev/test mode: no native bridge, or explicitly forced with window.__SNAKE_ARENA_TEST_ADS__ = true */
+/** Simulation is explicit and only available in a development build. */
 export function isTestAdMode() {
-  if (typeof window === "undefined") return true;
-  return window.__SNAKE_ARENA_TEST_ADS__ === true || !hasNativeAds();
+  return import.meta.env.DEV && typeof window !== "undefined" && window.__SNAKE_ARENA_TEST_ADS__ === true;
 }
-
-const pending = new Map<string, (r: AdResult) => void>();
-
-function settle(requestId: string | undefined, result: AdResult) {
-  if (requestId && pending.has(requestId)) {
-    pending.get(requestId)!(result);
-    pending.delete(requestId);
-    return;
-  }
-  // no id supplied by native -> settle the oldest pending request
-  const first = pending.keys().next();
-  if (!first.done) {
-    pending.get(first.value)!(result);
-    pending.delete(first.value);
-  }
+export function canShowRewardedAd() { return hasNativeAds() || isTestAdMode(); }
+export function preloadRewardedAd() {
+  if (typeof window === "undefined") return;
+  installCallbacks();
+  try { window.AndroidAdMob?.preloadRewardedAd?.(); } catch { /* Showing reports failure. */ }
 }
-
+let active: { id: string; finish: (result: AdResult) => void } | undefined;
 let installed = false;
+function settle(id: string | undefined, result: AdResult) {
+  if (!id || active?.id !== id) return;
+  active.finish(result);
+}
 function installCallbacks() {
   if (installed || typeof window === "undefined") return;
   installed = true;
@@ -65,52 +44,48 @@ function installCallbacks() {
     onAdClosed: (id) => settle(id, { rewarded: false, reason: "closed" }),
     onAdFailed: (id, message) => settle(id, { rewarded: false, reason: message || "failed" }),
   };
-  window.addEventListener("admob:reward", (e) =>
-    settle((e as CustomEvent).detail?.requestId, { rewarded: true }),
-  );
-  window.addEventListener("admob:closed", (e) =>
-    settle((e as CustomEvent).detail?.requestId, { rewarded: false, reason: "closed" }),
-  );
-  window.addEventListener("admob:failed", (e) =>
-    settle((e as CustomEvent).detail?.requestId, {
-      rewarded: false,
-      reason: (e as CustomEvent).detail?.message || "failed",
-    }),
-  );
+  for (const [event, rewarded, reason] of [
+    ["admob:reward", true, undefined], ["admob:closed", false, "closed"], ["admob:failed", false, "failed"],
+  ] as const) {
+    window.addEventListener(event, (e) => {
+      const detail = (e as CustomEvent<{ requestId?: string; message?: string }>).detail;
+      settle(detail?.requestId, { rewarded, reason: detail?.message || reason });
+    });
+  }
 }
-
-/**
- * Shows a rewarded ad and resolves ONLY after the native layer reports the
- * outcome. `rewarded: true` means the user actually earned the reward.
- */
-export function showRewardedAd(onProgress?: (secondsLeft: number) => void): Promise<AdResult> {
+export function showRewardedAd(onProgress?: (secondsLeft: number) => void, signal?: AbortSignal): Promise<AdResult> {
+  if (typeof window === "undefined" || !canShowRewardedAd()) return Promise.resolve({ rewarded: false, reason: "unavailable" });
+  if (active) return Promise.resolve({ rewarded: false, reason: "busy" });
+  if (signal?.aborted) return Promise.resolve({ rewarded: false, reason: "cancelled" });
   installCallbacks();
-  const requestId = `ad_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-
-  return new Promise<AdResult>((resolve) => {
-    pending.set(requestId, resolve);
-
-    if (!isTestAdMode()) {
-      try {
-        window.AndroidAdMob!.showRewardedAd!(requestId);
-      } catch (err) {
-        settle(requestId, { rewarded: false, reason: String(err) });
-      }
-      // safety net: never hang forever if native goes silent
-      setTimeout(() => settle(requestId, { rewarded: false, reason: "timeout" }), 90_000);
+  const id = `ad_${crypto.randomUUID()}`;
+  return new Promise((resolve) => {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let interval: ReturnType<typeof setInterval> | undefined;
+    const abort = () => settle(id, { rewarded: false, reason: "cancelled" });
+    active = { id, finish: (result) => {
+      if (active?.id !== id) return;
+      clearTimeout(timeout); clearInterval(interval);
+      signal?.removeEventListener("abort", abort);
+      active = undefined;
+      setAdAudioMuted(false);
+      resolve(result);
+      preloadRewardedAd();
+    } };
+    setAdAudioMuted(true);
+    signal?.addEventListener("abort", abort, { once: true });
+    timeout = setTimeout(() => settle(id, { rewarded: false, reason: "timeout" }), 90_000);
+    if (isTestAdMode()) {
+      let left = 5; onProgress?.(left);
+      interval = setInterval(() => {
+        onProgress?.(--left);
+        if (left <= 0) settle(id, { rewarded: true });
+      }, 1000);
       return;
     }
-
-    // ---- dev/test ad: simulated 5s rewarded video ----
-    let left = 5;
-    onProgress?.(left);
-    const t = setInterval(() => {
-      left -= 1;
-      onProgress?.(Math.max(0, left));
-      if (left <= 0) {
-        clearInterval(t);
-        settle(requestId, { rewarded: true });
-      }
-    }, 1000);
+    const show = window.AndroidAdMob?.showRewardedAd;
+    if (!show) { settle(id, { rewarded: false, reason: "unavailable" }); return; }
+    try { show.call(window.AndroidAdMob, id); }
+    catch { settle(id, { rewarded: false, reason: "failed" }); }
   });
 }

@@ -10,8 +10,10 @@ import {
   leaveCustomRoom,
 } from "@/lib/customRoom.functions";
 import { playSfx, duckFor } from "@/lib/sfx";
-import { showRewardedAd, isTestAdMode } from "@/lib/adBridge";
+import { showRewardedAd, isTestAdMode, canShowRewardedAd, preloadRewardedAd } from "@/lib/adBridge";
 import { addCoins, COINS_PER_KILL, matchPayout } from "@/lib/economy";
+import { Button } from "@/components/ui/button";
+import { drawSkinSegment } from "@/lib/game/skinTexture";
 import { createArenaFood, drawArenaFood, type ArenaFood } from "@/lib/game/food";
 
 // particle palettes mirroring the main game's EFFECTS list
@@ -179,6 +181,11 @@ export default function CustomRoom({
   const [spectating, setSpectating] = useState(false);
   const [adRunning, setAdRunning] = useState(false);
   const [adSeconds, setAdSeconds] = useState(0);
+  const adRequestRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    preloadRewardedAd();
+    return () => adRequestRef.current?.abort();
+  }, []);
   const [adNote, setAdNote] = useState("");
   const invulnUntilRef = useRef(0);
   const [invulnLeft, setInvulnLeft] = useState(0);
@@ -389,6 +396,7 @@ export default function CustomRoom({
   };
 
   const doLeave = async () => {
+    adRequestRef.current?.abort();
     const r = roomRef.current;
     if (r) await leaveCustomRoom({ data: { playerId, roomId: r.id } }).catch(() => undefined);
     setRoom(null);
@@ -686,18 +694,12 @@ export default function CustomRoom({
         width: number,
         opts?: { glow?: string; face?: string },
       ) => {
-        if (opts?.glow) {
-          ctx.shadowBlur = 16;
-          ctx.shadowColor = opts.glow;
-        }
+        ctx.shadowBlur = 0;
         for (let i = segs.length - 1; i >= 0; i--) {
           const sx = segs[i].x + ox;
           const sy = segs[i].y + oy;
           if (sx < -40 || sy < -40 || sx > w + 40 || sy > h + 40) continue;
-          ctx.beginPath();
-          ctx.arc(sx, sy, width, 0, Math.PI * 2);
-          ctx.fillStyle = col;
-          ctx.fill();
+          drawSkinSegment(ctx, sx, sy, width, col, opts?.glow ?? col, i);
         }
         ctx.shadowBlur = 0;
         if (segs.length) {
@@ -783,12 +785,19 @@ export default function CustomRoom({
 
   // rewarded ad -> resume only after the reward is confirmed
   const watchAdToResume = async () => {
-    if (respawnUsed || adRunning) return;
-    setAdNote(isTestAdMode() ? "Test ad (no native ad SDK detected)…" : "Loading ad…");
+    const match = roomRef.current;
+    if (respawnUsed || adRunning || adRequestRef.current || !match || match.status !== "active") return;
+    const controller = new AbortController();
+    adRequestRef.current = controller;
+    setAdNote(isTestAdMode() ? "Development test ad…" : "Loading ad…");
     setAdRunning(true);
     setAdSeconds(0);
-    const result = await showRewardedAd((s) => setAdSeconds(s));
+    const result = await showRewardedAd((s) => setAdSeconds(s), controller.signal);
+    adRequestRef.current = null;
+    if (controller.signal.aborted) return;
     setAdRunning(false);
+    const current = roomRef.current;
+    if (!current || current.id !== match.id || current.started_at !== match.started_at || current.status !== "active" || (current.ends_at && Date.parse(current.ends_at) <= Date.now()) || !deadRef.current) return;
     if (result.rewarded) {
       setRespawnUsed(true);
       setAdNote("");
@@ -1022,15 +1031,15 @@ export default function CustomRoom({
               <div className="mt-2 text-lg font-black text-white/80">Respawning in {respawning}…</div>
             ) : (
               <div className="mt-2 flex flex-col items-center gap-2">
-                <button
+                <Button
                   onClick={watchAdToResume}
-                  disabled={respawnUsed}
+                  disabled={respawnUsed || !canShowRewardedAd()}
                   className={`rounded-full px-10 py-3 font-black text-white shadow-[0_5px_0_#166534] active:translate-y-1 ${
                     respawnUsed ? "cursor-not-allowed bg-white/15 shadow-none" : "bg-green-500"
                   }`}
                 >
-                  {respawnUsed ? "RESPAWN USED" : "▶ WATCH AD TO RESUME"}
-                </button>
+                  {respawnUsed ? "RESPAWN USED" : !canShowRewardedAd() ? "ADS UNAVAILABLE" : isTestAdMode() ? "▶ TEST AD TO RESUME" : "▶ WATCH AD TO RESUME"}
+                </Button>
                 <div className="flex gap-2">
                   <button
                     onClick={() => setSpectating(true)}
