@@ -1,11 +1,13 @@
 # Roadmap
 
 ## Current request — shop, cosmetics, and Android ads
-- [ ] Latest correction: raise only the last five paid products in each cosmetic category by 50%; keep all earlier prices, ownership, and earned rewards unchanged
-- [ ] Add shared smooth skin textures and polished shop previews in both game modes
-- [ ] Harden rewarded-ad callbacks and separate explicit development tests from production availability
-- [ ] Prepare Google AdMob / Google Play integration handoff and document external release blockers
-- [ ] Run focused economy/ad tests and verify shop and gameplay rendering
+- [x] Latest correction: raise only the last five paid products in each cosmetic category by 50%; keep all earlier prices, ownership, and earned rewards unchanged
+- [x] Add shared smooth skin textures to both modes and polished animated shop previews
+- [x] Harden rewarded-ad callbacks and separate explicit development tests from production availability
+- [x] Prepare Google AdMob / Google Play integration handoff and document external release blockers in docs/android-admob-release.md
+- [x] Run focused economy/ad tests (11 passing) and verify shop and classic gameplay rendering; no browser runtime errors
+- [ ] Live Android ads and Google Play release: blocked on native Android shell, AdMob IDs, consent configuration, signing, and physical-device testing
+- [ ] Full production certification: blocked on authoritative multiplayer and secure progression work from the broader upgrade below; two-client room/ad lifecycle remains unverified
 
 ## Preserved and verified foundations
 - [x] Portrait-first installable mobile app, animated home screen, sound and pop feedback
@@ -29,12 +31,12 @@
 - [ ] Phase 12 — Final QA: full matches, two-client rooms, reconnection, economy, cloud saving, responsive views, low-end profiling, memory/network checks, console/build/security pass
 
 ## Immediate correctness and security findings
-- [ ] PLAY ONLINE currently starts the same local-bot match as PLAY OFFLINE; relabel it until genuine matchmaking exists
+- [x] Local modes are now labeled Play vs AI and Practice rather than genuine public multiplayer
 - [ ] Ranked score, kills, XP, and coin rewards currently trust client-submitted values
 - [ ] Custom-room player updates and event inserts are open to anonymous callers and lack player ownership checks
 - [ ] Classic collision, food lookup, and AI sensing use broad array scans; snake segment updates use costly array unshift operations
 - [ ] Classic and custom-room engines duplicate movement/rendering rules and have already drifted
-- [ ] Automated gameplay, economy, and multiplayer tests are currently absent
+- [x] Food, economy, and rewarded-ad bridge tests added; multiplayer integration coverage still required
 
 ## External requirements
 - [ ] A persistent authoritative game server is required for genuine public matchmaking and competitive anti-cheat; database subscriptions alone are not enough
