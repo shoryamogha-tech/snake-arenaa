@@ -490,6 +490,29 @@
 .cosmetic-confirm { min-height: 44px; height: auto; margin: 16px auto; padding: 12px 40px; color: var(--cosmetic-surface); background: var(--cosmetic-accent); font-weight: 900; }
 .cosmetic-confirm:hover { background: var(--cosmetic-selected); }
 
+.effects-section { width: 100%; max-width: 680px; margin-inline: auto; }
+.effects-heading { text-align: center; margin-bottom: 20px; }
+.effects-heading h2 { font-size: 20px; font-weight: 900; font-style: italic; color: var(--cosmetic-text); margin-bottom: 6px; }
+.effects-heading > span { font-size: 10px; font-weight: 700; opacity: .65; }
+.effects-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.effects-item { --effect-accent: var(--cosmetic-accent); width: 100%; height: 160px; padding: 12px; display: flex; flex-direction: column; gap: 0; border: 1px solid var(--cosmetic-border); border-radius: 8px; background: var(--cosmetic-item); color: var(--cosmetic-text); white-space: normal; transition: border-color 180ms, transform 180ms; }
+.effects-item[data-rarity="rare"] { --effect-accent: var(--chart-2); }
+.effects-item[data-rarity="epic"] { --effect-accent: var(--chart-3); }
+.effects-item[data-rarity="legendary"] { --effect-accent: var(--cosmetic-selected); }
+.effects-item[data-rarity="mythic"] { --effect-accent: var(--destructive); }
+.effects-item:hover { background: var(--cosmetic-item); border-color: var(--effect-accent); }
+.effects-item[aria-pressed="true"] { border: 2px solid var(--cosmetic-selected); padding: 11px; box-shadow: 0 0 16px color-mix(in oklch, var(--cosmetic-selected) 18%, transparent); }
+.effects-item:active { transform: scale(.97); }
+.effects-art { height: 48px; width: 48px; flex-shrink: 0; display: grid; place-items: center; font-size: 30px; margin-bottom: 5px; }
+.effects-none { width: 30px; height: 30px; border: 2px dashed var(--cosmetic-border); border-radius: 50%; }
+.effects-rarity { font-size: 9px; line-height: 14px; font-weight: 900; color: var(--effect-accent); }
+.effects-name { font-size: 14px; line-height: 20px; font-weight: 800; }
+.effects-action { width: 100%; min-height: 28px; display: grid; place-items: center; margin-top: auto; border-radius: 5px; background: var(--cosmetic-surface); font-size: 10px; font-weight: 900; }
+.effects-action[data-locked="true"] { color: var(--effect-accent); border: 1px solid color-mix(in oklch, var(--effect-accent) 35%, transparent); }
+.effects-item[aria-pressed="true"] .effects-action { background: var(--cosmetic-selected); color: var(--cosmetic-surface); }
+@media (min-width: 640px) { .effects-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .effects-item { transition: none; } .effects-item:active { transform: none; } }
+
 @layer base {
 
   * {
