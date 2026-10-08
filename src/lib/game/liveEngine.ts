@@ -1,0 +1,213 @@
+import { createArenaFood } from "./food";
+import { LIVE_RULES, liveBotCount, normalizeAngle, turnTowards, type Difficulty, type LiveFood, type LivePose, type LivePower, type LiveSnake, type LiveSnapshot, type Point } from "./liveProtocol";
+
+type Brain = { nextThink: number; heading: number; boost: boolean; difficulty: Difficulty };
+type Input = { heading: number; boost: boolean; seq: number; at: number };
+const BOT_TUNING = {
+  EASY: { reaction: .55, sight: 350, turn: 2.5, error: .28, aggression: .05 },
+  NORMAL: { reaction: .32, sight: 520, turn: 3.5, error: .14, aggression: .22 },
+  HARD: { reaction: .2, sight: 700, turn: 4.8, error: .08, aggression: .38 },
+} as const;
+const BOT_COLORS = ["#22d3ee", "#fbbf24", "#f472b6", "#a3e635", "#fb7185", "#c084fc", "#38bdf8", "#fb923c", "#34d399", "#e879f9"];
+const distanceSquared = (a: Point, b: Point) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+export function segmentDistanceSquared(p: Point, a: Point, b: Point) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const ratio = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+  return distanceSquared(p, [a[0] + ratio * dx, a[1] + ratio * dy]);
+}
+class SpatialGrid<T> {
+  private cells = new Map<string, { point: Point; value: T }[]>();
+  add(point: Point, value: T) {
+    const key = `${Math.floor(point[0] / 80)},${Math.floor(point[1] / 80)}`;
+    const cell = this.cells.get(key) ?? []; cell.push({ point, value }); this.cells.set(key, cell);
+  }
+  nearby(point: Point, radius: number) {
+    const found: { point: Point; value: T }[] = [];
+    for (let x = Math.floor((point[0] - radius) / 80); x <= Math.floor((point[0] + radius) / 80); x++)
+      for (let y = Math.floor((point[1] - radius) / 80); y <= Math.floor((point[1] + radius) / 80); y++)
+        for (const item of this.cells.get(`${x},${y}`) ?? []) if (distanceSquared(point, item.point) <= radius * radius) found.push(item);
+    return found;
+  }
+}
+
+export class LiveWorld {
+  snakes = new Map<string, LiveSnake>();
+  food = new Map<string, LiveFood>();
+  powers: LivePower[] = [];
+  inputs = new Map<string, Input>();
+  brains = new Map<string, Brain>();
+  tick = 0;
+  time = 0;
+  eaten = new Set<string>();
+  added = new Map<string, LiveFood>();
+  trails = new Map<string, Point[]>();
+  keyframe = true;
+  deaths: { id: string; score: number; kills: number; length: number; generation: number }[] = [];
+  private serial = 0;
+  constructor(public roomId: string, private random = Math.random) {
+    for (let i = 0; i < LIVE_RULES.foodCount; i++) this.spawnFood();
+    for (let i = 0; i < 12; i++) this.powers.push(this.newPower());
+  }
+  private point(radius = LIVE_RULES.radius - 250): Point {
+    const a = this.random() * Math.PI * 2, r = Math.sqrt(this.random()) * radius;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  }
+  private spawnFood(point = this.point(), roll = this.random()) {
+    const f = createArenaFood({ x: point[0], y: point[1] }, roll);
+    if (f.kind === "mass") return;
+    const food = { id: `f${++this.serial}`, x: f.x, y: f.y, kind: f.kind, value: f.value };
+    this.food.set(food.id, food); this.added.set(food.id, food);
+  }
+  private newPower(): LivePower {
+    const p = this.point();
+    return { id: `p${++this.serial}`, x: p[0], y: p[1], kind: (["speed", "magnet", "shield"] as const)[Math.floor(this.random() * 3)] };
+  }
+  spawn(pose: Pick<LivePose, "id" | "name" | "bot" | "color" | "glow" | "avatar" | "effect" | "difficulty">) {
+    let point: Point = [0, 0]; let safest = -1;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const candidate = this.point(LIVE_RULES.radius - 600);
+      let clearance = Infinity;
+      for (const s of this.snakes.values()) if (s.alive) for (const p of s.segments) clearance = Math.min(clearance, distanceSquared(candidate, p));
+      if (clearance > safest) { point = candidate; safest = clearance; }
+      if (clearance > 250 ** 2) break;
+    }
+    const angle = Math.atan2(-point[1], -point[0]);
+    const old = this.snakes.get(pose.id);
+    const snake: LiveSnake = { ...pose, connected: true, alive: true, x: point[0], y: point[1], angle,
+      boosting: false, score: 0, kills: 0, length: LIVE_RULES.startLength, shield: LIVE_RULES.shieldSeconds,
+      powers: { speed: 0, magnet: 0, shield: 0 }, generation: (old?.generation ?? 0) + 1, ack: 0,
+      segments: Array.from({ length: LIVE_RULES.startLength }, (_, i) => [point[0] - Math.cos(angle) * i * LIVE_RULES.segmentSpacing, point[1] - Math.sin(angle) * i * LIVE_RULES.segmentSpacing]),
+    };
+    this.snakes.set(snake.id, snake);
+    this.inputs.set(snake.id, { heading: angle, boost: false, seq: 0, at: this.time });
+    this.trails.set(snake.id, []); this.keyframe = true;
+    if (snake.bot) this.brains.set(snake.id, { nextThink: 0, heading: angle, boost: false, difficulty: snake.difficulty ?? "NORMAL" });
+    return snake;
+  }
+  remove(id: string) { this.snakes.delete(id); this.inputs.delete(id); this.brains.delete(id); this.trails.delete(id); this.keyframe = true; }
+  fillBots() {
+    const humans = [...this.snakes.values()].filter(s => !s.bot).length;
+    const wanted = liveBotCount(humans), bots = [...this.snakes.values()].filter(s => s.bot);
+    for (const bot of bots.slice(wanted)) this.remove(bot.id);
+    for (let i = bots.length; i < wanted; i++) {
+      const difficulty: Difficulty = i % 5 === 0 ? "HARD" : i % 3 === 0 ? "NORMAL" : "EASY";
+      this.spawn({ id: `bot-${++this.serial}`, name: `Arena Bot ${i + 1}`, bot: true, difficulty,
+        color: BOT_COLORS[i % BOT_COLORS.length], glow: BOT_COLORS[i % BOT_COLORS.length], avatar: "", effect: "none" });
+    }
+  }
+  setInput(id: string, heading: number, boost: boolean, seq: number) {
+    const s = this.snakes.get(id), old = this.inputs.get(id);
+    if (!s || s.bot || !Number.isFinite(heading) || !Number.isSafeInteger(seq) || seq <= (old?.seq ?? -1)) return false;
+    this.inputs.set(id, { heading: normalizeAngle(heading), boost, seq, at: this.time }); return true;
+  }
+  private think(s: LiveSnake, brain: Brain, foodGrid: SpatialGrid<LiveFood>, bodyGrid: SpatialGrid<{ id: string; index: number }>) {
+    if (this.time < brain.nextThink) return;
+    const tuning = BOT_TUNING[brain.difficulty], p: Point = [s.x, s.y];
+    brain.nextThink = this.time + tuning.reaction * (.8 + this.random() * .4);
+    let vx = Math.cos(s.angle), vy = Math.sin(s.angle), strategy = "forage";
+    let best = Infinity;
+    for (const candidate of foodGrid.nearby(p, tuning.sight)) {
+      const cost = distanceSquared(p, candidate.point) / Math.sqrt(candidate.value.value);
+      if (cost < best) { best = cost; vx = candidate.point[0] - s.x; vy = candidate.point[1] - s.y; }
+    }
+    const magnitude = Math.hypot(vx, vy) || 1; vx /= magnitude; vy /= magnitude;
+    if (Math.hypot(s.x, s.y) > LIVE_RULES.radius - 350) { vx = -s.x; vy = -s.y; strategy = "escape"; }
+    else {
+      let dangerX = 0, dangerY = 0;
+      const ahead: Point = [s.x + Math.cos(s.angle) * 85, s.y + Math.sin(s.angle) * 85];
+      for (const item of bodyGrid.nearby(ahead, 160)) {
+        if (item.value.id === s.id) continue;
+        const distance = Math.max(18, Math.sqrt(distanceSquared(ahead, item.point)));
+        dangerX += (ahead[0] - item.point[0]) / distance ** 2; dangerY += (ahead[1] - item.point[1]) / distance ** 2;
+      }
+      if (Math.hypot(dangerX, dangerY) > .02) { vx = dangerX; vy = dangerY; strategy = "escape"; }
+      else if (s.length > LIVE_RULES.startLength + 20 && this.random() < tuning.aggression) {
+        for (const target of this.snakes.values()) {
+          if (target.id === s.id || !target.alive || target.shield > 0 || target.length * 1.25 >= s.length) continue;
+          const distance = Math.hypot(target.x - s.x, target.y - s.y);
+          if (distance < tuning.sight && distance > 160) {
+            const aheadTime = Math.min(.7, distance / LIVE_RULES.boostSpeed);
+            vx = target.x + Math.cos(target.angle) * LIVE_RULES.speed * aheadTime - s.x;
+            vy = target.y + Math.sin(target.angle) * LIVE_RULES.speed * aheadTime - s.y;
+            strategy = "intercept"; break;
+          }
+        }
+      }
+    }
+    brain.heading = Math.atan2(vy, vx) + (this.random() - .5) * tuning.error;
+    brain.boost = s.length > LIVE_RULES.startLength + 10 && strategy !== "forage" && Math.abs(normalizeAngle(brain.heading - s.angle)) < .45 && Math.hypot(s.x, s.y) < LIVE_RULES.radius - 450;
+  }
+  step(dt = LIVE_RULES.tickMs / 1000) {
+    this.tick++; this.time += dt;
+    const foodGrid = new SpatialGrid<LiveFood>(), bodyGrid = new SpatialGrid<{ id: string; index: number }>();
+    for (const f of this.food.values()) foodGrid.add([f.x, f.y], f);
+    for (const s of this.snakes.values()) if (s.alive) s.segments.forEach((p, index) => bodyGrid.add(p, { id: s.id, index }));
+    const starts = new Map<string, Point>();
+    for (const s of this.snakes.values()) {
+      if (!s.alive) {
+        if (s.bot && this.time > (this.brains.get(s.id)?.nextThink ?? Infinity)) this.spawn(s);
+        continue;
+      }
+      starts.set(s.id, [s.x, s.y]);
+      s.shield = Math.max(0, s.shield - dt);
+      for (const key of ["speed", "magnet", "shield"] as const) s.powers[key] = Math.max(0, s.powers[key] - dt);
+      const brain = this.brains.get(s.id);
+      if (brain) this.think(s, brain, foodGrid, bodyGrid);
+      const command = this.inputs.get(s.id);
+      const target = brain?.heading ?? command?.heading ?? s.angle;
+      const wantsBoost = brain?.boost ?? (command?.boost && this.time - command.at < 1 && s.connected);
+      s.boosting = Boolean(wantsBoost && s.length > LIVE_RULES.startLength);
+      s.angle = turnTowards(s.angle, target, dt, brain ? BOT_TUNING[brain.difficulty].turn : LIVE_RULES.turnRate);
+      const speed = (s.boosting ? LIVE_RULES.boostSpeed : LIVE_RULES.speed) * (s.powers.speed ? 1.35 : 1);
+      s.x += Math.cos(s.angle) * speed * dt; s.y += Math.sin(s.angle) * speed * dt;
+      const head: Point = [s.x, s.y]; s.segments.unshift(head);
+      if (s.boosting && this.tick % 10 === 0) s.length = Math.max(LIVE_RULES.startLength, s.length - 1);
+      s.segments.length = Math.min(s.segments.length, s.length);
+      this.trails.get(s.id)?.push(head); s.ack = command?.seq ?? 0;
+      const eatRadius = s.powers.magnet > 0 ? 140 : 20;
+      for (const item of foodGrid.nearby(head, eatRadius)) {
+        if (!this.food.delete(item.value.id)) continue;
+        this.eaten.add(item.value.id); this.added.delete(item.value.id);
+        s.score += item.value.value; s.length = Math.min(LIVE_RULES.maxLength, s.length + item.value.value);
+        this.spawnFood();
+      }
+      this.powers = this.powers.map(power => {
+        if (distanceSquared(head, [power.x, power.y]) > 24 ** 2) return power;
+        s.powers[power.kind] = 8; return this.newPower();
+      });
+    }
+    // Swept head tests prevent boost from tunnelling through a body between ticks.
+    const movedGrid = new SpatialGrid<{ id: string; index: number }>();
+    for (const s of this.snakes.values()) if (s.alive) s.segments.forEach((p, index) => movedGrid.add(p, { id: s.id, index }));
+    const deaths = new Map<string, string | null>();
+    for (const s of this.snakes.values()) {
+      if (!s.alive) continue;
+      if (Math.hypot(s.x, s.y) > LIVE_RULES.radius) { deaths.set(s.id, null); continue; }
+      if (s.shield > 0) continue;
+      const head: Point = [s.x, s.y], start = starts.get(s.id) ?? head;
+      for (const item of movedGrid.nearby(head, 40)) {
+        const other = this.snakes.get(item.value.id);
+        if (!other || other.id === s.id || item.value.index < 4 || other.shield > 0) continue;
+        if (segmentDistanceSquared(item.point, start, head) < 19 ** 2) { deaths.set(s.id, other.id); break; }
+      }
+      if (deaths.has(s.id) && s.powers.shield > 0) { deaths.delete(s.id); s.powers.shield = 0; s.shield = 1; }
+    }
+    for (const [id, killerId] of deaths) {
+      const s = this.snakes.get(id); if (!s || !s.alive) continue;
+      s.alive = false; s.boosting = false;
+      const killer = killerId ? this.snakes.get(killerId) : undefined; if (killer) killer.kills++;
+      this.deaths.push({ id, score: s.score, kills: s.kills, length: s.length, generation: s.generation });
+      const brain = this.brains.get(id); if (brain) brain.nextThink = this.time + 2;
+      for (let i = 0; i < s.segments.length; i += 5) this.spawnFood(s.segments[i], .8);
+    }
+    // Death food is bounded, so long-running matches cannot grow without limit.
+    while (this.food.size > LIVE_RULES.foodCount + 300) {
+      const oldest = this.food.keys().next().value; if (!oldest) break;
+      this.food.delete(oldest); this.added.delete(oldest); this.eaten.add(oldest);
+    }
+  }
+  snapshot(serverTime = Date.now()): LiveSnapshot {
+    return { roomId: this.roomId, tick: this.tick, serverTime, snakes: [...this.snakes.values()].map(s => ({ ...s, powers: { ...s.powers }, segments: s.segments.map(p => [...p] as Point) })), food: [...this.food.values()], powers: this.powers };
+  }
+  clearNetworkChanges() { this.eaten.clear(); this.added.clear(); for (const trail of this.trails.values()) trail.length = 0; this.keyframe = false; }
+}
