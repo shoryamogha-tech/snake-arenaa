@@ -1,5 +1,11 @@
 # Roadmap
 
+## Current request — genuine public online matches
+- [ ] Connect Play Online to a shared global arena; keep AI under Practice and preserve private rooms
+- [ ] Run movement, food, collisions, bot filling and top-ten rankings on the server, not client-submitted scores
+- [ ] Verify two independent players join the same arena, share snapshots and leave without closing it
+- [ ] Check mobile controls, connection failures and top-ten leaderboard; document scale/latency limitations
+
 ## Current request — shop, cosmetics, and Android ads
 - [x] Latest correction: raise only the last five paid products in each cosmetic category by 50%; keep all earlier prices, ownership, and earned rewards unchanged
 - [x] Add shared smooth skin textures to both modes and polished animated shop previews
