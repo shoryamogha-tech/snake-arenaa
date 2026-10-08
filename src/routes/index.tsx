@@ -2067,7 +2067,7 @@ function Game() {
 
             <nav className="portrait-play-stack" aria-label="Play modes">
               <Button className="portrait-play-button offline" onClick={startGame}>
-                <span aria-hidden="true">🎮</span><strong>PRACTICE</strong>
+                <span aria-hidden="true">🎮</span><strong>PLAY ONLINE</strong>
               </Button>
               <button className="portrait-play-button custom" onClick={() => setShowCustom(true)}>
                 <span aria-hidden="true">⚙</span><strong>CUSTOM MATCH</strong>
