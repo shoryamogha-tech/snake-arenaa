@@ -1,5 +1,11 @@
 # Roadmap
 
+## Current request — authoritative real-time multiplayer
+- [ ] Audit deployable live-server support and existing gameplay parity
+- [ ] Implement public queue, human-first bot fill, authoritative simulation and reconnect lifecycle
+- [ ] Add fair Easy/Normal/Hard bot strategies, smooth synchronization and honest player indicators
+- [ ] Preserve controls, cosmetics, scoring, XP, food and private rooms; verify two-client play and performance
+
 ## Current request — remove Play Online
 - [x] Remove the public online menu action and its mounted game screen; preserve Practice and Custom Match
 
