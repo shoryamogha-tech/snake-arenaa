@@ -2069,10 +2069,10 @@ function Game() {
 
             <nav className="portrait-play-stack" aria-label="Play modes">
               <Button className="portrait-play-button online" onClick={() => window.setTimeout(() => setShowOnline(true), 260)}>
-                <span aria-hidden="true">ϟ</span><strong>PLAY ONLINE</strong>
+                <span aria-hidden="true">🌐</span><strong>PLAY ONLINE</strong>
               </Button>
               <Button className="portrait-play-button offline" onClick={startGame}>
-                <span aria-hidden="true">🎮</span><strong>PRACTICE · AI</strong>
+                <span aria-hidden="true">🎮</span><strong>PRACTICE</strong>
               </Button>
               <button className="portrait-play-button custom" onClick={() => setShowCustom(true)}>
                 <span aria-hidden="true">⚙</span><strong>CUSTOM MATCH</strong>

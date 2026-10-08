@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const ONLINE_RULES = { capacity: 12, fillTarget: 10, leaderboardSize: 10, radius: 1780, viewScale: 1.82 } as const;
+export const ONLINE_RULES = { capacity: 12, fillTarget: 10, leaderboardSize: 3, radius: 1780, viewScale: 1.82 } as const;
 const snakeSchema = z.object({
   id: z.string(), name: z.string(), color: z.string(), bot: z.boolean(), alive: z.boolean(),
   x: z.number(), y: z.number(), angle: z.number(), score: z.number(), kills: z.number(), shield: z.number(),

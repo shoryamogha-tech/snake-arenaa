@@ -62,6 +62,13 @@
 }
 
 :root {
+  --arena-grass: #4fa347;
+  --arena-grass-light: #57ae4e;
+  --arena-danger: #7f1d1d;
+  --arena-boundary: #ef4444;
+  --arena-pupil: #000000;
+  --arena-hud: oklch(0.18 0.045 155 / 75%);
+  --arena-hud-border: oklch(0.85 0.1 155 / 25%);
   --texture-highlight: oklch(1 0 0 / 72%);
   --texture-shade: oklch(0.12 0.025 260 / 80%);
   --cosmetic-surface: oklch(0.18 0.034 235);
@@ -491,26 +498,27 @@
 .cosmetic-confirm:hover { background: var(--cosmetic-selected); }
 
 .effects-section { width: 100%; max-width: 680px; margin-inline: auto; }
-.online-arena { position: fixed; inset: 0; z-index: 45; background: var(--cosmetic-surface); color: var(--cosmetic-text); touch-action: none; }
+.online-arena { position: fixed; inset: 0; z-index: 45; background: var(--arena-grass); color: var(--cosmetic-text); touch-action: none; }
 .online-canvas { width: 100%; height: 100%; display: block; }
 .online-toolbar { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; display: flex; align-items: flex-start; gap: 6px; max-width: calc(100% - 166px); }
-.online-toolbar button { flex-shrink: 0; background: var(--cosmetic-item); color: var(--cosmetic-text); }
+.online-toolbar button { flex-shrink: 0; background: var(--arena-hud); color: var(--cosmetic-text); }
 .online-toolbar strong { font-size: 12px; display: block; }
 .online-toolbar span, .online-toolbar small { display: block; font-size: 9px; margin-top: 3px; }
 .online-toolbar small { opacity: .65; }
-.online-ranking { position: absolute; right: 8px; top: max(10px, env(safe-area-inset-top)); width: 145px; background: color-mix(in oklch, var(--cosmetic-surface) 92%, transparent); border: 1px solid var(--cosmetic-border); border-radius: 8px; padding: 8px; }
+.online-ranking { position: absolute; right: 8px; top: max(10px, env(safe-area-inset-top)); width: 145px; background: var(--arena-hud); border: 1px solid var(--arena-hud-border); border-radius: 8px; padding: 8px; pointer-events: none; }
+.online-ranking-self { display: flex; justify-content: space-between; border-top: 1px solid var(--arena-hud-border); margin-top: 5px; padding-top: 5px; font-size: 9px; color: var(--cosmetic-selected); }
 .online-ranking h2 { font-size: 10px; font-weight: 900; margin-bottom: 6px; display: flex; justify-content: space-between; color: var(--cosmetic-selected); }
 .online-ranking h2 span { font-size: 8px; }
 .online-ranking li { display: grid; grid-template-columns: 12px minmax(0,1fr) auto; gap: 4px; min-height: 25px; align-items: center; font-size: 9px; }
 .online-ranking li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .online-ranking li small { display: block; font-size: 7px; opacity: .55; }
 .online-ranking li[data-self="true"] { color: var(--cosmetic-selected); }
-.online-score { position: absolute; bottom: max(22px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); text-align: center; }
+.online-score { position: absolute; bottom: max(22px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); text-align: center; background: var(--arena-hud); border-radius: 8px; padding: 6px 12px; }
 .online-score strong { display: block; font-size: 28px; font-weight: 900; }
 .online-score span { font-size: 9px; }
-.online-joystick { width: 96px; height: 96px; position: absolute; bottom: max(22px, env(safe-area-inset-bottom)); left: 24px; border: 1px solid var(--cosmetic-border); background: color-mix(in oklch, var(--cosmetic-item) 60%, transparent); border-radius: 50%; display: grid; place-items: center; }
+.online-joystick { width: 96px; height: 96px; position: absolute; bottom: max(22px, env(safe-area-inset-bottom)); left: 24px; border: 1px solid var(--arena-hud-border); background: var(--arena-hud); border-radius: 50%; display: grid; place-items: center; }
 .online-joystick span { width: 40px; height: 40px; border-radius: 50%; background: var(--cosmetic-accent); opacity: .75; pointer-events: none; }
-.online-boost { width: 64px; height: 64px; position: absolute; right: 24px; bottom: max(36px, env(safe-area-inset-bottom)); border-radius: 50%; border: 2px solid var(--cosmetic-selected); background: var(--cosmetic-item); color: var(--cosmetic-selected); }
+.online-boost { width: 64px; height: 64px; position: absolute; right: 24px; bottom: max(36px, env(safe-area-inset-bottom)); border-radius: 50%; border: 2px solid var(--cosmetic-selected); background: var(--arena-hud); color: var(--cosmetic-selected); }
 .online-boost[aria-pressed="true"] { background: var(--cosmetic-selected); color: var(--cosmetic-surface); }
 .online-overlay { position: absolute; inset: 0; background: color-mix(in oklch, var(--cosmetic-surface) 80%, transparent); display: grid; place-items: center; padding: 20px; }
 .online-dialog { max-width: 340px; width: 100%; padding: 24px; border: 1px solid var(--cosmetic-border); border-radius: 8px; background: var(--cosmetic-item); text-align: center; }
