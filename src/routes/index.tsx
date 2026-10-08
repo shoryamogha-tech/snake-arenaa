@@ -1,5 +1,4 @@
 import CustomRoom from "@/components/CustomRoom";
-import OnlineArena from "@/components/OnlineArena";
 import { CosmeticPreview } from "@/components/CosmeticPreview";
 import { Button } from "@/components/ui/button";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
@@ -419,7 +418,6 @@ function Game() {
   const [dead, setDead] = useState(false);
   const [started, setStarted] = useState(false);
   const [showSkins, setShowSkins] = useState(false);
-  const [showOnline, setShowOnline] = useState(false);
   const [skinsTab, setSkinsTab] = useState<"THEMES" | "SKINS" | "EFFECTS" | "AVATARS">("SKINS");
   const [showSettings, setShowSettings] = useState(false);
   const [nickname, setNickname] = useState<string>(() => {
@@ -2068,9 +2066,6 @@ function Game() {
             </div>
 
             <nav className="portrait-play-stack" aria-label="Play modes">
-              <Button className="portrait-play-button online" onClick={() => window.setTimeout(() => setShowOnline(true), 260)}>
-                <span aria-hidden="true">🌐</span><strong>PLAY ONLINE</strong>
-              </Button>
               <Button className="portrait-play-button offline" onClick={startGame}>
                 <span aria-hidden="true">🎮</span><strong>PRACTICE</strong>
               </Button>
@@ -2235,10 +2230,6 @@ function Game() {
         </div>
       )}
 
-
-      {showOnline && (
-        <OnlineArena nickname={nickname} color={resolveColors(themeId, skinId)[0]} glow={resolveColors(themeId, skinId)[1]} soundVol={soundVol} onExit={() => setShowOnline(false)} />
-      )}
 
       {showCustom && (
         <CustomRoom

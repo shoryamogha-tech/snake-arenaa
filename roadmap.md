@@ -1,16 +1,16 @@
 # Roadmap
 
+## Current request — remove Play Online
+- [x] Remove the public online menu action and its mounted game screen; preserve Practice and Custom Match
+
 ## Current request — online visual parity
 - [x] Match Online to the green Practice/Custom arena and compact game HUD
 - [x] Show three ranked participants only; hide aggregate bot and online-player counters
 - [x] Preserve shared real-player matchmaking and bot filling; clarify home Online and Practice buttons
 - [x] Verified mobile home and green online match at 393×537, exactly three ranked rows, hidden aggregate counts, and successful live connection; shared matchmaking untouched
 
-## Current request — genuine public online matches
-- [ ] Connect Play Online to a shared global arena; keep AI under Practice and preserve private rooms
-- [ ] Run movement, food, collisions, bot filling and top-ten rankings on the server, not client-submitted scores
-- [ ] Verify two independent players join the same arena, share snapshots and leave without closing it
-- [ ] Check mobile controls, connection failures and top-ten leaderboard; document scale/latency limitations
+## Public online matches — cancelled by latest request
+Public Play Online is removed from the app; earlier public matchmaking tasks are no longer active. Private Custom Match remains available.
 
 ## Current request — shop, cosmetics, and Android ads
 - [x] Latest correction: raise only the last five paid products in each cosmetic category by 50%; keep all earlier prices, ownership, and earned rewards unchanged
