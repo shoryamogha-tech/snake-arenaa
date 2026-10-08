@@ -14,14 +14,13 @@ export default function OnlineArena({ nickname, color, glow, soundVol, onExit }:
   const previous = useRef<OnlineSnapshot | null>(null);
   const received = useRef(0);
   const input = useRef({ heading: 0, boost: false });
-  const token = useRef<string | null>(null);
+  const reconnect = useRef<() => void>(() => {});
   const action = useRef<"poll" | "respawn">("poll");
   const aliveBefore = useRef(true);
   const joystick = useRef<{ id: number; x: number; y: number } | null>(null);
   const [snapshot, setSnapshot] = useState<OnlineSnapshot | null>(null);
   const [status, setStatus] = useState("CONNECTING");
   const [failure, setFailure] = useState(false);
-  const [retry, setRetry] = useState(0);
   const [ping, setPing] = useState(0);
   const [boost, setBoost] = useState(false);
   const [stick, setStick] = useState({ x: 0, y: 0 });
@@ -74,7 +73,6 @@ export default function OnlineArena({ nickname, color, glow, soundVol, onExit }:
         if (!next.token) throw new Error("No session");
         ownToken = next.token;
         if (stopped) { await supabase.rpc("online_sync", { _token: ownToken, _heading: 0, _boost: false, _action: "leave" }); return; }
-        token.current = ownToken;
         input.current.heading = next.state.snakes.find(s => s.id === next.playerId)?.angle ?? 0;
         // Do not retain the session capability in render state or diagnostics.
         accept({ ...next, token: undefined });
@@ -83,14 +81,20 @@ export default function OnlineArena({ nickname, color, glow, soundVol, onExit }:
         if (!stopped) { setFailure(true); setStatus("UNABLE TO CONNECT"); }
       }
     };
+    reconnect.current = () => {
+      failures = 0;
+      setFailure(false);
+      setStatus("RECONNECTING");
+      if (ownToken) void poll(); else void join();
+    };
     void join();
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);
       if (ownToken) void supabase.rpc("online_sync", { _token: ownToken, _heading: 0, _boost: false, _action: "leave" });
-      token.current = null;
+      reconnect.current = () => {};
     };
-  }, [nickname, color, retry, soundVol]);
+  }, [nickname, color, soundVol]);
 
   useEffect(() => {
     const el = canvas.current;
@@ -197,7 +201,7 @@ export default function OnlineArena({ nickname, color, glow, soundVol, onExit }:
       {(failure || !snapshot || me && !me.alive) && <div className="online-overlay"><div className="online-dialog">
         <h2>{failure ? "CONNECTION INTERRUPTED" : !snapshot ? "JOINING WORLD ARENA" : "GAME OVER"}</h2>
         <p>{failure ? "Your connection to the arena is unavailable." : !snapshot ? "Connecting to the shared arena…" : `SCORE ${me?.score ?? 0} · KILLS ${me?.kills ?? 0}`}</p>
-        {failure ? <Button onClick={() => setRetry(r => r + 1)}><RotateCcw />Reconnect</Button> : snapshot && <Button onClick={() => { action.current = "respawn"; }}><RotateCcw />Play again</Button>}
+        {failure ? <Button onClick={() => reconnect.current()}><RotateCcw />Reconnect</Button> : snapshot && <Button onClick={() => { action.current = "respawn"; }}><RotateCcw />Play again</Button>}
         <Button variant="ghost" onClick={onExit}><ArrowLeft />Back to menu</Button>
       </div></div>}
     </section>
