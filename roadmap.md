@@ -1,5 +1,11 @@
 # Roadmap
 
+## Current request — online visual parity
+- [x] Match Online to the green Practice/Custom arena and compact game HUD
+- [x] Show three ranked participants only; hide aggregate bot and online-player counters
+- [x] Preserve shared real-player matchmaking and bot filling; clarify home Online and Practice buttons
+- [ ] Verify mobile home and online match appearance, top-three ordering, and unchanged shared matchmaking
+
 ## Current request — genuine public online matches
 - [ ] Connect Play Online to a shared global arena; keep AI under Practice and preserve private rooms
 - [ ] Run movement, food, collisions, bot filling and top-ten rankings on the server, not client-submitted scores

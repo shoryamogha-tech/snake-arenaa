@@ -21,7 +21,6 @@ export default function OnlineArena({ nickname, color, glow, soundVol, onExit }:
   const [snapshot, setSnapshot] = useState<OnlineSnapshot | null>(null);
   const [status, setStatus] = useState("CONNECTING");
   const [failure, setFailure] = useState(false);
-  const [ping, setPing] = useState(0);
   const [boost, setBoost] = useState(false);
   const [stick, setStick] = useState({ x: 0, y: 0 });
 
@@ -52,7 +51,6 @@ export default function OnlineArena({ nickname, color, glow, soundVol, onExit }:
         if (action.current === requestedAction) action.current = "poll";
         failures = 0;
         setStatus("LIVE");
-        setPing(Math.round(performance.now() - start));
       } catch {
         if (stopped) return;
         failures++;
@@ -111,12 +109,14 @@ export default function OnlineArena({ nickname, color, glow, soundVol, onExit }:
     });
     observer.observe(el);
     const css = getComputedStyle(el);
-    const background = css.getPropertyValue("--cosmetic-surface").trim();
-    const grid = css.getPropertyValue("--cosmetic-border").trim();
+    const background = css.getPropertyValue("--arena-grass").trim();
+    const grid = css.getPropertyValue("--arena-grass-light").trim();
+    const danger = css.getPropertyValue("--arena-danger").trim();
+    const pupil = css.getPropertyValue("--arena-pupil").trim();
     const text = css.getPropertyValue("--cosmetic-text").trim();
-    const boundary = css.getPropertyValue("--destructive").trim();
+    const boundary = css.getPropertyValue("--arena-boundary").trim();
     const render = () => {
-      ctx.fillStyle = background; ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = danger; ctx.fillRect(0, 0, width, height);
       const next = latest.current;
       if (next) {
         const me = next.state.snakes.find(s => s.id === next.playerId);
@@ -127,12 +127,19 @@ export default function OnlineArena({ nickname, color, glow, soundVol, onExit }:
         const camY = oldMe && me ? oldMe.y + (me.y - oldMe.y) * blend : me?.y ?? 0;
         const scale = 1 / ONLINE_RULES.viewScale;
         ctx.save(); ctx.translate(width / 2, height / 2); ctx.scale(scale, scale); ctx.translate(-camX, -camY);
-        ctx.strokeStyle = grid; ctx.lineWidth = 1; ctx.globalAlpha = .25;
         const halfW = width / scale / 2; const halfH = height / scale / 2;
-        for (let x = Math.floor((camX - halfW) / 80) * 80; x < camX + halfW; x += 80) { ctx.beginPath(); ctx.moveTo(x, camY - halfH); ctx.lineTo(x, camY + halfH); ctx.stroke(); }
-        for (let y = Math.floor((camY - halfH) / 80) * 80; y < camY + halfH; y += 80) { ctx.beginPath(); ctx.moveTo(camX - halfW, y); ctx.lineTo(camX + halfW, y); ctx.stroke(); }
-        ctx.globalAlpha = 1;
+        ctx.save(); ctx.beginPath(); ctx.arc(0, 0, ONLINE_RULES.radius, 0, Math.PI * 2); ctx.clip();
+        ctx.fillStyle = background; ctx.fillRect(camX - halfW, camY - halfH, halfW * 2, halfH * 2);
+        ctx.fillStyle = grid;
+        for (let x = Math.floor((camX - halfW) / 64) * 64; x < camX + halfW; x += 64) {
+          for (let y = Math.floor((camY - halfH) / 64) * 64; y < camY + halfH; y += 64) {
+            if ((Math.round(x / 64) + Math.round(y / 64)) % 2 === 0) ctx.fillRect(x, y, 64, 64);
+          }
+        }
+        ctx.restore();
+        ctx.globalAlpha = .6 + Math.sin(performance.now() / 250) * .25;
         ctx.strokeStyle = boundary; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(0, 0, ONLINE_RULES.radius, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
         for (const food of next.state.food) {
           if (Math.abs(food.x - camX) > halfW + 20 || Math.abs(food.y - camY) > halfH + 20) continue;
           drawArenaFood(ctx, { ...food, r: FOOD_RULES[food.kind].radius, color: food.kind === "iceCream" ? "#f9a8d4" : food.kind === "burger" ? "#f59e0b" : "#ef4444" }, food.x, food.y);
@@ -150,7 +157,7 @@ export default function OnlineArena({ nickname, color, glow, soundVol, onExit }:
             if (i === 0) {
               ctx.save(); ctx.translate(x, y); ctx.rotate(s.angle);
               ctx.fillStyle = text; ctx.beginPath(); ctx.arc(5, -5, 4, 0, Math.PI * 2); ctx.arc(5, 5, 4, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = background; ctx.beginPath(); ctx.arc(7, -5, 2, 0, Math.PI * 2); ctx.arc(7, 5, 2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+              ctx.fillStyle = pupil; ctx.beginPath(); ctx.arc(7, -5, 2, 0, Math.PI * 2); ctx.arc(7, 5, 2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
               if (s.shield > 0) { ctx.strokeStyle = text; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI * 2); ctx.stroke(); }
               ctx.font = "bold 16px Arial"; ctx.textAlign = "center"; ctx.fillStyle = text; ctx.fillText(s.name + (s.bot ? " [BOT]" : ""), x, y - 28);
             }
@@ -173,20 +180,19 @@ export default function OnlineArena({ nickname, color, glow, soundVol, onExit }:
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", blur); };
   }, []);
   const me = snapshot?.state.snakes.find(s => s.id === snapshot.playerId);
-  const humans = snapshot?.state.snakes.filter(s => !s.bot).length ?? 0;
-  const bots = snapshot?.state.snakes.filter(s => s.bot).length ?? 0;
-  const board = snapshot?.leaderboard ?? (snapshot ? topOnlinePlayers(snapshot.state.snakes) : []);
+  const board = snapshot ? topOnlinePlayers(snapshot.state.snakes) : [];
   return (
     <section className="online-arena" aria-label="Online arena">
       <canvas ref={canvas} className="online-canvas" aria-label="Shared online game"
         onPointerMove={e => { if (e.pointerType === "mouse") input.current.heading = Math.atan2(e.clientY - e.currentTarget.clientHeight / 2, e.clientX - e.currentTarget.clientWidth / 2); }} />
       <div className="online-toolbar">
         <Button variant="ghost" size="icon" title="Leave online match" aria-label="Leave online match" onClick={onExit}><ArrowLeft /></Button>
-        <div><strong>WORLD ARENA</strong><span role="status">{status} · {humans} REAL · {bots} BOTS</span><small>{ping} ms · {snapshot ? `ARENA ${snapshot.roomId.slice(0, 6).toUpperCase()}` : "MATCHMAKING"}</small></div>
+        <div><strong>SNAKE ARENA</strong><span role="status">{status}</span></div>
       </div>
-      {snapshot && <aside className="online-ranking" aria-label="Top 10 leaderboard">
-        <h2>TOP 10 <span>SCORE</span></h2>
-        <ol>{board.map((p, i) => <li key={p.id} data-self={p.id === snapshot.playerId}><b>{i + 1}</b><span>{p.name}<small>{p.bot ? "BOT" : "PLAYER"}{!p.alive ? " · OUT" : ""}</small></span><strong>{p.score.toLocaleString()}</strong></li>)}</ol>
+      {snapshot && <aside className="online-ranking" aria-label="Top 3 leaderboard">
+        <h2>TOP 3 <span>SCORE</span></h2>
+        <ol>{board.map((p, i) => <li key={p.id} data-self={p.id === snapshot.playerId}><b>{["①", "②", "③"][i]}</b><span>{p.name}<small>{p.bot ? "BOT" : "PLAYER"}{!p.alive ? " · OUT" : ""}</small></span><strong>{p.score.toLocaleString()}</strong></li>)}</ol>
+        <div className="online-ranking-self"><span>YOU</span><strong>{(me?.score ?? 0).toLocaleString()}</strong></div>
       </aside>}
       {me?.alive && <><div className="online-score"><strong>{me.score.toLocaleString()}</strong><span>SCORE · {me.kills} KILLS</span></div>
         <div className="online-joystick" aria-label="Steering joystick"
