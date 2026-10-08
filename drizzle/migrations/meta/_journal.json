@@ -8,6 +8,20 @@
       "when": 1788802161946,
       "tag": "0000_create_ranked_player_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791478720763,
+      "tag": "0001_shared_online_arenas",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791478907354,
+      "tag": "0002_resolve_online_snapshot_aliases",
+      "breakpoints": true
     }
   ]
 }

@@ -135,6 +135,68 @@ export type Database = {
         }
         Relationships: []
       }
+      online_arenas: {
+        Row: {
+          created_at: string
+          id: string
+          state: Json
+          tick_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          state?: Json
+          tick_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          state?: Json
+          tick_at?: string
+        }
+        Relationships: []
+      }
+      online_sessions: {
+        Row: {
+          boosting: boolean
+          color: string
+          heading: number
+          id: string
+          name: string
+          room_id: string
+          seen_at: string
+          token_hash: string
+        }
+        Insert: {
+          boosting?: boolean
+          color?: string
+          heading?: number
+          id?: string
+          name?: string
+          room_id: string
+          seen_at?: string
+          token_hash: string
+        }
+        Update: {
+          boosting?: boolean
+          color?: string
+          heading?: number
+          id?: string
+          name?: string
+          room_id?: string
+          seen_at?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "online_sessions_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "online_arenas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ranked_player_profiles: {
         Row: {
           best_score: number
@@ -182,7 +244,31 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      online_food: { Args: never; Returns: Json }
+      online_join: { Args: { _color: string; _name: string }; Returns: Json }
+      online_spawn: {
+        Args: {
+          _bot: boolean
+          _color: string
+          _id: string
+          _name: string
+          _snakes: Json
+        }
+        Returns: Json
+      }
+      online_step: {
+        Args: { _dt: number; _room: string; _state: Json }
+        Returns: Json
+      }
+      online_sync: {
+        Args: {
+          _action?: string
+          _boost: boolean
+          _heading: number
+          _token: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never
