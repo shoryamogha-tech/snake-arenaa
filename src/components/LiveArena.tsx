@@ -11,13 +11,13 @@ type Props = { nickname: string; profileKey: string; color: string; glow: string
 type Predicted = { x: number; y: number; angle: number; generation: number };
 export default function LiveArena(props: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const latest = useRef<LiveSnapshot>();
-  const previous = useRef<LiveSnapshot>();
+  const latest = useRef<LiveSnapshot | undefined>(undefined);
+  const previous = useRef<LiveSnapshot | undefined>(undefined);
   const received = useRef(0);
   const playerId = useRef("");
-  const connection = useRef<LiveConnection>();
+  const connection = useRef<LiveConnection | undefined>(undefined);
   const input = useRef({ heading: 0, boost: false });
-  const predicted = useRef<Predicted>();
+  const predicted = useRef<Predicted | undefined>(undefined);
   const camera = useRef({ x: 0, y: 0 });
   const joystick = useRef<{ id: number; x: number; y: number } | null>(null);
   const [snapshot, setSnapshot] = useState<LiveSnapshot>();

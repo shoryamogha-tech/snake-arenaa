@@ -48,7 +48,7 @@ export type ServerMessage =
   | { type: "ping" };
 
 export function normalizeAngle(angle: number) { return Math.atan2(Math.sin(angle), Math.cos(angle)); }
-export function turnTowards(angle: number, target: number, dt: number, rate = LIVE_RULES.turnRate) {
+export function turnTowards(angle: number, target: number, dt: number, rate: number = LIVE_RULES.turnRate) {
   const difference = normalizeAngle(target - angle);
   return normalizeAngle(angle + Math.max(-rate * dt, Math.min(rate * dt, difference)));
 }
