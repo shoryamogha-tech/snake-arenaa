@@ -270,12 +270,6 @@ export default function CustomRoom({
       .on("postgres_changes", { event: "*", schema: "public", table: "custom_rooms", filter: `id=eq.${roomId}` }, () =>
         refreshRoom(roomId),
       )
-      .on("postgres_changes", { event: "*", schema: "public", table: "custom_room_players", filter: `room_id=eq.${roomId}` }, () =>
-        refreshRoom(roomId),
-      )
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "custom_room_events", filter: `room_id=eq.${roomId}` }, (p) =>
-        setEvents((prev) => [p.new as RoomEvent, ...prev].slice(0, 8)),
-      )
       .on("broadcast", { event: "snake" }, ({ payload }) => {
         const p = payload as Remote & { id: string };
         if (p.id === playerId) return;
