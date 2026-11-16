@@ -163,9 +163,8 @@ export const joinCustomRoom = createServerFn({ method: "POST" })
         kind: "join",
         message: `${data.name} joined the room`,
       });
-    }
-
       return { ok: true as const, room, accessToken };
+    }
   });
 
 export const getCustomRoomState = createServerFn({ method: "POST" })
