@@ -5,6 +5,29 @@ const playerSchema = z.object({
   playerId: z.string().trim().min(6).max(64),
   name: z.string().trim().min(1).max(16),
 });
+const accessTokenSchema = z.string().regex(/^[\da-f]{64}$/i);
+
+function createRoomAccessToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function hashRoomAccessToken(token: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function verifyRoomPlayer(supabaseAdmin: any, roomId: string, playerId: string, accessToken: string) {
+  const tokenHash = await hashRoomAccessToken(accessToken);
+  const { data } = await supabaseAdmin
+    .from("custom_room_players")
+    .select("id, name, is_host")
+    .eq("room_id", roomId)
+    .eq("player_id", playerId)
+    .eq("access_token_hash", tokenHash)
+    .maybeSingle();
+  return data;
+}
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -27,6 +50,8 @@ export const createCustomRoom = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const accessToken = createRoomAccessToken();
+    const accessTokenHash = await hashRoomAccessToken(accessToken);
 
     // purge stale rooms so codes stay reusable and lobbies don't pile up
     const stale = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
@@ -57,6 +82,7 @@ export const createCustomRoom = createServerFn({ method: "POST" })
         name: data.name,
         color: data.color,
         is_host: true,
+        access_token_hash: accessTokenHash,
       });
       await supabaseAdmin.from("custom_room_events").insert({
         room_id: room.id,
@@ -64,7 +90,7 @@ export const createCustomRoom = createServerFn({ method: "POST" })
         message: `${data.name} created the room`,
       });
 
-      return { ok: true as const, room };
+      return { ok: true as const, room, accessToken };
     }
 
     return { ok: false as const, error: "Could not generate a free room code." };
@@ -80,6 +106,7 @@ export const joinCustomRoom = createServerFn({ method: "POST" })
           .toUpperCase()
           .regex(/^[A-Z0-9]{6}$/, "Room codes are 6 letters/numbers"),
         color: z.string().trim().max(16).default("#22c55e"),
+        accessToken: accessTokenSchema.optional(),
       })
       .parse(input),
   )
@@ -112,17 +139,24 @@ export const joinCustomRoom = createServerFn({ method: "POST" })
     }
 
     if (existing) {
+      if (!data.accessToken || !(await verifyRoomPlayer(supabaseAdmin, room.id, data.playerId, data.accessToken))) {
+        return { ok: false as const, error: "This player is already in the room on another session." };
+      }
       await supabaseAdmin
         .from("custom_room_players")
         .update({ name: data.name, color: data.color, last_seen: new Date().toISOString() })
         .eq("id", existing.id);
+      return { ok: true as const, room, accessToken: data.accessToken };
     } else {
+      const accessToken = createRoomAccessToken();
+      const accessTokenHash = await hashRoomAccessToken(accessToken);
       await supabaseAdmin.from("custom_room_players").insert({
         room_id: room.id,
         player_id: data.playerId,
         name: data.name,
         color: data.color,
         is_host: room.host_id === data.playerId,
+        access_token_hash: accessTokenHash,
       });
       await supabaseAdmin.from("custom_room_events").insert({
         room_id: room.id,
@@ -131,12 +165,29 @@ export const joinCustomRoom = createServerFn({ method: "POST" })
       });
     }
 
-    return { ok: true as const, room };
+      return { ok: true as const, room, accessToken };
+  });
+
+export const getCustomRoomState = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({
+    roomId: z.string().uuid(), playerId: playerSchema.shape.playerId, accessToken: accessTokenSchema,
+  }).parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const member = await verifyRoomPlayer(supabaseAdmin, data.roomId, data.playerId, data.accessToken);
+    if (!member) return { ok: false as const, error: "Room access expired." };
+    const [{ data: room }, { data: players }, { data: events }] = await Promise.all([
+      supabaseAdmin.from("custom_rooms").select("*").eq("id", data.roomId).maybeSingle(),
+      supabaseAdmin.from("custom_room_players").select("id,room_id,player_id,name,color,is_host,score,kills,alive,last_seen,joined_at").eq("room_id", data.roomId).order("joined_at"),
+      supabaseAdmin.from("custom_room_events").select("id,room_id,kind,message,created_at").eq("room_id", data.roomId).order("created_at", { ascending: false }).limit(8),
+    ]);
+    if (!room) return { ok: false as const, error: "The host closed this room." };
+    return { ok: true as const, room, players: players ?? [], events: events ?? [] };
   });
 
 export const startCustomMatch = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
-    z.object({ playerId: z.string().min(6).max(64), roomId: z.string().uuid() }).parse(input),
+    z.object({ playerId: z.string().min(6).max(64), roomId: z.string().uuid(), accessToken: accessTokenSchema }).parse(input),
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -147,7 +198,8 @@ export const startCustomMatch = createServerFn({ method: "POST" })
       .maybeSingle();
 
     if (!room) return { ok: false as const, error: "Room no longer exists." };
-    if (room.host_id !== data.playerId) return { ok: false as const, error: "Only the host can start." };
+    const member = await verifyRoomPlayer(supabaseAdmin, room.id, data.playerId, data.accessToken);
+    if (room.host_id !== data.playerId || !member?.is_host) return { ok: false as const, error: "Only the host can start." };
 
     const now = Date.now();
     const startedAt = new Date(now + 5000);
@@ -177,7 +229,7 @@ export const startCustomMatch = createServerFn({ method: "POST" })
 
 export const rematchCustomRoom = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
-    z.object({ playerId: z.string().min(6).max(64), roomId: z.string().uuid() }).parse(input),
+    z.object({ playerId: z.string().min(6).max(64), roomId: z.string().uuid(), accessToken: accessTokenSchema }).parse(input),
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -187,7 +239,8 @@ export const rematchCustomRoom = createServerFn({ method: "POST" })
       .eq("id", data.roomId)
       .maybeSingle();
     if (!room) return { ok: false as const, error: "Room no longer exists." };
-    if (room.host_id !== data.playerId) return { ok: false as const, error: "Only the host can rematch." };
+    const member = await verifyRoomPlayer(supabaseAdmin, room.id, data.playerId, data.accessToken);
+    if (room.host_id !== data.playerId || !member?.is_host) return { ok: false as const, error: "Only the host can rematch." };
 
     const { data: updated, error } = await supabaseAdmin
       .from("custom_rooms")
@@ -230,7 +283,7 @@ export const endCustomMatch = createServerFn({ method: "POST" })
 
 export const leaveCustomRoom = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
-    z.object({ playerId: z.string().min(6).max(64), roomId: z.string().uuid() }).parse(input),
+    z.object({ playerId: z.string().min(6).max(64), roomId: z.string().uuid(), accessToken: accessTokenSchema }).parse(input),
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -240,6 +293,9 @@ export const leaveCustomRoom = createServerFn({ method: "POST" })
       .eq("id", data.roomId)
       .maybeSingle();
     if (!room) return { ok: true as const, closed: true };
+
+    const member = await verifyRoomPlayer(supabaseAdmin, room.id, data.playerId, data.accessToken);
+    if (!member) return { ok: false as const, error: "Room access expired." };
 
     // host leaving terminates the room for everyone; no host reassignment
     if (room.host_id === data.playerId) {
@@ -268,4 +324,33 @@ export const leaveCustomRoom = createServerFn({ method: "POST" })
       });
     }
     return { ok: true as const, closed: false };
+  });
+
+export const updateCustomRoomPlayerStats = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({
+    roomId: z.string().uuid(), playerId: playerSchema.shape.playerId, accessToken: accessTokenSchema,
+    score: z.number().int().min(0).max(1_000_000), kills: z.number().int().min(0).max(100_000), alive: z.boolean(),
+  }).parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const member = await verifyRoomPlayer(supabaseAdmin, data.roomId, data.playerId, data.accessToken);
+    if (!member) return { ok: false as const };
+    const { error } = await supabaseAdmin.from("custom_room_players").update({
+      score: data.score, kills: data.kills, alive: data.alive, last_seen: new Date().toISOString(),
+    }).eq("room_id", data.roomId).eq("player_id", data.playerId);
+    return { ok: !error } as const;
+  });
+
+export const postCustomRoomEvent = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({
+    roomId: z.string().uuid(), playerId: playerSchema.shape.playerId, accessToken: accessTokenSchema,
+    kind: z.enum(["kill", "respawn"]), message: z.string().trim().min(1).max(120),
+  }).parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (!(await verifyRoomPlayer(supabaseAdmin, data.roomId, data.playerId, data.accessToken))) return { ok: false as const };
+    const { error } = await supabaseAdmin.from("custom_room_events").insert({
+      room_id: data.roomId, kind: data.kind, message: data.message,
+    });
+    return { ok: !error } as const;
   });
