@@ -165,6 +165,10 @@ export default function CustomRoom({
   const fetchRoomState = useServerFn(getCustomRoomState);
   const updatePlayerStats = useServerFn(updateCustomRoomPlayerStats);
   const postRoomEvent = useServerFn(postCustomRoomEvent);
+  useEffect(() => {
+    const stored = localStorage.getItem(`snakearena-room-access-${playerId}`);
+    if (stored) setAccessToken(stored);
+  }, [playerId]);
   const name = (nickname || "Player").slice(0, 16);
 
   const [view, setView] = useState<"menu" | "create" | "join" | "lobby" | "playing" | "results">("menu");
@@ -358,7 +362,7 @@ export default function CustomRoom({
       if (!res.ok) setError(res.error);
       else {
         setAccessToken(res.accessToken);
-        localStorage.setItem(`snakearena-room-access-${res.room.id}`, res.accessToken);
+        localStorage.setItem(`snakearena-room-access-${playerId}`, res.accessToken);
         setRoom(res.room as Room);
         setView("lobby");
       }
@@ -377,7 +381,7 @@ export default function CustomRoom({
     setBusy(true);
     setError("");
     try {
-      const savedToken = room ? accessToken : "";
+      const savedToken = accessToken || localStorage.getItem(`snakearena-room-access-${playerId}`) || "";
       const res = await joinCustomRoom({ data: {
         playerId, name, code, color,
         ...(savedToken ? { accessToken: savedToken } : {}),
@@ -385,7 +389,7 @@ export default function CustomRoom({
       if (!res.ok) setError(res.error);
       else {
         setAccessToken(res.accessToken);
-        localStorage.setItem(`snakearena-room-access-${res.room.id}`, res.accessToken);
+        localStorage.setItem(`snakearena-room-access-${playerId}`, res.accessToken);
         setRoom(res.room as Room);
         setView("lobby");
       }
@@ -415,7 +419,7 @@ export default function CustomRoom({
     adRequestRef.current?.abort();
     const r = roomRef.current;
     if (r && accessToken) await leaveCustomRoom({ data: { playerId, roomId: r.id, accessToken } }).catch(() => undefined);
-    if (r) localStorage.removeItem(`snakearena-room-access-${r.id}`);
+    if (r) localStorage.removeItem(`snakearena-room-access-${playerId}`);
     setAccessToken("");
     setRoom(null);
     setPlayers([]);
