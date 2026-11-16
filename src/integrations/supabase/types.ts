@@ -48,6 +48,7 @@ export type Database = {
       }
       custom_room_players: {
         Row: {
+          access_token_hash: string | null
           alive: boolean
           color: string
           id: string
@@ -61,6 +62,7 @@ export type Database = {
           score: number
         }
         Insert: {
+          access_token_hash?: string | null
           alive?: boolean
           color?: string
           id?: string
@@ -74,6 +76,7 @@ export type Database = {
           score?: number
         }
         Update: {
+          access_token_hash?: string | null
           alive?: boolean
           color?: string
           id?: string

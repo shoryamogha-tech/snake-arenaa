@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -8,6 +9,9 @@ import {
   rematchCustomRoom,
   endCustomMatch,
   leaveCustomRoom,
+  getCustomRoomState,
+  updateCustomRoomPlayerStats,
+  postCustomRoomEvent,
 } from "@/lib/customRoom.functions";
 import { playSfx, duckFor } from "@/lib/sfx";
 import { showRewardedAd, isTestAdMode, canShowRewardedAd, preloadRewardedAd } from "@/lib/adBridge";
@@ -157,6 +161,14 @@ export default function CustomRoom({
 }) {
 
   const playerId = useMemo(getPlayerId, []);
+  const [accessToken, setAccessToken] = useState("");
+  const fetchRoomState = useServerFn(getCustomRoomState);
+  const updatePlayerStats = useServerFn(updateCustomRoomPlayerStats);
+  const postRoomEvent = useServerFn(postCustomRoomEvent);
+  useEffect(() => {
+    const stored = localStorage.getItem(`snakearena-room-access-${playerId}`);
+    if (stored) setAccessToken(stored);
+  }, [playerId]);
   const name = (nickname || "Player").slice(0, 16);
 
   const [view, setView] = useState<"menu" | "create" | "join" | "lobby" | "playing" | "results">("menu");
@@ -235,22 +247,20 @@ export default function CustomRoom({
 
   // ---------- room realtime ----------
   const refreshRoom = useCallback(async (roomId: string) => {
-    const [{ data: r }, { data: ps }, { data: evs }] = await Promise.all([
-      supabase.from("custom_rooms").select("*").eq("id", roomId).maybeSingle(),
-      supabase.from("custom_room_players").select("*").eq("room_id", roomId).order("joined_at"),
-      supabase.from("custom_room_events").select("*").eq("room_id", roomId).order("created_at", { ascending: false }).limit(8),
-    ]);
-    if (!r) {
+    if (!accessToken) return;
+    const state = await fetchRoomState({ data: { roomId, playerId, accessToken } }).catch(() => null);
+    if (!state?.ok) {
       setRoom(null);
       setPlayers([]);
-      setError("The host closed this room.");
+      setAccessToken("");
+      setError(state?.error ?? "Could not refresh this room.");
       setView("menu");
       return;
     }
-    setRoom(r as Room);
-    setPlayers((ps ?? []) as RoomPlayer[]);
-    setEvents((evs ?? []) as RoomEvent[]);
-  }, []);
+    setRoom(state.room as Room);
+    setPlayers(state.players as RoomPlayer[]);
+    setEvents(state.events as RoomEvent[]);
+  }, [accessToken, fetchRoomState, playerId]);
 
   useEffect(() => {
     if (!room?.id) return;
@@ -259,12 +269,6 @@ export default function CustomRoom({
       .channel(`custom-room-${roomId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "custom_rooms", filter: `id=eq.${roomId}` }, () =>
         refreshRoom(roomId),
-      )
-      .on("postgres_changes", { event: "*", schema: "public", table: "custom_room_players", filter: `room_id=eq.${roomId}` }, () =>
-        refreshRoom(roomId),
-      )
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "custom_room_events", filter: `room_id=eq.${roomId}` }, (p) =>
-        setEvents((prev) => [p.new as RoomEvent, ...prev].slice(0, 8)),
       )
       .on("broadcast", { event: "snake" }, ({ payload }) => {
         const p = payload as Remote & { id: string };
@@ -281,7 +285,9 @@ export default function CustomRoom({
       .subscribe((status) => setConnected(status === "SUBSCRIBED"));
     channelRef.current = ch;
     refreshRoom(roomId);
+    const poll = window.setInterval(() => refreshRoom(roomId), 1500);
     return () => {
+      window.clearInterval(poll);
       supabase.removeChannel(ch);
       channelRef.current = null;
     };
@@ -322,23 +328,23 @@ export default function CustomRoom({
   useEffect(() => {
     if (view !== "playing" || !room) return;
     const t = setInterval(() => {
-      supabase
-        .from("custom_room_players")
-        .update({ score: scoreRef.current, kills: killsRef.current, alive: !deadRef.current, last_seen: new Date().toISOString() })
-        .eq("room_id", room.id)
-        .eq("player_id", playerId)
-        .then(() => undefined);
+      void updatePlayerStats({ data: {
+        roomId: room.id, playerId, accessToken, score: scoreRef.current,
+        kills: killsRef.current, alive: !deadRef.current,
+      } });
     }, 2000);
     return () => clearInterval(t);
-  }, [view, room, playerId]);
+  }, [view, room, playerId, accessToken, updatePlayerStats]);
 
   const logEvent = useCallback(
     (kind: string, message: string) => {
       const r = roomRef.current;
       if (!r) return;
-      supabase.from("custom_room_events").insert({ room_id: r.id, kind, message }).then(() => undefined);
+      if (kind === "kill" || kind === "respawn") {
+        void postRoomEvent({ data: { roomId: r.id, playerId, accessToken, kind, message } });
+      }
     },
-    [],
+    [playerId, accessToken, postRoomEvent],
   );
 
   // ---------- actions ----------
@@ -349,6 +355,9 @@ export default function CustomRoom({
       const res = await createCustomRoom({ data: { playerId, name, durationSeconds: duration, color } });
       if (!res.ok) setError(res.error);
       else {
+        setAccessToken(res.accessToken);
+        localStorage.setItem(`snakearena-room-access-${playerId}`, res.accessToken);
+        localStorage.setItem(`snakearena-room-access-${res.room.code}`, res.accessToken);
         setRoom(res.room as Room);
         setView("lobby");
       }
@@ -367,9 +376,17 @@ export default function CustomRoom({
     setBusy(true);
     setError("");
     try {
-      const res = await joinCustomRoom({ data: { playerId, name, code, color } });
+      const savedToken = localStorage.getItem(`snakearena-room-access-${code}`)
+        || localStorage.getItem(`snakearena-room-access-${playerId}`) || "";
+      const res = await joinCustomRoom({ data: {
+        playerId, name, code, color,
+        ...(savedToken ? { accessToken: savedToken } : {}),
+      } });
       if (!res.ok) setError(res.error);
       else {
+        setAccessToken(res.accessToken);
+        localStorage.setItem(`snakearena-room-access-${playerId}`, res.accessToken);
+        localStorage.setItem(`snakearena-room-access-${res.room.code}`, res.accessToken);
         setRoom(res.room as Room);
         setView("lobby");
       }
@@ -380,17 +397,17 @@ export default function CustomRoom({
   };
 
   const doStart = async () => {
-    if (!room) return;
+    if (!room || !accessToken) return;
     setBusy(true);
-    const res = await startCustomMatch({ data: { playerId, roomId: room.id } }).catch(() => null);
+    const res = await startCustomMatch({ data: { playerId, roomId: room.id, accessToken } }).catch(() => null);
     if (res && !res.ok) setError(res.error);
     setBusy(false);
   };
 
   const doRematch = async () => {
-    if (!room) return;
+    if (!room || !accessToken) return;
     setBusy(true);
-    const res = await rematchCustomRoom({ data: { playerId, roomId: room.id } }).catch(() => null);
+    const res = await rematchCustomRoom({ data: { playerId, roomId: room.id, accessToken } }).catch(() => null);
     if (res && !res.ok) setError(res.error);
     setBusy(false);
   };
@@ -398,7 +415,12 @@ export default function CustomRoom({
   const doLeave = async () => {
     adRequestRef.current?.abort();
     const r = roomRef.current;
-    if (r) await leaveCustomRoom({ data: { playerId, roomId: r.id } }).catch(() => undefined);
+    if (r && accessToken) await leaveCustomRoom({ data: { playerId, roomId: r.id, accessToken } }).catch(() => undefined);
+    if (r) {
+      localStorage.removeItem(`snakearena-room-access-${playerId}`);
+      localStorage.removeItem(`snakearena-room-access-${r.code}`);
+    }
+    setAccessToken("");
     setRoom(null);
     setPlayers([]);
     setEvents([]);
@@ -410,12 +432,12 @@ export default function CustomRoom({
     const onUnload = () => {
       const r = roomRef.current;
       if (r && r.host_id === playerId) {
-        navigator.sendBeacon?.("/api/public/close-room", JSON.stringify({ roomId: r.id, playerId }));
+        navigator.sendBeacon?.("/api/public/close-room", JSON.stringify({ roomId: r.id, playerId, accessToken }));
       }
     };
     window.addEventListener("pagehide", onUnload);
     return () => window.removeEventListener("pagehide", onUnload);
-  }, [playerId]);
+  }, [playerId, accessToken]);
 
   const isHost = room?.host_id === playerId;
   const countdownLeft = room?.started_at ? Date.parse(room.started_at) - now : 0;
