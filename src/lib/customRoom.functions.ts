@@ -129,7 +129,7 @@ export const joinCustomRoom = createServerFn({ method: "POST" })
 
     const { data: existing } = await supabaseAdmin
       .from("custom_room_players")
-      .select("id")
+      .select("id,access_token_hash")
       .eq("room_id", room.id)
       .eq("player_id", data.playerId)
       .maybeSingle();
@@ -139,14 +139,24 @@ export const joinCustomRoom = createServerFn({ method: "POST" })
     }
 
     if (existing) {
-      if (!data.accessToken || !(await verifyRoomPlayer(supabaseAdmin, room.id, data.playerId, data.accessToken))) {
+      let accessToken = data.accessToken;
+      if (accessToken) {
+        if (!(await verifyRoomPlayer(supabaseAdmin, room.id, data.playerId, accessToken))) {
+          return { ok: false as const, error: "This player is already in the room on another session." };
+        }
+      } else if (!existing.access_token_hash) {
+        accessToken = createRoomAccessToken();
+        await supabaseAdmin.from("custom_room_players").update({
+          access_token_hash: await hashRoomAccessToken(accessToken),
+        }).eq("id", existing.id).is("access_token_hash", null);
+      } else {
         return { ok: false as const, error: "This player is already in the room on another session." };
       }
       await supabaseAdmin
         .from("custom_room_players")
         .update({ name: data.name, color: data.color, last_seen: new Date().toISOString() })
         .eq("id", existing.id);
-      return { ok: true as const, room, accessToken: data.accessToken };
+      return { ok: true as const, room, accessToken };
     } else {
       const accessToken = createRoomAccessToken();
       const accessTokenHash = await hashRoomAccessToken(accessToken);
