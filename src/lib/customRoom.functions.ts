@@ -144,11 +144,6 @@ export const joinCustomRoom = createServerFn({ method: "POST" })
         if (!(await verifyRoomPlayer(supabaseAdmin, room.id, data.playerId, accessToken))) {
           return { ok: false as const, error: "This player is already in the room on another session." };
         }
-      } else if (!existing.access_token_hash) {
-        accessToken = createRoomAccessToken();
-        await supabaseAdmin.from("custom_room_players").update({
-          access_token_hash: await hashRoomAccessToken(accessToken),
-        }).eq("id", existing.id).is("access_token_hash", null);
       } else {
         return { ok: false as const, error: "This player is already in the room on another session." };
       }
