@@ -381,7 +381,7 @@ export default function CustomRoom({
     setBusy(true);
     setError("");
     try {
-      const savedToken = accessToken || localStorage.getItem(`snakearena-room-access-${playerId}`) || "";
+      const savedToken = localStorage.getItem(`snakearena-room-access-${code}`) || "";
       const res = await joinCustomRoom({ data: {
         playerId, name, code, color,
         ...(savedToken ? { accessToken: savedToken } : {}),
@@ -390,6 +390,7 @@ export default function CustomRoom({
       else {
         setAccessToken(res.accessToken);
         localStorage.setItem(`snakearena-room-access-${playerId}`, res.accessToken);
+        localStorage.setItem(`snakearena-room-access-${res.room.code}`, res.accessToken);
         setRoom(res.room as Room);
         setView("lobby");
       }
@@ -419,7 +420,10 @@ export default function CustomRoom({
     adRequestRef.current?.abort();
     const r = roomRef.current;
     if (r && accessToken) await leaveCustomRoom({ data: { playerId, roomId: r.id, accessToken } }).catch(() => undefined);
-    if (r) localStorage.removeItem(`snakearena-room-access-${playerId}`);
+    if (r) {
+      localStorage.removeItem(`snakearena-room-access-${playerId}`);
+      localStorage.removeItem(`snakearena-room-access-${r.code}`);
+    }
     setAccessToken("");
     setRoom(null);
     setPlayers([]);
@@ -432,7 +436,7 @@ export default function CustomRoom({
     const onUnload = () => {
       const r = roomRef.current;
       if (r && r.host_id === playerId) {
-        navigator.sendBeacon?.("/api/public/close-room", JSON.stringify({ roomId: r.id, playerId }));
+        navigator.sendBeacon?.("/api/public/close-room", JSON.stringify({ roomId: r.id, playerId, accessToken }));
       }
     };
     window.addEventListener("pagehide", onUnload);
