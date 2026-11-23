@@ -1,11 +1,11 @@
 import { z } from "zod";
 
 export const LIVE_RULES = {
-  capacity: 12, fillTarget: 10, minimumPlayers: 2, queueTimeoutMs: 3000,
+  capacity: 12, fillTarget: 13, minimumPlayers: 2, queueTimeoutMs: 3000,
   tickMs: 20, snapshotMs: 100, reconnectMs: 15000, idleRoomMs: 30000,
   radius: 5000, foodCount: 640, speed: 180, boostSpeed: 336,
   turnRate: 7.2, segmentSpacing: 6, startLength: 30, maxLength: 500,
-  shieldSeconds: 3, viewScale: 1.82,
+  shieldSeconds: 3, viewScale: 1.82, bigBotLength: 60, biggerBotLength: 90,
 } as const;
 export const difficultySchema = z.enum(["EASY", "NORMAL", "HARD"]);
 export type Difficulty = z.infer<typeof difficultySchema>;
@@ -52,7 +52,14 @@ export function turnTowards(angle: number, target: number, dt: number, rate: num
   const difference = normalizeAngle(target - angle);
   return normalizeAngle(angle + Math.max(-rate * dt, Math.min(rate * dt, difference)));
 }
-export function liveBotCount(humans: number) { return Math.max(0, LIVE_RULES.fillTarget - humans); }
+export function liveBotCount(humans: number) { return Math.max(0, LIVE_RULES.fillTarget - Math.max(0, humans)); }
+export function liveBotIsSmart(index: number) { return Number.isInteger(index) && index >= 0 && index % 2 === 0; }
+export function liveBotStartLength(index: number) {
+  if (!Number.isInteger(index) || index < 0) return LIVE_RULES.startLength;
+  if (index % 10 === 0) return LIVE_RULES.biggerBotLength;
+  if (index % 4 === 0) return LIVE_RULES.bigBotLength;
+  return LIVE_RULES.startLength;
+}
 export function applyLiveDelta(state: LiveSnapshot, message: Extract<ServerMessage, { type: "delta" }>): LiveSnapshot | null {
   if (message.roomId !== state.roomId || message.tick <= state.tick) return null;
   const old = new Map(state.snakes.map(s => [s.id, s]));

@@ -1,10 +1,16 @@
 # Roadmap
 
-## Current request — authoritative real-time multiplayer
-- [ ] Audit deployable live-server support and existing gameplay parity
-- [ ] Implement public queue, human-first bot fill, authoritative simulation and reconnect lifecycle
-- [ ] Add fair Easy/Normal/Hard bot strategies, smooth synchronization and honest player indicators
-- [ ] Preserve controls, cosmetics, scoring, XP, food and private rooms; verify two-client play and performance
+## Current request — larger, smarter bots in the shared online arena
+- [ ] Raise public arena fill target from 10 to 13, improving bot counts by about 30%
+- [ ] Give half the bots modestly improved strategy and add big/bigger bot body sizes
+- [ ] Connect Play Online to the authoritative shared live arena and preserve Practice/Custom Match
+- [ ] Verify bot rules and browser behavior; note external hosting/configuration blockers
+
+## Multiplayer foundation — implementation and deployment
+- [x] Implement public queue, human-first bot fill, authoritative simulation and reconnect lifecycle
+- [x] Add fair Easy/Normal/Hard bot strategies, smooth synchronization and honest player indicators
+- [x] Preserve controls, cosmetics, scoring, XP, food and private rooms
+- [ ] Connect a hosted public WebSocket server and verify two-client play; requires an external server URL
 
 ## Current request — remove Play Online
 - [x] Remove the public online menu action and its mounted game screen; preserve Practice and Custom Match

@@ -13,4 +13,4 @@
 - Bake cosmetic segment textures into a bounded canvas cache shared by arenas and previews; avoid per-segment gradient generation during frames.
 - Require exact rewarded-ad request IDs, one active presentation, and native earned-reward confirmation; development simulation must be explicit and unavailable in production builds.
 - Keep Android release integration instructions under `docs`; the web bridge is not an installed native AdMob SDK or a Google Play release artifact.
-- Public online arenas use capability-scoped database RPCs and locked server-clock simulation; clients submit steering only, preserving private-room behavior and preventing client-assigned scores. Polling is a bounded small-room implementation, not a high-scale websocket server.
+- Public online play uses the separate persistent Bun/WebSocket service in `multiplayer/server.ts`; one authoritative `LiveWorld` contains both real players and labeled bots, while clients submit steering only. Keep the web app honest and show an unavailable state rather than simulating online play when its public server URL is not configured; private Custom Match remains separate.

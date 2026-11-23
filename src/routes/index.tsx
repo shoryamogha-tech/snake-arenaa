@@ -1,4 +1,5 @@
 import CustomRoom from "@/components/CustomRoom";
+import LiveArena from "@/components/LiveArena";
 import { CosmeticPreview } from "@/components/CosmeticPreview";
 import { Button } from "@/components/ui/button";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
@@ -490,6 +491,7 @@ function Game() {
   const [activePowers, setActivePowers] = useState<Partial<Record<PowerType, number>>>({});
   const [showServers, setShowServers] = useState(false);
   const [showCustom, setShowCustom] = useState(false);
+  const [showOnline, setShowOnline] = useState(false);
   const [server, setServer] = useState<string>(() => {
     if (typeof window === "undefined") return "Asia";
     return localStorage.getItem("slitherServer") || "Asia";
@@ -1515,7 +1517,15 @@ function Game() {
     matchStartRef.current = Date.now();
     setTimeout(() => setStarted(true), 50);
   };
+  const startOnline = () => {
+    setDead(false);
+    setStarted(false);
+    setShowCustom(false);
+    if (!playerKeyRef.current) playerKeyRef.current = getRankedPlayerKey();
+    setShowOnline(true);
+  };
   const startGame = () => {
+    setShowOnline(false);
     setDefeats(0);
     defeatsRef.current = 0;
     duckRef.current = 1;
@@ -2066,7 +2076,7 @@ function Game() {
             </div>
 
             <nav className="portrait-play-stack" aria-label="Play modes">
-              <Button className="portrait-play-button offline" onClick={startGame}>
+              <Button className="portrait-play-button offline" onClick={startOnline}>
                 <span aria-hidden="true">🎮</span><strong>PLAY ONLINE</strong>
               </Button>
               <button className="portrait-play-button custom" onClick={() => setShowCustom(true)}>
@@ -2241,6 +2251,20 @@ function Game() {
           soundVol={soundVol}
           musicVol={musicVol}
           onExit={() => setShowCustom(false)}
+        />
+      )}
+
+      {showOnline && (
+        <LiveArena
+          nickname={nickname}
+          profileKey={playerKeyRef.current}
+          color={resolveColors(themeId, skinId)[0]}
+          glow={resolveColors(themeId, skinId)[1]}
+          avatar={AVATARS.find((a) => a.id === avatarId)?.emoji || ""}
+          effectId={effectId}
+          soundVol={soundVol}
+          onExit={() => setShowOnline(false)}
+          onPractice={startGame}
         />
       )}
 
