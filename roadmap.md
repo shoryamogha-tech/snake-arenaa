@@ -1,10 +1,11 @@
 # Roadmap
 
 ## Current request — larger, smarter bots in the shared online arena
-- [ ] Raise public arena fill target from 10 to 13, improving bot counts by about 30%
-- [ ] Give half the bots modestly improved strategy and add big/bigger bot body sizes
-- [ ] Connect Play Online to the authoritative shared live arena and preserve Practice/Custom Match
-- [ ] Verify bot rules and browser behavior; note external hosting/configuration blockers
+- [x] Raise public arena fill target from 10 to 13, improving bot counts by about 30%
+- [x] Give half the bots modestly improved strategy and add big/bigger bot body sizes
+- [x] Connect Play Online to the authoritative shared live arena and preserve Practice/Custom Match
+- [x] Test bot rules and verify Play Online plus the Practice fallback in the phone-sized preview
+- [ ] Host the public server and set its connection address; required for genuine cross-device matches
 
 ## Multiplayer foundation — implementation and deployment
 - [x] Implement public queue, human-first bot fill, authoritative simulation and reconnect lifecycle
@@ -19,10 +20,10 @@
 - [x] Match Online to the green Practice/Custom arena and compact game HUD
 - [x] Show three ranked participants only; hide aggregate bot and online-player counters
 - [x] Preserve shared real-player matchmaking and bot filling; clarify home Online and Practice buttons
-- [x] Verified mobile home and green online match at 393×537, exactly three ranked rows, hidden aggregate counts, and successful live connection; shared matchmaking untouched
+- [x] Verified mobile home and arena display at 393×537, exactly three ranked rows and hidden aggregate counts; two-device public connection still requires external server hosting
 
-## Public online matches — cancelled by latest request
-Public Play Online is removed from the app; earlier public matchmaking tasks are no longer active. Private Custom Match remains available.
+## Public online matches — reactivated
+Public Play Online is connected to the authoritative shared arena when its server address is configured. Without that external host, the app clearly offers Practice instead; private Custom Match remains separate.
 
 ## Current request — shop, cosmetics, and Android ads
 - [x] Latest correction: raise only the last five paid products in each cosmetic category by 50%; keep all earlier prices, ownership, and earned rewards unchanged

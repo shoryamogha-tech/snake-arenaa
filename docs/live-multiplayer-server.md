@@ -6,7 +6,7 @@
 
 The server owns a 50 Hz fixed-step simulation, circular boundary, food collection, power-ups, boost consumption, deaths, kills, scores, and bot decisions. Clients send only heading, boost, sequence numbers and lifecycle requests. Snapshots run at 10 Hz with head trails and food deltas; full recovery keyframes arrive every two seconds. Human and bot identities are explicit. The public scoreboard shows the top three.
 
-Queues start at two real players or after three seconds; ten total participants are targeted, with at most twelve humans. Bots yield to real joins. Disconnect grace is fifteen seconds; abandoned arenas expire after thirty seconds. EASY/NORMAL/HARD bots share player movement limits with imperfect reactions.
+Queues start at two real players or after three seconds; thirteen total participants are targeted, with at most twelve humans. Half the bots get a modest strategy improvement, and bot body lengths include standard, big and bigger sizes. Bots yield to real joins. Disconnect grace is fifteen seconds; abandoned arenas expire after thirty seconds. EASY/NORMAL/HARD bots share player movement limits with imperfect reactions.
 
 ## Local verification
 
