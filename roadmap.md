@@ -1,5 +1,11 @@
 # Roadmap
 
+## Current request — seamless public-or-AI Play Online
+- [ ] Launch local AI play immediately if no public server URL is configured
+- [ ] Automatically fall back to AI if a configured live-server connection fails
+- [ ] Keep real players and bots together in the authoritative arena when online connects
+- [ ] Verify no unavailable screen and working AI gameplay at phone size
+
 ## Current request — larger, smarter bots in the shared online arena
 - [x] Raise public arena fill target from 10 to 13, improving bot counts by about 30%
 - [x] Give half the bots modestly improved strategy and add big/bigger bot body sizes
@@ -23,7 +29,7 @@
 - [x] Verified mobile home and arena display at 393×537, exactly three ranked rows and hidden aggregate counts; two-device public connection still requires external server hosting
 
 ## Public online matches — reactivated
-Public Play Online is connected to the authoritative shared arena when its server address is configured. Without that external host, the app clearly offers Practice instead; private Custom Match remains separate.
+Public Play Online is connected to the authoritative shared arena when its server address is configured. If unavailable, it now starts AI play automatically; private Custom Match remains separate.
 
 ## Current request — shop, cosmetics, and Android ads
 - [x] Latest correction: raise only the last five paid products in each cosmetic category by 50%; keep all earlier prices, ownership, and earned rewards unchanged

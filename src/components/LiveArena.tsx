@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, RotateCcw, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { LiveConnection, liveServerUrl } from "@/lib/game/liveConnection";
+import { LiveConnection, liveServerUrl, shouldFallbackToPractice, type LiveConnectionStatus } from "@/lib/game/liveConnection";
 import { LIVE_RULES, turnTowards, type LiveResult, type LiveSnapshot, type LiveSnake } from "@/lib/game/liveProtocol";
 import { drawArenaFood, FOOD_RULES } from "@/lib/game/food";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
@@ -17,23 +17,46 @@ export default function LiveArena(props: Props) {
   const playerId = useRef("");
   const connection = useRef<LiveConnection | undefined>(undefined);
   const input = useRef({ heading: 0, boost: false });
+  const onPracticeRef = useRef(props.onPractice);
+  onPracticeRef.current = props.onPractice;
   const predicted = useRef<Predicted | undefined>(undefined);
   const camera = useRef({ x: 0, y: 0 });
   const joystick = useRef<{ id: number; x: number; y: number } | null>(null);
   const [snapshot, setSnapshot] = useState<LiveSnapshot>();
-  const [status, setStatus] = useState("CONNECTING");
+  const [status, setStatus] = useState<LiveConnectionStatus>("CONNECTING");
   const statusRef = useRef(status);
   const [boost, setBoost] = useState(false);
   const [result, setResult] = useState<LiveResult>();
   const url = liveServerUrl();
 
   useEffect(() => {
-    if (!url || !props.profileKey) { setStatus("UNAVAILABLE"); return; }
+    if (!url || !props.profileKey) { onPracticeRef.current(); return; }
     let alive = true;
+    let fallbackStarted = false;
+    let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+    const fallbackToPractice = () => {
+      if (!alive || fallbackStarted) return;
+      fallbackStarted = true;
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      onPracticeRef.current();
+    };
+    const clearFallbackTimer = () => {
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      fallbackTimer = undefined;
+    };
     const colors = { color: /^#[\da-f]{6}$/i.test(props.color) ? props.color : "#22c55e", glow: /^#[\da-f]{6}$/i.test(props.glow) ? props.glow : "#a3e635" };
     const client = new LiveConnection({ url, name: (props.nickname.trim() || "Player").slice(0, 16), profileKey: props.profileKey,
       cosmetics: { ...colors, avatar: props.avatar.slice(0, 12), effect: props.effectId },
-      onStatus: value => { if (alive) { statusRef.current = value; setStatus(value); if (value !== "LIVE") { input.current.boost = false; setBoost(false); } } },
+      onStatus: value => {
+        if (!alive) return;
+        statusRef.current = value; setStatus(value);
+        if (value !== "LIVE") { input.current.boost = false; setBoost(false); }
+        if (shouldFallbackToPractice(value)) fallbackToPractice();
+        else if (value === "CONNECTING" || value === "RECONNECTING") {
+          clearFallbackTimer();
+          fallbackTimer = setTimeout(fallbackToPractice, 5000);
+        } else clearFallbackTimer();
+      },
       onState: (state, id) => {
         if (!alive) return;
         const old = latest.current?.snakes.find(s => s.id === id), own = state.snakes.find(s => s.id === id);
@@ -57,7 +80,7 @@ export default function LiveArena(props: Props) {
       },
     });
     connection.current = client; client.connect();
-    return () => { alive = false; client.close(); connection.current = undefined; };
+    return () => { alive = false; clearFallbackTimer(); client.close(); connection.current = undefined; };
   }, [url, props.profileKey, props.nickname, props.color, props.glow, props.avatar, props.effectId, props.soundVol]);
 
   useEffect(() => {
@@ -172,7 +195,6 @@ export default function LiveArena(props: Props) {
   }, []);
   const own = snapshot?.snakes.find(s => s.id === playerId.current);
   const rankings = [...(snapshot?.snakes ?? [])].sort((a, b) => b.score - a.score || b.kills - a.kills || a.id.localeCompare(b.id)).slice(0, 3);
-  const unavailable = status === "UNAVAILABLE" || status === "EXPIRED";
   const steer = (x: number, y: number) => { const rect = canvas.current?.getBoundingClientRect(); if (rect) input.current.heading = Math.atan2(y - rect.top - rect.height / 2, x - rect.left - rect.width / 2); };
   return <section className="online-arena" aria-label="Public multiplayer arena">
     <canvas ref={canvas} className="online-canvas" onPointerMove={e => { if (e.pointerType === "mouse") steer(e.clientX, e.clientY); }} onPointerDown={e => { if (e.pointerType !== "mouse") steer(e.clientX, e.clientY); }} />
@@ -186,11 +208,10 @@ export default function LiveArena(props: Props) {
       onPointerUp={() => { joystick.current = null; }} onPointerCancel={() => { joystick.current = null; }}><span /></div>
     <Button className="online-boost" aria-label="Boost" title="Boost" aria-pressed={boost} disabled={!own?.alive || status !== "LIVE"}
       onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); input.current.boost = true; setBoost(true); }} onPointerUp={() => { input.current.boost = false; setBoost(false); }} onPointerCancel={() => { input.current.boost = false; setBoost(false); }}><Zap /></Button>
-    {(unavailable || status === "CONNECTING" || status === "MATCHMAKING" || status === "RECONNECTING" || (own && !own.alive)) && <div className="online-overlay"><div className="online-dialog">
-      <h2>{unavailable ? "ONLINE UNAVAILABLE" : own && !own.alive ? "GAME OVER" : status === "MATCHMAKING" ? "FINDING A MATCH" : status === "RECONNECTING" ? "RECONNECTING" : "CONNECTING"}</h2>
-      <p>{unavailable ? "The live server is not connected yet. Practice and Custom Match are available." : own && !own.alive ? `Score ${own.score} · ${own.kills} kills${result ? " · Result recorded" : ""}` : status === "RECONNECTING" ? "Restoring your match…" : "Joining the arena…"}</p>
-      {own && !own.alive && !unavailable && status === "LIVE" && <Button onClick={() => connection.current?.respawn()}><RotateCcw size={16} /> PLAY AGAIN</Button>}
-      {unavailable && <Button onClick={props.onPractice}>PRACTICE · AI</Button>}
+    {(status === "CONNECTING" || status === "MATCHMAKING" || status === "RECONNECTING" || (own && !own.alive)) && <div className="online-overlay"><div className="online-dialog">
+      <h2>{own && !own.alive ? "GAME OVER" : status === "MATCHMAKING" ? "FINDING A MATCH" : status === "RECONNECTING" ? "RECONNECTING" : "CONNECTING"}</h2>
+      <p>{own && !own.alive ? `Score ${own.score} · ${own.kills} kills${result ? " · Result recorded" : ""}` : status === "RECONNECTING" ? "Restoring your match…" : "Joining the arena…"}</p>
+      {own && !own.alive && status === "LIVE" && <Button onClick={() => connection.current?.respawn()}><RotateCcw size={16} /> PLAY AGAIN</Button>}
       <Button variant="ghost" onClick={props.onExit}>BACK TO HOME</Button>
     </div></div>}
   </section>;

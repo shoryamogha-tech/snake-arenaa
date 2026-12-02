@@ -2,6 +2,7 @@ import CustomRoom from "@/components/CustomRoom";
 import LiveArena from "@/components/LiveArena";
 import { CosmeticPreview } from "@/components/CosmeticPreview";
 import { Button } from "@/components/ui/button";
+import { liveServerUrl, shouldStartPractice } from "@/lib/game/liveConnection";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
 import portraitArena from "@/assets/portrait-arena-bg.jpg";
 import portraitLogo from "@/assets/snake-arena-portrait-logo.png";
@@ -89,37 +90,6 @@ const BOT_COUNT_MULTIPLIER = 1.875;
 const START_SNAKE_SIZE = 11;
 const BOT_THINK_INTERVAL = 4;
 const BOT_SKILL_MULTIPLIER = 0.7;
-
-// Realistic-looking player names from around the world
-const WORLD_PLAYERS: { name: string; flag: string }[] = [
-  { name: "Aarav", flag: "🇮🇳" }, { name: "Rohan", flag: "🇮🇳" }, { name: "Priya", flag: "🇮🇳" },
-  { name: "Yuki", flag: "🇯🇵" }, { name: "Hiroshi", flag: "🇯🇵" }, { name: "Sakura", flag: "🇯🇵" },
-  { name: "Wei", flag: "🇨🇳" }, { name: "Ming", flag: "🇨🇳" }, { name: "LiJun", flag: "🇨🇳" },
-  { name: "Jinsoo", flag: "🇰🇷" }, { name: "Minji", flag: "🇰🇷" },
-  { name: "Emma", flag: "🇺🇸" }, { name: "Liam", flag: "🇺🇸" }, { name: "Noah", flag: "🇺🇸" },
-  { name: "Oliver", flag: "🇬🇧" }, { name: "Ava", flag: "🇬🇧" },
-  { name: "Sophie", flag: "🇫🇷" }, { name: "Louis", flag: "🇫🇷" },
-  { name: "Lars", flag: "🇩🇪" }, { name: "Anna", flag: "🇩🇪" }, { name: "Felix", flag: "🇩🇪" },
-  { name: "Mateo", flag: "🇦🇷" }, { name: "Lucia", flag: "🇦🇷" },
-  { name: "Lucas", flag: "🇧🇷" }, { name: "Isabela", flag: "🇧🇷" }, { name: "Diego", flag: "🇧🇷" },
-  { name: "Chloe", flag: "🇨🇦" }, { name: "Ethan", flag: "🇨🇦" },
-  { name: "Jack", flag: "🇦🇺" }, { name: "Mia", flag: "🇦🇺" },
-  { name: "Igor", flag: "🇷🇺" }, { name: "Nikolai", flag: "🇷🇺" }, { name: "Katya", flag: "🇷🇺" },
-  { name: "Ahmed", flag: "🇪🇬" }, { name: "Layla", flag: "🇪🇬" },
-  { name: "Fatima", flag: "🇦🇪" }, { name: "Omar", flag: "🇦🇪" },
-  { name: "Elif", flag: "🇹🇷" }, { name: "Mert", flag: "🇹🇷" },
-  { name: "Carlos", flag: "🇪🇸" }, { name: "Sofia", flag: "🇪🇸" },
-  { name: "Giulia", flag: "🇮🇹" }, { name: "Marco", flag: "🇮🇹" },
-  { name: "Kwame", flag: "🇳🇬" }, { name: "Chidi", flag: "🇳🇬" },
-  { name: "Zara", flag: "🇵🇰" }, { name: "Bilal", flag: "🇵🇰" },
-  { name: "Thabo", flag: "🇿🇦" }, { name: "Nadia", flag: "🇿🇦" },
-  { name: "Mateus", flag: "🇵🇹" }, { name: "Beatriz", flag: "🇵🇹" },
-  { name: "Sven", flag: "🇸🇪" }, { name: "Freya", flag: "🇸🇪" },
-  { name: "Aiden", flag: "🇮🇪" }, { name: "Saoirse", flag: "🇮🇪" },
-];
-function pickPlayer() {
-  return WORLD_PLAYERS[Math.floor(Math.random() * WORLD_PLAYERS.length)];
-}
 
 function rand(a: number, b: number) {
   return a + Math.random() * (b - a);
@@ -352,7 +322,6 @@ function makeSnake(mapSize: number, isPlayer: boolean, colors?: [string, string]
   const y = rand(400, mapSize - 400);
   const segs: Vec[] = [];
   for (let i = 0; i < START_LEN; i++) segs.push({ x: x - i * SEG_SPACING, y });
-  const enemyId = !isPlayer ? pickPlayer() : null;
   return {
     segments: segs,
     angle: 0,
@@ -367,8 +336,7 @@ function makeSnake(mapSize: number, isPlayer: boolean, colors?: [string, string]
     isPlayer,
     ai: isPlayer ? undefined : { changeIn: 0, boostCd: 0 },
     powers: {},
-    flag: isPlayer ? flag : enemyId!.flag,
-    name: isPlayer ? undefined : enemyId!.name,
+    flag: isPlayer ? flag : "🤖",
   };
 }
 
@@ -646,6 +614,7 @@ function Game() {
     const enemyCount = Math.round(baseEnemyCount * BOT_COUNT_MULTIPLIER);
     for (let i = 0; i < enemyCount; i++) {
       const e = makeSnake(mapSize, false, pickRandomColors());
+      e.name = `Arena Bot ${i + 1}`;
       const sp = randInArena(200);
       for (let k = 0; k < e.segments.length; k++) e.segments[k] = { x: sp.x - k * SEG_SPACING, y: sp.y };
       enemies.push(e);
@@ -1048,9 +1017,9 @@ function Game() {
       const hx = head.x + offX;
       const hy = head.y + offY;
 
-      // name tag above head (flag + name)
+      // Human names stay distinct from clearly labeled local AI opponents.
       if (s.name) {
-        const label = `${s.flag ?? ""} ${s.name}`.trim();
+        const label = s.isPlayer ? `${s.flag ?? ""} ${s.name}`.trim() : `🤖 ${s.name}`;
         ctx.font = "bold 12px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
@@ -1138,6 +1107,7 @@ function Game() {
       for (let i = 0; i < st.enemies.length; i++) {
         if (!st.enemies[i].alive) {
           const e = makeSnake(mapSize, false);
+          e.name = `Arena Bot ${i + 1}`;
           const sp = randInArena(200);
           for (let k = 0; k < e.segments.length; k++) e.segments[k] = { x: sp.x - k * SEG_SPACING, y: sp.y };
           st.enemies[i] = e;
@@ -1517,13 +1487,6 @@ function Game() {
     matchStartRef.current = Date.now();
     setTimeout(() => setStarted(true), 50);
   };
-  const startOnline = () => {
-    setDead(false);
-    setStarted(false);
-    setShowCustom(false);
-    if (!playerKeyRef.current) playerKeyRef.current = getRankedPlayerKey();
-    setShowOnline(true);
-  };
   const startGame = () => {
     setShowOnline(false);
     setDefeats(0);
@@ -1531,6 +1494,14 @@ function Game() {
     duckRef.current = 1;
     matchStartRef.current = Date.now();
     setStarted(true);
+  };
+  const startOnline = () => {
+    if (shouldStartPractice(liveServerUrl())) { startGame(); return; }
+    setDead(false);
+    setStarted(false);
+    setShowCustom(false);
+    if (!playerKeyRef.current) playerKeyRef.current = getRankedPlayerKey();
+    setShowOnline(true);
   };
 
   // ---- shop: locked cosmetics can be unlocked with gold coins ----
@@ -1579,11 +1550,11 @@ function Game() {
 
       {started && !dead && (
         <>
-          {/* Advanced live leaderboard — compact enough for phone gameplay. */}
+          {/* Global rankings remain distinct from the local practice match. */}
           <div className="pointer-events-none absolute right-2 top-2 min-w-[148px] max-w-[52vw] overflow-hidden rounded-xl bg-black/45 text-[9px] shadow-xl ring-1 ring-emerald-300/20 backdrop-blur-md sm:right-3 sm:top-3 sm:min-w-[180px] sm:max-w-none sm:text-[10px]">
             <div className="flex items-center justify-between bg-emerald-950/55 px-2 py-1.5 sm:px-3">
-              <span className="font-black tracking-wider text-white">TOP PLAYERS</span>
-              <span className="text-green-300">● LIVE</span>
+              <span className="font-black tracking-wider text-white">GLOBAL TOP</span>
+              <span className="text-green-300">AI PRACTICE</span>
             </div>
             <div className="flex items-center px-2 py-1 text-[7px] font-bold tracking-widest text-white/45 sm:px-3 sm:text-[8px]">
               <span className="w-5">#</span><span className="flex-1">PLAYER</span><span>SCORE</span>
@@ -1603,7 +1574,7 @@ function Game() {
             </div>
             <div className="mt-1 border-t border-emerald-300/15 bg-emerald-400/10 px-2 py-1.5 font-mono sm:px-3">
               <div className="flex items-center gap-2">
-                <span className="text-emerald-200">YOU · {server.toUpperCase()}</span>
+                <span className="text-emerald-200">YOU · LOCAL AI</span>
                 <span className="ml-auto tabular-nums font-black text-yellow-300">{score.toLocaleString()}</span>
               </div>
             </div>

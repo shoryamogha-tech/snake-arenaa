@@ -18,7 +18,7 @@ From the project root run `bun run multiplayer/server.ts`. Set `VITE_MULTIPLAYER
 2. Set `NODE_ENV=production`, `PORT=9090`, `DATA_DIR=/data`, and `ALLOWED_ORIGINS` to the exact website origins, comma-separated. Include the preview origin only when needed. Never use a wildcard.
 3. Generate a private random `RESULT_SIGNING_KEY` (at least 32 characters) in the host's secret manager. Keep it stable across restarts. Do not use or expose any Cloud database private key in the browser.
 4. Put TLS termination in front of the service, forward WebSocket upgrades, and allow idle connections longer than 30 seconds. Readiness endpoint: `/health`. Configure connection/upgrade limits at the proxy, since mobile carrier NATs share addresses.
-5. Configure the web app's public `VITE_MULTIPLAYER_URL` with the actual `wss://…/play` address and update the website. Until then, Play Online displays an honest unavailable message with a working Practice option; it never silently substitutes bots for online play.
+5. Configure the web app's public `VITE_MULTIPLAYER_URL` with the actual `wss://…/play` address and update the website. If the address is missing or the server cannot be reached, Play Online starts the existing local AI game automatically; a hosted server is required for real players to join that same live match.
 6. Test two separate profiles on separate phones, Wi-Fi/mobile reconnects, simultaneous eating/collisions, respawns, audio, skins, boost and peak-load latency. A same-profile second connection is rejected to prevent duplicate snakes.
 
 ## Results and progression safety

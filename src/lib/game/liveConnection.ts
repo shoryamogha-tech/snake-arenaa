@@ -12,9 +12,12 @@ type Options = {
   url: string; name: string; profileKey: string;
   cosmetics: Extract<ClientMessage, { type: "join" }>["cosmetics"];
   onState: (state: LiveSnapshot, playerId: string) => void;
-  onStatus: (status: "CONNECTING" | "MATCHMAKING" | "LIVE" | "RECONNECTING" | "UNAVAILABLE" | "EXPIRED") => void;
+  onStatus: (status: LiveConnectionStatus) => void;
   onResult: (result: LiveResult) => void;
 };
+export type LiveConnectionStatus = "CONNECTING" | "MATCHMAKING" | "LIVE" | "RECONNECTING" | "UNAVAILABLE" | "EXPIRED";
+export function shouldStartPractice(serverUrl: string | undefined) { return !serverUrl; }
+export function shouldFallbackToPractice(status: LiveConnectionStatus) { return status === "UNAVAILABLE" || status === "EXPIRED"; }
 export class LiveConnection {
   private ws?: WebSocket;
   private stopped = false;
