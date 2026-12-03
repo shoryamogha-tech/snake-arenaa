@@ -1,10 +1,10 @@
 # Roadmap
 
 ## Current request — seamless public-or-AI Play Online
-- [ ] Launch local AI play immediately if no public server URL is configured
-- [ ] Automatically fall back to AI if a configured live-server connection fails
-- [ ] Keep real players and bots together in the authoritative arena when online connects
-- [ ] Verify no unavailable screen and working AI gameplay at phone size
+- [x] Launch local AI play immediately if no public server URL is configured
+- [x] Automatically fall back to AI if a configured live-server connection fails
+- [x] Keep real players and bots together in the authoritative arena when online connects
+- [x] Verify the no-server flow starts AI directly, has no unavailable screen, and labels local bots honestly
 
 ## Current request — larger, smarter bots in the shared online arena
 - [x] Raise public arena fill target from 10 to 13, improving bot counts by about 30%

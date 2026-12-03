@@ -53,8 +53,7 @@ export default function LiveArena(props: Props) {
         if (value !== "LIVE") { input.current.boost = false; setBoost(false); }
         if (shouldFallbackToPractice(value)) fallbackToPractice();
         else if (value === "CONNECTING" || value === "RECONNECTING") {
-          clearFallbackTimer();
-          fallbackTimer = setTimeout(fallbackToPractice, 5000);
+          fallbackTimer ??= setTimeout(fallbackToPractice, 5000);
         } else clearFallbackTimer();
       },
       onState: (state, id) => {
