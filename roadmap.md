@@ -1,5 +1,11 @@
 # Roadmap
 
+## Current request — smooth, stable gameplay pass
+- [ ] Audit the Practice/AI, public-server fallback, and Custom Match play loops for verified stalls, errors, and control issues
+- [ ] Improve frame-independent movement and reduce proven hot-path work without changing scoring, bot identity, or match authority
+- [ ] Refine mouse, touch, keyboard, boost, and interruption handling for predictable control
+- [ ] Run focused tests and end-to-end preview checks on mobile and desktop; report external hosting limits and anything unverified
+
 ## Current request — seamless public-or-AI Play Online
 - [x] Launch local AI play immediately if no public server URL is configured
 - [x] Automatically fall back to AI if a configured live-server connection fails
