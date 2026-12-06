@@ -4,6 +4,7 @@ import { CosmeticPreview } from "@/components/CosmeticPreview";
 import { Button } from "@/components/ui/button";
 import { liveServerUrl, shouldStartPractice } from "@/lib/game/liveConnection";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
+import { SpatialGrid } from "@/lib/game/spatialGrid";
 import portraitArena from "@/assets/portrait-arena-bg.jpg";
 import portraitLogo from "@/assets/snake-arena-portrait-logo.png";
 import { createFileRoute } from "@tanstack/react-router";
@@ -567,13 +568,22 @@ function Game() {
 
   useEffect(() => {
     if (!started) return;
-    const canvas = canvasRef.current!;
-    const ctx = canvas.getContext("2d")!;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
     let raf = 0;
 
+    let viewWidth = 0;
+    let viewHeight = 0;
     const resize = () => {
-      canvas.width = Math.round(window.innerWidth * GAME_VIEW_SCALE);
-      canvas.height = Math.round(window.innerHeight * GAME_VIEW_SCALE);
+      viewWidth = window.innerWidth * GAME_VIEW_SCALE;
+      viewHeight = window.innerHeight * GAME_VIEW_SCALE;
+      const renderScale = Math.min(window.devicePixelRatio || 1, 1.25);
+      canvas.width = Math.round(window.innerWidth * renderScale);
+      canvas.height = Math.round(window.innerHeight * renderScale);
+      const logicalScale = renderScale / GAME_VIEW_SCALE;
+      ctx.setTransform(logicalScale, 0, 0, logicalScale, 0, 0);
     };
     resize();
     window.addEventListener("resize", resize);
@@ -629,6 +639,44 @@ function Game() {
       return createArenaFood(p);
     };
     for (let i = 0; i < foodCount; i++) food.push(makeFood());
+    const foodIndex = new SpatialGrid<Food>(128);
+    const bodyIndex = new SpatialGrid<{ snake: Snake; index: number }>(80);
+    const activeFood = new Set(food);
+    const foodPositions = new Map<Food, number>();
+    const rebuildFoodIndex = () => {
+      foodIndex.clear();
+      activeFood.clear();
+      foodPositions.clear();
+      for (let i = 0; i < food.length; i++) {
+        const item = food[i];
+        if (!item) continue;
+        foodIndex.add(item.x, item.y, item);
+        activeFood.add(item);
+        foodPositions.set(item, i);
+      }
+    };
+    const rebuildBodyIndex = () => {
+      bodyIndex.clear();
+      for (const snake of [player, ...enemies]) {
+        if (!snake.alive) continue;
+        for (let i = 0; i < snake.segments.length; i += 2) {
+          const segment = snake.segments[i];
+          if (segment) bodyIndex.add(segment.x, segment.y, { snake, index: i });
+        }
+      }
+    };
+    const removeFood = (item: Food) => {
+      if (!activeFood.delete(item)) return false;
+      const index = foodPositions.get(item);
+      const lastItem = food.pop();
+      foodPositions.delete(item);
+      if (index !== undefined && lastItem && index < food.length) {
+        food[index] = lastItem;
+        foodPositions.set(lastItem, index);
+      }
+      return true;
+    };
+    rebuildBodyIndex();
     const powerups: PowerUp[] = [];
     const spawnPower = () => {
       const types: PowerType[] = ["speed", "magnet", "shield"];
@@ -687,8 +735,8 @@ function Game() {
     };
 
     const updateAndDrawParticles = (dt: number, cam: Vec) => {
-      const offX = canvas.width / 2 - cam.x;
-      const offY = canvas.height / 2 - cam.y;
+      const offX = viewWidth / 2 - cam.x;
+      const offY = viewHeight / 2 - cam.y;
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.life -= dt;
@@ -698,7 +746,7 @@ function Game() {
         p.vx *= 0.96; p.vy *= 0.96;
         const alpha = Math.max(0, p.life / p.maxLife);
         const px = p.x + offX, py = p.y + offY;
-        if (px < -20 || py < -20 || px > canvas.width + 20 || py > canvas.height + 20) continue;
+        if (px < -20 || py < -20 || px > viewWidth + 20 || py > viewHeight + 20) continue;
         ctx.globalAlpha = alpha;
         ctx.fillStyle = p.color;
 
@@ -741,27 +789,53 @@ function Game() {
     };
 
     const onMove = (e: MouseEvent) => {
-      stateRef.current!.mouse = {
-        x: e.clientX * GAME_VIEW_SCALE,
-        y: e.clientY * GAME_VIEW_SCALE,
-      };
+      const state = stateRef.current;
+      if (state) state.mouse = { x: e.clientX * GAME_VIEW_SCALE, y: e.clientY * GAME_VIEW_SCALE };
     };
-    const onDown = () => (stateRef.current!.boost = true);
-    const onUp = () => (stateRef.current!.boost = false);
+    const onDown = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest("button,input,select,textarea,[role='button']")) return;
+      const state = stateRef.current;
+      if (state) state.boost = true;
+    };
+    const onUp = () => { const state = stateRef.current; if (state) state.boost = false; };
+    let last = performance.now();
+    let accumulator = 0;
+    const releaseControls = () => {
+      const state = stateRef.current;
+      if (state) { state.boost = false; state.steer = null; }
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) releaseControls();
+      last = performance.now();
+      accumulator = 0;
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || (e.target instanceof HTMLElement && e.target.closest("button,input,select,textarea"))) return;
+      e.preventDefault();
+      const state = stateRef.current;
+      if (state) state.boost = true;
+    };
+    const onKeyUp = (e: KeyboardEvent) => { if (e.code === "Space") { const state = stateRef.current; if (state) state.boost = false; } };
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mousedown", onDown);
     window.addEventListener("mouseup", onUp);
+    window.addEventListener("blur", releaseControls);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     const dropFood = (s: Snake) => {
       for (let i = 0; i < s.segments.length; i += 3) {
-        food.push({
+        const dropped: Food = {
           x: s.segments[i].x + rand(-8, 8),
           y: s.segments[i].y + rand(-8, 8),
           r: rand(4, 7),
           color: s.color,
           value: 3,
           kind: "mass",
-        });
+        };
+        food.push(dropped);
+        activeFood.add(dropped);
       }
     };
 
@@ -778,7 +852,8 @@ function Game() {
       while (d < -Math.PI) d += Math.PI * 2;
       // Bots deliberately turn and react less precisely than the player.
       const turn = s.isPlayer ? TURN_RATE : TURN_RATE * 0.58 * BOT_SKILL_MULTIPLIER;
-      s.angle += Math.max(-turn, Math.min(turn, d));
+      const stepScale = dt / (1000 / 60);
+      s.angle += Math.max(-turn * stepScale, Math.min(turn * stepScale, d));
 
       const speedMult = s.powers.speed ? 1.35 : 1;
       const botSlow = s.isPlayer ? 1 : 0.82;
@@ -787,8 +862,8 @@ function Game() {
 
 
       const head = s.segments[0];
-      const nx = head.x + Math.cos(s.angle) * s.speed;
-      const ny = head.y + Math.sin(s.angle) * s.speed;
+      const nx = head.x + Math.cos(s.angle) * s.speed * stepScale;
+      const ny = head.y + Math.sin(s.angle) * s.speed * stepScale;
       s.segments.unshift({ x: nx, y: ny });
       while (s.segments.length > s.length) s.segments.pop();
 
@@ -796,7 +871,9 @@ function Game() {
         if (Math.random() < 0.08) {
           s.length -= 1;
           const tail = s.segments[s.segments.length - 1];
-          food.push({ x: tail.x, y: tail.y, r: 5, color: s.color, value: 2, kind: "mass" });
+          const dropped: Food = { x: tail.x, y: tail.y, r: 5, color: s.color, value: 2, kind: "mass" };
+          food.push(dropped);
+          activeFood.add(dropped);
         }
       }
 
@@ -836,37 +913,35 @@ function Game() {
 
     const aiSteer = (s: Snake, dt: number) => {
       if (!s.ai) return;
-      s.ai.changeIn -= 1;
+      s.ai.changeIn -= dt / ((1000 / 60) * BOT_THINK_INTERVAL);
       s.ai.boostCd -= dt;
       const head = s.segments[0];
 
       // 1. Threat avoidance: scan nearby bodies and choose a safer line.
       let avoidX = 0, avoidY = 0, danger = 0;
       const senseR = (150 + s.size * 3) * BOT_SKILL_MULTIPLIER;
-      for (const other of [player, ...enemies]) {
-        if (other === s || !other.alive) continue;
-        for (let i = 0; i < other.segments.length; i += 6) {
-          const seg = other.segments[i];
-          const dx = head.x - seg.x;
-          const dy = head.y - seg.y;
-          const d2 = dx * dx + dy * dy;
-          if (d2 < senseR * senseR && d2 > 1) {
-            const w = 1 / d2;
-            avoidX += dx * w;
-            avoidY += dy * w;
-            danger += w;
-          }
+      for (const hit of bodyIndex.nearby(head.x, head.y, senseR)) {
+        const other = hit.value.snake;
+        if (other === s || !other.alive || hit.value.index % 6 !== 0) continue;
+        const dx = head.x - hit.x;
+        const dy = head.y - hit.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 1) {
+          const w = 1 / d2;
+          avoidX += dx * w;
+          avoidY += dy * w;
+          danger += w;
         }
       }
 
       // 2. Food: value-aware targeting without perfect omniscience.
       let best: Food | null = null;
       let bestScore = 0;
-      for (const f of food) {
+      for (const hit of foodIndex.nearby(head.x, head.y, 390 * BOT_SKILL_MULTIPLIER)) {
+        const f = hit.value;
         const dx = f.x - head.x;
         const dy = f.y - head.y;
         const d = dx * dx + dy * dy;
-        if (d > (390 * BOT_SKILL_MULTIPLIER) ** 2) continue;
         const score = f.value / (d + 100);
         if (score > bestScore) { bestScore = score; best = f; }
       }
@@ -906,8 +981,9 @@ function Game() {
       const head = s.segments[0];
       const magnetR = s.powers.magnet ? 140 : 0;
       const range = s.size + 12;
-      for (let i = food.length - 1; i >= 0; i--) {
-        const f = food[i];
+      for (const hit of foodIndex.nearby(head.x, head.y, Math.max(range, magnetR))) {
+        const f = hit.value;
+        if (!activeFood.has(f)) continue;
         const dx = f.x - head.x;
         const dy = f.y - head.y;
         const d2 = dx * dx + dy * dy;
@@ -915,7 +991,7 @@ function Game() {
           s.length += f.value;
           s.size = Math.min(28, START_SNAKE_SIZE + s.length / 48);
           if (s.isPlayer) playSfxRef.current(f.value >= 5 ? "bigEat" : "eat");
-          food.splice(i, 1);
+          removeFood(f);
         } else if (magnetR && d2 < magnetR * magnetR) {
           const d = Math.sqrt(d2) || 1;
           f.x -= (dx / d) * 6;
@@ -939,35 +1015,30 @@ function Game() {
       for (const s of all) {
         if (!s.alive) continue;
         const head = s.segments[0];
-        for (const other of all) {
-          if (other === s || !other.alive) continue;
-          for (let i = 4; i < other.segments.length; i += 2) {
-            const seg = other.segments[i];
-            const dx = seg.x - head.x;
-            const dy = seg.y - head.y;
-            const r = s.size + other.size;
-            if (dx * dx + dy * dy < r * r) {
-              if (s.powers.shield) {
-                s.angle += Math.PI;
-                delete s.powers.shield;
-              } else {
-                s.alive = false;
-                dropFood(s);
-                if (other.isPlayer) {
-                  defeatsRef.current += 1;
-                  setDefeats(defeatsRef.current);
-                  addCoins(COINS_PER_KILL);
-                  playSfxRef.current("kill");
-
-
-                } else if (s.isPlayer) {
-                  playSfxRef.current("death");
-                }
+        for (const hit of bodyIndex.nearby(head.x, head.y, s.size + 28)) {
+          const other = hit.value.snake;
+          if (other === s || !other.alive || hit.value.index < 4 || hit.value.index % 2 !== 0) continue;
+          const dx = hit.x - head.x;
+          const dy = hit.y - head.y;
+          const radius = s.size + other.size;
+          if (dx * dx + dy * dy < radius * radius) {
+            if (s.powers.shield) {
+              s.angle += Math.PI;
+              delete s.powers.shield;
+            } else {
+              s.alive = false;
+              dropFood(s);
+              if (other.isPlayer) {
+                defeatsRef.current += 1;
+                setDefeats(defeatsRef.current);
+                addCoins(COINS_PER_KILL);
+                playSfxRef.current("kill");
+              } else if (s.isPlayer) {
+                playSfxRef.current("death");
               }
-              break;
             }
+            break;
           }
-          if (!s.alive) break;
         }
       }
     };
@@ -988,8 +1059,8 @@ function Game() {
 
     const drawSnake = (s: Snake, cam: Vec) => {
       if (!s.alive) return;
-      const offX = canvas.width / 2 - cam.x;
-      const offY = canvas.height / 2 - cam.y;
+      const offX = viewWidth / 2 - cam.x;
+      const offY = viewHeight / 2 - cam.y;
 
       if (s.powers.shield) {
         const h = s.segments[0];
@@ -1007,7 +1078,7 @@ function Game() {
         const seg = s.segments[i];
         const sx = seg.x + offX;
         const sy = seg.y + offY;
-        if (sx < -s.size || sy < -s.size || sx > canvas.width + s.size || sy > canvas.height + s.size) continue;
+        if (sx < -s.size || sy < -s.size || sx > viewWidth + s.size || sy > viewHeight + s.size) continue;
         const t = 1 - i / s.segments.length;
         drawSkinSegment(ctx, sx, sy, s.size * (0.85 + t * 0.15), s.color, s.glow, i);
       }
@@ -1072,59 +1143,85 @@ function Game() {
       }
     };
 
-    let last = performance.now();
     let uiTick = 0;
     let frameNumber = 0;
-    const loop = (t: number) => {
-      const dt = Math.min(32, t - last);
-      last = t;
-      const st = stateRef.current!;
-
-      // player target angle
+    const fixedStep = 1000 / 60;
+    const stepWorld = (dt: number) => {
+      const st = stateRef.current;
+      if (!st) return;
+      rebuildFoodIndex();
+      rebuildBodyIndex();
       if (st.steer) {
         st.player.targetAngle = Math.atan2(st.steer.y, st.steer.x);
       } else {
-        const dx = st.mouse.x - canvas.width / 2;
-        const dy = st.mouse.y - canvas.height / 2;
+        const dx = st.mouse.x - viewWidth / 2;
+        const dy = st.mouse.y - viewHeight / 2;
         if (dx !== 0 || dy !== 0) st.player.targetAngle = Math.atan2(dy, dx);
       }
       st.player.boosting = st.boost;
-
       frameNumber += 1;
-      // Spread expensive bot decisions across frames to prevent mobile frame spikes.
       for (let i = frameNumber % BOT_THINK_INTERVAL; i < st.enemies.length; i += BOT_THINK_INTERVAL) {
         aiSteer(st.enemies[i], dt * BOT_THINK_INTERVAL);
       }
       updateSnake(st.player, dt);
-      for (const e of st.enemies) updateSnake(e, dt);
-
+      for (const enemy of st.enemies) updateSnake(enemy, dt);
       eatCheck(st.player);
       for (let i = frameNumber % BOT_THINK_INTERVAL; i < st.enemies.length; i += BOT_THINK_INTERVAL) {
-        eatCheck(st.enemies[i]);
+        const enemy = st.enemies[i];
+        if (enemy) eatCheck(enemy);
       }
-      if (frameNumber % 2 === 0) collisionCheck();
-
+      if (frameNumber % 2 === 0) {
+        rebuildBodyIndex();
+        collisionCheck();
+      }
       for (let i = 0; i < st.enemies.length; i++) {
-        if (!st.enemies[i].alive) {
-          const e = makeSnake(mapSize, false);
-          e.name = `Arena Bot ${i + 1}`;
-          const sp = randInArena(200);
-          for (let k = 0; k < e.segments.length; k++) e.segments[k] = { x: sp.x - k * SEG_SPACING, y: sp.y };
-          st.enemies[i] = e;
+        const enemy = st.enemies[i];
+        if (enemy && !enemy.alive) {
+          const replacement = makeSnake(mapSize, false);
+          replacement.name = `Arena Bot ${i + 1}`;
+          const spawn = randInArena(200);
+          for (let k = 0; k < replacement.segments.length; k++) replacement.segments[k] = { x: spawn.x - k * SEG_SPACING, y: spawn.y };
+          st.enemies[i] = replacement;
         }
       }
-      while (food.length < foodCount) food.push(makeFood());
+      while (food.length < foodCount) {
+        const item = makeFood();
+        food.push(item);
+        activeFood.add(item);
+      }
       while (powerups.length < 6) spawnPower();
-
+      uiTick += dt;
+      if (uiTick > 120) {
+        uiTick -= 120;
+        setScore(st.player.length - START_LEN);
+        setActivePowers({ ...st.player.powers });
+      }
+    };
+    const loop = (t: number) => {
+      const elapsed = Math.max(0, t - last);
+      const dt = Math.min(32, elapsed);
+      last = t;
+      const st = stateRef.current;
+      if (!st) { raf = requestAnimationFrame(loop); return; }
+      if (document.hidden) { accumulator = 0; raf = requestAnimationFrame(loop); return; }
+      accumulator += Math.min(elapsed, 100);
+      let steps = 0;
+      while (accumulator >= fixedStep && steps < 5 && st.player.alive) {
+        stepWorld(fixedStep);
+        accumulator -= fixedStep;
+        steps += 1;
+      }
+      if (steps === 5 && accumulator >= fixedStep) accumulator = 0;
       const head = st.player.segments[0];
-      st.cam.x += (head.x - st.cam.x) * 0.15;
-      st.cam.y += (head.y - st.cam.y) * 0.15;
+      const cameraBlend = 1 - Math.exp(-(dt / 1000) * 12);
+      st.cam.x += (head.x - st.cam.x) * cameraBlend;
+      st.cam.y += (head.y - st.cam.y) * cameraBlend;
 
       // Red danger zone OUTSIDE the circular arena
       ctx.fillStyle = "#7f1d1d";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      const offX = canvas.width / 2 - st.cam.x;
-      const offY = canvas.height / 2 - st.cam.y;
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
+      const offX = viewWidth / 2 - st.cam.x;
+      const offY = viewHeight / 2 - st.cam.y;
       const ccx = cxWorld + offX;
       const ccy = cyWorld + offY;
       // clip playfield fill inside circular arena
@@ -1133,7 +1230,7 @@ function Game() {
       ctx.arc(ccx, ccy, arenaR, 0, Math.PI * 2);
       ctx.clip();
       ctx.fillStyle = "#4fa347";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
       drawGrid(st.cam);
       ctx.restore();
 
@@ -1155,7 +1252,7 @@ function Game() {
       for (const o of obstacles) {
         const ox = o.x + offX;
         const oy = o.y + offY;
-        if (ox < -100 || oy < -100 || ox > canvas.width + 100 || oy > canvas.height + 100) continue;
+        if (ox < -100 || oy < -100 || ox > viewWidth + 100 || oy > viewHeight + 100) continue;
         ctx.fillStyle = "#1f2937";
         ctx.strokeStyle = "rgba(148,163,184,0.6)";
         ctx.lineWidth = 2;
@@ -1169,7 +1266,7 @@ function Game() {
       for (const f of food) {
         const fx = f.x + offX;
         const fy = f.y + offY;
-        if (fx < -20 || fy < -20 || fx > canvas.width + 20 || fy > canvas.height + 20) continue;
+        if (fx < -20 || fy < -20 || fx > viewWidth + 20 || fy > viewHeight + 20) continue;
         ctx.shadowBlur = f.kind === "mass" ? 5 : 2;
         ctx.shadowColor = f.color;
         drawArenaFood(ctx, f, fx, fy);
@@ -1178,7 +1275,7 @@ function Game() {
       for (const p of powerups) {
         const px = p.x + offX;
         const py = p.y + offY;
-        if (px < -40 || py < -40 || px > canvas.width + 40 || py > canvas.height + 40) continue;
+        if (px < -40 || py < -40 || px > viewWidth + 40 || py > viewHeight + 40) continue;
         ctx.shadowBlur = 20;
         ctx.shadowColor = POWER_COLORS[p.type];
         ctx.fillStyle = POWER_COLORS[p.type];
@@ -1205,11 +1302,11 @@ function Game() {
       // scales off the smaller viewport edge so phones keep it compact
       const mmSize = Math.min(
         180,
-        Math.max(84, Math.min(canvas.width, canvas.height) * 0.22),
+        Math.max(84, Math.min(viewWidth, viewHeight) * 0.22),
       );
-      const mmPad = canvas.width < 640 ? 10 : 16;
+      const mmPad = viewWidth < 640 ? 10 : 16;
       const mmCx = mmPad + mmSize / 2;
-      const mmCy = canvas.height - mmPad - mmSize / 2;
+      const mmCy = viewHeight - mmPad - mmSize / 2;
       const mmR = mmSize / 2;
       const scale = mmSize / mapSize;
 
@@ -1290,13 +1387,13 @@ function Game() {
         ctx.fill();
       }
       // viewport rect
-      const vw = canvas.width * scale;
-      const vh = canvas.height * scale;
+      const vw = viewWidth * scale;
+      const vh = viewHeight * scale;
       ctx.strokeStyle = "rgba(255,255,255,0.3)";
       ctx.lineWidth = 1;
       ctx.strokeRect(
-        mmX + (st.cam.x - canvas.width / 2) * scale,
-        mmY + (st.cam.y - canvas.height / 2) * scale,
+        mmX + (st.cam.x - viewWidth / 2) * scale,
+        mmY + (st.cam.y - viewHeight / 2) * scale,
         vw,
         vh,
       );
@@ -1351,13 +1448,6 @@ function Game() {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("N", mmCx, mmCy - mmR + 8);
-
-      uiTick += dt;
-      if (uiTick > 120) {
-        uiTick = 0;
-        setScore(st.player.length - START_LEN);
-        setActivePowers({ ...st.player.powers });
-      }
 
       if (!st.player.alive) {
         const s = st.player.length - START_LEN;
@@ -1431,6 +1521,10 @@ function Game() {
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("blur", releaseControls);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [started, skinId, mapId, avatarId, themeId, effectId]);
 

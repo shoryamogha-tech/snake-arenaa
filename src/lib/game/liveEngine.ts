@@ -1,5 +1,6 @@
 import { createArenaFood } from "./food";
 import { LIVE_RULES, liveBotCount, liveBotIsSmart, liveBotStartLength, normalizeAngle, turnTowards, type Difficulty, type LiveFood, type LivePose, type LivePower, type LiveSnake, type LiveSnapshot, type Point } from "./liveProtocol";
+import { SpatialGrid } from "./spatialGrid";
 
 type Brain = { nextThink: number; heading: number; boost: boolean; difficulty: Difficulty; smart: boolean; startLength: number };
 type SpawnPose = Pick<LivePose, "id" | "name" | "bot" | "color" | "glow" | "avatar" | "effect" | "difficulty"> & { startLength?: number; smart?: boolean };
@@ -22,21 +23,6 @@ export function segmentDistanceSquared(p: Point, a: Point, b: Point) {
   const ratio = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
   return distanceSquared(p, [a[0] + ratio * dx, a[1] + ratio * dy]);
 }
-class SpatialGrid<T> {
-  private cells = new Map<string, { point: Point; value: T }[]>();
-  add(point: Point, value: T) {
-    const key = `${Math.floor(point[0] / 80)},${Math.floor(point[1] / 80)}`;
-    const cell = this.cells.get(key) ?? []; cell.push({ point, value }); this.cells.set(key, cell);
-  }
-  nearby(point: Point, radius: number) {
-    const found: { point: Point; value: T }[] = [];
-    for (let x = Math.floor((point[0] - radius) / 80); x <= Math.floor((point[0] + radius) / 80); x++)
-      for (let y = Math.floor((point[1] - radius) / 80); y <= Math.floor((point[1] + radius) / 80); y++)
-        for (const item of this.cells.get(`${x},${y}`) ?? []) if (distanceSquared(point, item.point) <= radius * radius) found.push(item);
-    return found;
-  }
-}
-
 export class LiveWorld {
   snakes = new Map<string, LiveSnake>();
   food = new Map<string, LiveFood>();
@@ -117,19 +103,19 @@ export class LiveWorld {
     brain.nextThink = this.time + tuning.reaction * (.8 + this.random() * .4);
     let vx = Math.cos(s.angle), vy = Math.sin(s.angle), strategy = "forage";
     let best = Infinity;
-    for (const candidate of foodGrid.nearby(p, tuning.sight)) {
-      const cost = distanceSquared(p, candidate.point) / Math.sqrt(candidate.value.value);
-      if (cost < best) { best = cost; vx = candidate.point[0] - s.x; vy = candidate.point[1] - s.y; }
+    for (const candidate of foodGrid.nearby(p[0], p[1], tuning.sight)) {
+      const cost = distanceSquared(p, [candidate.x, candidate.y]) / Math.sqrt(candidate.value.value);
+      if (cost < best) { best = cost; vx = candidate.x - s.x; vy = candidate.y - s.y; }
     }
     const magnitude = Math.hypot(vx, vy) || 1; vx /= magnitude; vy /= magnitude;
     if (Math.hypot(s.x, s.y) > LIVE_RULES.radius - 350) { vx = -s.x; vy = -s.y; strategy = "escape"; }
     else {
       let dangerX = 0, dangerY = 0;
       const ahead: Point = [s.x + Math.cos(s.angle) * 85, s.y + Math.sin(s.angle) * 85];
-      for (const item of bodyGrid.nearby(ahead, 160)) {
+      for (const item of bodyGrid.nearby(ahead[0], ahead[1], 160)) {
         if (item.value.id === s.id) continue;
-        const distance = Math.max(18, Math.sqrt(distanceSquared(ahead, item.point)));
-        dangerX += (ahead[0] - item.point[0]) / distance ** 2; dangerY += (ahead[1] - item.point[1]) / distance ** 2;
+        const distance = Math.max(18, Math.sqrt(distanceSquared(ahead, [item.x, item.y])));
+        dangerX += (ahead[0] - item.x) / distance ** 2; dangerY += (ahead[1] - item.y) / distance ** 2;
       }
       if (Math.hypot(dangerX, dangerY) > .02) { vx = dangerX; vy = dangerY; strategy = "escape"; }
       else if (s.length > LIVE_RULES.startLength + 20 && this.random() < tuning.aggression) {
@@ -151,8 +137,8 @@ export class LiveWorld {
   step(dt = LIVE_RULES.tickMs / 1000) {
     this.tick++; this.time += dt;
     const foodGrid = new SpatialGrid<LiveFood>(), bodyGrid = new SpatialGrid<{ id: string; index: number }>();
-    for (const f of this.food.values()) foodGrid.add([f.x, f.y], f);
-    for (const s of this.snakes.values()) if (s.alive) s.segments.forEach((p, index) => bodyGrid.add(p, { id: s.id, index }));
+    for (const f of this.food.values()) foodGrid.add(f.x, f.y, f);
+    for (const s of this.snakes.values()) if (s.alive) s.segments.forEach((p, index) => bodyGrid.add(p[0], p[1], { id: s.id, index }));
     const starts = new Map<string, Point>();
     for (const s of this.snakes.values()) {
       if (!s.alive) {
@@ -199,10 +185,10 @@ export class LiveWorld {
       if (Math.hypot(s.x, s.y) > LIVE_RULES.radius) { deaths.set(s.id, null); continue; }
       if (s.shield > 0) continue;
       const head: Point = [s.x, s.y], start = starts.get(s.id) ?? head;
-      for (const item of movedGrid.nearby(head, 40)) {
+      for (const item of movedGrid.nearby(head[0], head[1], 40)) {
         const other = this.snakes.get(item.value.id);
         if (!other || other.id === s.id || item.value.index < 4 || other.shield > 0) continue;
-        if (segmentDistanceSquared(item.point, start, head) < 19 ** 2) { deaths.set(s.id, other.id); break; }
+        if (segmentDistanceSquared([item.x, item.y], start, head) < 19 ** 2) { deaths.set(s.id, other.id); break; }
       }
       if (deaths.has(s.id) && s.powers.shield > 0) { deaths.delete(s.id); s.powers.shield = 0; s.shield = 1; }
     }
