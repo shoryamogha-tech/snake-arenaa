@@ -33,6 +33,9 @@ export class LiveWorld {
   time = 0;
   eaten = new Set<string>();
   added = new Map<string, LiveFood>();
+  private readonly foodGrid = new SpatialGrid<LiveFood>();
+  private readonly bodyGrid = new SpatialGrid<{ id: string; index: number }>();
+  private readonly movedGrid = new SpatialGrid<{ id: string; index: number }>();
   trails = new Map<string, Point[]>();
   keyframe = true;
   deaths: { id: string; score: number; kills: number; length: number; generation: number }[] = [];
@@ -136,7 +139,8 @@ export class LiveWorld {
   }
   step(dt = LIVE_RULES.tickMs / 1000) {
     this.tick++; this.time += dt;
-    const foodGrid = new SpatialGrid<LiveFood>(), bodyGrid = new SpatialGrid<{ id: string; index: number }>();
+    const foodGrid = this.foodGrid, bodyGrid = this.bodyGrid;
+    foodGrid.clear(); bodyGrid.clear();
     for (const f of this.food.values()) foodGrid.add(f.x, f.y, f);
     for (const s of this.snakes.values()) if (s.alive) s.segments.forEach((p, index) => bodyGrid.add(p[0], p[1], { id: s.id, index }));
     const starts = new Map<string, Point>();
@@ -165,7 +169,7 @@ export class LiveWorld {
       s.segments.length = Math.min(s.segments.length, s.length);
       this.trails.get(s.id)?.push(head); s.ack = command?.seq ?? 0;
       const eatRadius = s.powers.magnet > 0 ? 140 : 20;
-      for (const item of foodGrid.nearby(head, eatRadius)) {
+      for (const item of foodGrid.nearby(head[0], head[1], eatRadius)) {
         if (!this.food.delete(item.value.id)) continue;
         this.eaten.add(item.value.id); this.added.delete(item.value.id);
         s.score += item.value.value; s.length = Math.min(LIVE_RULES.maxLength, s.length + item.value.value);
@@ -177,8 +181,9 @@ export class LiveWorld {
       });
     }
     // Swept head tests prevent boost from tunnelling through a body between ticks.
-    const movedGrid = new SpatialGrid<{ id: string; index: number }>();
-    for (const s of this.snakes.values()) if (s.alive) s.segments.forEach((p, index) => movedGrid.add(p, { id: s.id, index }));
+    const movedGrid = this.movedGrid;
+    movedGrid.clear();
+    for (const s of this.snakes.values()) if (s.alive) s.segments.forEach((p, index) => movedGrid.add(p[0], p[1], { id: s.id, index }));
     const deaths = new Map<string, string | null>();
     for (const s of this.snakes.values()) {
       if (!s.alive) continue;

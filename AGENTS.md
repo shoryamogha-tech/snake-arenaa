@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 - Keep shared arena rules in `src/lib/game`; both classic and Custom Match modes consume them to prevent gameplay drift.
+- Use shared fixed-step timing and reusable spatial-grid helpers for local and Custom Match loops; consistent physics and proximity searches avoid frame-dependent movement and mode-specific lag.
 - Bake cosmetic segment textures into a bounded canvas cache shared by arenas and previews; avoid per-segment gradient generation during frames.
 - Require exact rewarded-ad request IDs, one active presentation, and native earned-reward confirmation; development simulation must be explicit and unavailable in production builds.
 - Keep Android release integration instructions under `docs`; the web bridge is not an installed native AdMob SDK or a Google Play release artifact.

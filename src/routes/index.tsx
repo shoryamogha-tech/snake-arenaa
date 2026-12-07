@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { liveServerUrl, shouldStartPractice } from "@/lib/game/liveConnection";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
 import { SpatialGrid } from "@/lib/game/spatialGrid";
+import { advanceFixedSteps, SIMULATION_STEP_MS } from "@/lib/game/fixedStep";
 import portraitArena from "@/assets/portrait-arena-bg.jpg";
 import portraitLogo from "@/assets/snake-arena-portrait-logo.png";
 import { createFileRoute } from "@tanstack/react-router";
@@ -1045,10 +1046,10 @@ function Game() {
 
     const drawGrid = (cam: Vec) => {
       const step = 64;
-      const ox = -(((cam.x - canvas.width / 2) % (step * 2)) + step * 2);
-      const oy = -(((cam.y - canvas.height / 2) % (step * 2)) + step * 2);
-      for (let y = oy; y < canvas.height + step * 2; y += step) {
-        for (let x = ox; x < canvas.width + step * 2; x += step) {
+      const ox = -(((cam.x - viewWidth / 2) % (step * 2)) + step * 2);
+      const oy = -(((cam.y - viewHeight / 2) % (step * 2)) + step * 2);
+      for (let y = oy; y < viewHeight + step * 2; y += step) {
+        for (let x = ox; x < viewWidth + step * 2; x += step) {
           const gx = Math.round((x - ox) / step);
           const gy = Math.round((y - oy) / step);
           ctx.fillStyle = (gx + gy) % 2 === 0 ? "#57ae4e" : "#4fa347";
@@ -1071,7 +1072,7 @@ function Game() {
         ctx.stroke();
       }
 
-      ctx.shadowBlur = s.isPlayer ? (s.boosting || s.powers.speed ? 20 : 9) : 3;
+      ctx.shadowBlur = s.isPlayer ? (s.boosting || s.powers.speed ? 16 : 7) : 0;
       ctx.shadowColor = s.glow;
 
       for (let i = s.segments.length - 1; i >= 0; i--) {
@@ -1145,7 +1146,6 @@ function Game() {
 
     let uiTick = 0;
     let frameNumber = 0;
-    const fixedStep = 1000 / 60;
     const stepWorld = (dt: number) => {
       const st = stateRef.current;
       if (!st) return;
@@ -1204,14 +1204,9 @@ function Game() {
       const st = stateRef.current;
       if (!st) { raf = requestAnimationFrame(loop); return; }
       if (document.hidden) { accumulator = 0; raf = requestAnimationFrame(loop); return; }
-      accumulator += Math.min(elapsed, 100);
-      let steps = 0;
-      while (accumulator >= fixedStep && steps < 5 && st.player.alive) {
-        stepWorld(fixedStep);
-        accumulator -= fixedStep;
-        steps += 1;
-      }
-      if (steps === 5 && accumulator >= fixedStep) accumulator = 0;
+      const timing = advanceFixedSteps(accumulator, elapsed);
+      accumulator = timing.remainderMs;
+      for (let step = 0; step < timing.steps && st.player.alive; step++) stepWorld(SIMULATION_STEP_MS);
       const head = st.player.segments[0];
       const cameraBlend = 1 - Math.exp(-(dt / 1000) * 12);
       st.cam.x += (head.x - st.cam.x) * cameraBlend;
