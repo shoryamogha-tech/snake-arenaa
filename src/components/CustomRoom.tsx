@@ -19,6 +19,7 @@ import { addCoins, COINS_PER_KILL, matchPayout } from "@/lib/economy";
 import { Button } from "@/components/ui/button";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
 import { createArenaFood, drawArenaFood, type ArenaFood } from "@/lib/game/food";
+import { advanceFixedSteps, SIMULATION_STEP_MS } from "@/lib/game/fixedStep";
 
 // particle palettes mirroring the main game's EFFECTS list
 const EFFECT_COLORS: Record<string, string[]> = {
@@ -453,9 +454,15 @@ export default function CustomRoom({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     let raf = 0;
+    let viewWidth = 0;
+    let viewHeight = 0;
     const resize = () => {
-      canvas.width = Math.round(window.innerWidth * GAME_VIEW_SCALE);
-      canvas.height = Math.round(window.innerHeight * GAME_VIEW_SCALE);
+      viewWidth = window.innerWidth * GAME_VIEW_SCALE;
+      viewHeight = window.innerHeight * GAME_VIEW_SCALE;
+      const renderScale = Math.min(window.devicePixelRatio || 1, 1.25);
+      canvas.width = Math.round(window.innerWidth * renderScale);
+      canvas.height = Math.round(window.innerHeight * renderScale);
+      ctx.setTransform(renderScale / GAME_VIEW_SCALE, 0, 0, renderScale / GAME_VIEW_SCALE, 0, 0);
     };
     resize();
     window.addEventListener("resize", resize);
@@ -475,12 +482,24 @@ export default function CustomRoom({
     });
     stateRef.current = { player, bots, food, cam: { x: player.x, y: player.y }, mouse: { x: 0, y: 0 }, steer: null, boost: false };
     deadRef.current = false;
+    const releaseControls = () => {
+      const state = stateRef.current;
+      if (state) { state.boost = false; state.steer = null; }
+      touchIdRef.current = null;
+      setJoy(null);
+    };
+    const resetTiming = () => {
+      releaseControls();
+      last = performance.now();
+      accumulator = 0;
+    };
 
     const onMove = (e: MouseEvent) => {
       const st = stateRef.current;
       if (st) st.mouse = { x: e.clientX * GAME_VIEW_SCALE, y: e.clientY * GAME_VIEW_SCALE };
     };
-    const onDown = () => {
+    const onDown = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest("button,input,select,textarea,[role='button']")) return;
       const st = stateRef.current;
       if (st) st.boost = true;
     };
@@ -491,9 +510,12 @@ export default function CustomRoom({
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mousedown", onDown);
     window.addEventListener("mouseup", onUp);
+    window.addEventListener("blur", releaseControls);
+    document.addEventListener("visibilitychange", resetTiming);
 
     let lastBroadcast = 0;
     let last = performance.now();
+    let accumulator = 0;
 
     const stepSnake = (s: Snake, target: number, boost: boolean) => {
       let diff = target - s.angle;
@@ -510,20 +532,22 @@ export default function CustomRoom({
     };
 
     const loop = (ts: number) => {
-      const dtMs = Math.min(48, ts - last);
+      const elapsed = Math.max(0, ts - last);
       last = ts;
+      const timing = advanceFixedSteps(accumulator, elapsed);
+      accumulator = timing.remainderMs;
       const st = stateRef.current;
       if (!st) return;
       const r = roomRef.current;
       const waiting = r?.started_at ? Date.parse(r.started_at) - Date.now() > 0 : false;
 
-      if (!waiting && !deadRef.current) {
+      for (let simulationStep = 0; simulationStep < timing.steps && !waiting && !deadRef.current; simulationStep++) {
         killerRef.current = "the arena wall";
         // ---- player ----
         const p = st.player;
         let target = p.angle;
         if (st.steer) target = Math.atan2(st.steer.y, st.steer.x);
-        else target = Math.atan2(st.mouse.y - canvas.height / 2, st.mouse.x - canvas.width / 2);
+        else target = Math.atan2(st.mouse.y - viewHeight / 2, st.mouse.x - viewWidth / 2);
         stepSnake(p, target, st.boost);
 
         // ---- bots ----
@@ -641,12 +665,13 @@ export default function CustomRoom({
 
       // ---- camera ----
       const p = st.player;
-      st.cam.x += (p.x - st.cam.x) * 0.12;
-      st.cam.y += (p.y - st.cam.y) * 0.12;
+      const cameraBlend = 1 - Math.exp(-(elapsed / 1000) * 7.68);
+      st.cam.x += (p.x - st.cam.x) * cameraBlend;
+      st.cam.y += (p.y - st.cam.y) * cameraBlend;
 
       // ---- render ----
-      const w = canvas.width;
-      const h = canvas.height;
+      const w = viewWidth;
+      const h = viewHeight;
       ctx.fillStyle = "#5b1717";
       ctx.fillRect(0, 0, w, h);
       const ox = w / 2 - st.cam.x;
@@ -766,6 +791,8 @@ export default function CustomRoom({
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("blur", releaseControls);
+      document.removeEventListener("visibilitychange", resetTiming);
     };
   }, [view, color, glow, name, playerId, logEvent, sfx, avatar, effectId]);
 

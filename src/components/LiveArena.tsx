@@ -17,6 +17,7 @@ export default function LiveArena(props: Props) {
   const playerId = useRef("");
   const connection = useRef<LiveConnection | undefined>(undefined);
   const input = useRef({ heading: 0, boost: false });
+  const joystickKnob = useRef<HTMLSpanElement>(null);
   const onPracticeRef = useRef(props.onPractice);
   onPracticeRef.current = props.onPractice;
   const predicted = useRef<Predicted | undefined>(undefined);
@@ -90,7 +91,7 @@ export default function LiveArena(props: Props) {
     let width = 0, height = 0, frame = 0, last = performance.now();
     const resize = () => {
       width = el.clientWidth; height = el.clientHeight;
-      const dpr = Math.min(devicePixelRatio, 1.5); el.width = Math.round(width * dpr); el.height = Math.round(height * dpr);
+      const dpr = Math.min(devicePixelRatio || 1, 1.25); el.width = Math.round(width * dpr); el.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize(); const observer = new ResizeObserver(resize); observer.observe(el);
@@ -188,7 +189,7 @@ export default function LiveArena(props: Props) {
     frame = requestAnimationFrame(draw);
     const keydown = (e: KeyboardEvent) => { if (e.code === "Space") { e.preventDefault(); input.current.boost = true; setBoost(true); } };
     const keyup = (e: KeyboardEvent) => { if (e.code === "Space") { input.current.boost = false; setBoost(false); } };
-    const release = () => { input.current.boost = false; setBoost(false); joystick.current = null; };
+    const release = () => { input.current.boost = false; setBoost(false); joystick.current = null; if (joystickKnob.current) joystickKnob.current.style.transform = "translate3d(0, 0, 0)"; };
     window.addEventListener("keydown", keydown); window.addEventListener("keyup", keyup); window.addEventListener("blur", release); document.addEventListener("visibilitychange", release);
     return () => { cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener("keydown", keydown); window.removeEventListener("keyup", keyup); window.removeEventListener("blur", release); document.removeEventListener("visibilitychange", release); };
   }, []);
@@ -203,8 +204,17 @@ export default function LiveArena(props: Props) {
     <div className="online-joystick" role="slider" tabIndex={0} aria-label="Steering joystick" aria-valuemin={-180} aria-valuemax={180} aria-valuenow={Math.round(input.current.heading * 180 / Math.PI)}
       onKeyDown={e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); input.current.heading = Math.atan2(Math.sin(input.current.heading + (e.key === "ArrowLeft" ? -.15 : .15)), Math.cos(input.current.heading + (e.key === "ArrowLeft" ? -.15 : .15))); } }}
       onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); const r = e.currentTarget.getBoundingClientRect(); joystick.current = { id: e.pointerId, x: r.left + r.width / 2, y: r.top + r.height / 2 }; }}
-      onPointerMove={e => { const j = joystick.current; if (j?.id === e.pointerId && Math.hypot(e.clientX - j.x, e.clientY - j.y) > 8) input.current.heading = Math.atan2(e.clientY - j.y, e.clientX - j.x); }}
-      onPointerUp={() => { joystick.current = null; }} onPointerCancel={() => { joystick.current = null; }}><span /></div>
+      onPointerMove={e => {
+        const j = joystick.current;
+        if (j?.id !== e.pointerId) return;
+        const dx = e.clientX - j.x, dy = e.clientY - j.y, distance = Math.hypot(dx, dy);
+        if (distance > 8) input.current.heading = Math.atan2(dy, dx);
+        const radius = Math.max(0, (e.currentTarget.clientWidth - 40) / 2);
+        const scale = distance > radius && distance > 0 ? radius / distance : 1;
+        if (joystickKnob.current) joystickKnob.current.style.transform = `translate3d(${dx * scale}px, ${dy * scale}px, 0)`;
+      }}
+      onPointerUp={() => { joystick.current = null; if (joystickKnob.current) joystickKnob.current.style.transform = "translate3d(0, 0, 0)"; }}
+      onPointerCancel={() => { joystick.current = null; if (joystickKnob.current) joystickKnob.current.style.transform = "translate3d(0, 0, 0)"; }}><span ref={joystickKnob} /></div>
     <Button className="online-boost" aria-label="Boost" title="Boost" aria-pressed={boost} disabled={!own?.alive || status !== "LIVE"}
       onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); input.current.boost = true; setBoost(true); }} onPointerUp={() => { input.current.boost = false; setBoost(false); }} onPointerCancel={() => { input.current.boost = false; setBoost(false); }}><Zap /></Button>
     {(status === "CONNECTING" || status === "MATCHMAKING" || status === "RECONNECTING" || (own && !own.alive)) && <div className="online-overlay"><div className="online-dialog">

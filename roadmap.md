@@ -1,10 +1,11 @@
 # Roadmap
 
 ## Current request — smooth, stable gameplay pass
-- [ ] Audit the Practice/AI, public-server fallback, and Custom Match play loops for verified stalls, errors, and control issues
-- [ ] Improve frame-independent movement and reduce proven hot-path work without changing scoring, bot identity, or match authority
-- [ ] Refine mouse, touch, keyboard, boost, and interruption handling for predictable control
-- [ ] Run focused tests and end-to-end preview checks on mobile and desktop; report external hosting limits and anything unverified
+- [x] Audited Practice/AI, public fallback, and Custom Match loops; fixed verified refresh-rate movement and input-release problems
+- [x] Added bounded fixed-step simulation, capped canvas render resolution, and indexed nearby food/body searches without changing match rules
+- [x] Preserved mouse/touch/keyboard boost behavior; improved the public-match joystick and reset held controls after interruptions
+- [x] Ran 25 focused tests and Playwright checks at 550×577 and 1280×900; local AI stayed playable with no browser errors
+- [ ] Verify a hosted public WebSocket match across devices; no live server address is configured
 
 ## Current request — seamless public-or-AI Play Online
 - [x] Launch local AI play immediately if no public server URL is configured

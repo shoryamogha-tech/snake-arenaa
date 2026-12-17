@@ -31,4 +31,16 @@ describe("public live arena bot fill", () => {
     expect([...world.snakes.values()].filter((snake) => snake.bot)).toHaveLength(11);
     expect(world.snakes.size).toBe(13);
   });
+
+  test("runs repeated simulation ticks with finite positions and bounded snake bodies", () => {
+    const world = new LiveWorld("stable-tick-test");
+    world.spawn({ id: "player-1", name: "Player", bot: false, color: "#22c55e", glow: "#a3e635", avatar: "", effect: "none" });
+    world.fillBots();
+
+    for (let tick = 0; tick < 25; tick++) world.step();
+
+    expect(world.tick).toBe(25);
+    expect([...world.snakes.values()].every((snake) => Number.isFinite(snake.x) && Number.isFinite(snake.y))).toBe(true);
+    expect([...world.snakes.values()].every((snake) => snake.segments.length <= snake.length)).toBe(true);
+  });
 });
