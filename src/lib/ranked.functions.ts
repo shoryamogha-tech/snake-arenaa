@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
+import { matchReward } from "./economy";
 
 const playerKeySchema = z.string().min(32).max(160);
 
@@ -60,7 +61,7 @@ export const submitRankedResult = createServerFn({ method: "POST" })
       score: z.number().int().min(0).max(1_000_000),
       length: z.number().int().min(0).max(1_000_100),
       kills: z.number().int().min(0).max(500),
-      coinsEarned: z.number().int().min(0).max(50_000),
+      coinsEarned: z.number().int().min(0).max(matchReward(1_000_000, 500)),
     }).parse(input),
   )
   .handler(async ({ data }) => {
@@ -79,7 +80,7 @@ export const submitRankedResult = createServerFn({ method: "POST" })
       longest_snake: Math.max(existing?.longest_snake ?? 0, data.length),
       most_kills: Math.max(existing?.most_kills ?? 0, data.kills),
       games_played: (existing?.games_played ?? 0) + 1,
-      coins: (existing?.coins ?? 0) + data.coinsEarned,
+      coins: (existing?.coins ?? 0) + matchReward(data.score, data.kills),
       xp: (existing?.xp ?? 0) + Math.floor(data.score / 10) + data.kills * 50,
       updated_at: new Date().toISOString(),
     };

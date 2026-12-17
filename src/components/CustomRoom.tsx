@@ -15,11 +15,12 @@ import {
 } from "@/lib/customRoom.functions";
 import { playSfx, duckFor } from "@/lib/sfx";
 import { showRewardedAd, isTestAdMode, canShowRewardedAd, preloadRewardedAd } from "@/lib/adBridge";
-import { addCoins, COINS_PER_KILL, matchPayout } from "@/lib/economy";
+import { addCoins, COINS_PER_KILL, remainingScorePayout } from "@/lib/economy";
 import { Button } from "@/components/ui/button";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
 import { createArenaFood, drawArenaFood, type ArenaFood } from "@/lib/game/food";
 import { advanceFixedSteps, SIMULATION_STEP_MS } from "@/lib/game/fixedStep";
+import { botTraits, largerArenaSize, type BotTraits } from "@/lib/game/arenaRules";
 
 // particle palettes mirroring the main game's EFFECTS list
 const EFFECT_COLORS: Record<string, string[]> = {
@@ -83,10 +84,14 @@ type Snake = {
   alive: boolean;
   isBot: boolean;
   name: string;
+  botIndex: number;
+  traits: BotTraits;
+  thinkIn: number;
+  targetAngle: number;
 };
 type Food = ArenaFood;
 
-const MAP_SIZE = 5000; // 50% of the standard 10000-unit arena
+const MAP_SIZE = largerArenaSize(5000);
 const ARENA_R = MAP_SIZE / 2 - 40;
 const CX = MAP_SIZE / 2;
 const CY = MAP_SIZE / 2;
@@ -116,14 +121,16 @@ function randInArena(pad = 60): Vec {
   }
   return { x: CX, y: CY };
 }
-function makeSnake(color: string, glow: string, name: string, isBot: boolean): Snake {
-  const p = randInArena(300);
+function makeSnake(color: string, glow: string, name: string, isBot: boolean, botIndex = -1): Snake {
+  const traits = botTraits(botIndex);
+  const startLength = isBot ? traits.startLength : START_LEN;
+  const p = randInArena(Math.max(300, startLength * SEG_SPACING));
   const angle = Math.random() * Math.PI * 2;
   const segments: Seg[] = [];
-  for (let i = 0; i < START_LEN; i++) {
+  for (let i = 0; i < startLength; i++) {
     segments.push({ x: p.x - Math.cos(angle) * i * SEG_SPACING, y: p.y - Math.sin(angle) * i * SEG_SPACING });
   }
-  return { x: p.x, y: p.y, angle, segments, length: START_LEN, color, glow, alive: true, isBot, name };
+  return { x: p.x, y: p.y, angle, segments, length: startLength, color, glow, alive: true, isBot, name, botIndex, traits, thinkIn: 0, targetAngle: angle };
 }
 
 function getPlayerId() {
@@ -205,6 +212,15 @@ export default function CustomRoom({
 
   const scoreRef = useRef(0);
   const paidScoreCoinsRef = useRef(0);
+  const [earnedScoreCoins, setEarnedScoreCoins] = useState(0);
+  const settleScoreCoins = useCallback(() => {
+    const delta = remainingScorePayout(scoreRef.current, paidScoreCoinsRef.current);
+    if (delta > 0) {
+      addCoins(delta);
+      paidScoreCoinsRef.current += delta;
+      setEarnedScoreCoins(paidScoreCoinsRef.current);
+    }
+  }, []);
   const killsRef = useRef(0);
   const roomRef = useRef<Room | null>(null);
   roomRef.current = room;
@@ -299,6 +315,7 @@ export default function CustomRoom({
       if (view === "lobby" || view === "results") {
         scoreRef.current = 0;
         paidScoreCoinsRef.current = 0;
+        setEarnedScoreCoins(0);
         killsRef.current = 0;
         setScore(0);
         setKills(0);
@@ -309,8 +326,11 @@ export default function CustomRoom({
         setView("playing");
       }
     }
-    if (room.status === "ended" && view !== "results") setView("results");
-  }, [room, view]);
+    if (room.status === "ended" && view !== "results") {
+      settleScoreCoins();
+      setView("results");
+    }
+  }, [room, view, settleScoreCoins]);
 
   // authoritative match end: any client asks the server, server checks its own clock
   useEffect(() => {
@@ -411,6 +431,7 @@ export default function CustomRoom({
   };
 
   const doLeave = async () => {
+    settleScoreCoins();
     adRequestRef.current?.abort();
     const r = roomRef.current;
     if (r && accessToken) await leaveCustomRoom({ data: { playerId, roomId: r.id, accessToken } }).catch(() => undefined);
@@ -471,6 +492,7 @@ export default function CustomRoom({
         "#ffffff",
         BOT_NAMES[i % BOT_NAMES.length],
         true,
+        i,
       ),
     );
     const food: Food[] = Array.from({ length: 900 }, () => {
@@ -518,7 +540,8 @@ export default function CustomRoom({
       let diff = target - s.angle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      s.angle += Math.max(-TURN_RATE, Math.min(TURN_RATE, diff));
+      const turn = TURN_RATE * (s.isBot && s.traits.veryEasy ? 0.45 : 1);
+      s.angle += Math.max(-turn, Math.min(turn, diff));
       const speed = boost && s.length > START_LEN + 6 ? BOOST_SPEED : BASE_SPEED;
       s.x += Math.cos(s.angle) * speed;
       s.y += Math.sin(s.angle) * speed;
@@ -550,19 +573,28 @@ export default function CustomRoom({
         // ---- bots ----
         for (const b of bots) {
           if (!b.alive) {
-            Object.assign(b, makeSnake(b.color, b.glow, b.name, true));
+            Object.assign(b, makeSnake(b.color, b.glow, b.name, true, b.botIndex));
             continue;
           }
-          let tgt = b.angle + rand(-0.15, 0.15);
+          b.thinkIn--;
+          if (b.traits.veryEasy && b.thinkIn > 0) {
+            stepSnake(b, b.targetAngle, false);
+            continue;
+          }
+          let tgt = b.angle + rand(b.traits.veryEasy ? -0.9 : -0.15, b.traits.veryEasy ? 0.9 : 0.15);
           let bestD = 1e9;
+          const sight = b.traits.veryEasy ? 140 : 400;
           for (const f of food) {
             const d = (f.x - b.x) ** 2 + (f.y - b.y) ** 2;
-            if (d < bestD && d < 400 * 400) {
+            if (d < bestD && d < sight * sight) {
               bestD = d;
               tgt = Math.atan2(f.y - b.y, f.x - b.x);
             }
           }
-          if (!inArena(b.x, b.y, 260)) tgt = Math.atan2(CY - b.y, CX - b.x);
+          if (b.traits.veryEasy) tgt += rand(-0.6, 0.6);
+          if (!inArena(b.x, b.y, b.traits.veryEasy ? 80 : 260)) tgt = Math.atan2(CY - b.y, CX - b.x);
+          b.targetAngle = tgt;
+          b.thinkIn = b.traits.veryEasy ? rand(40, 70) : 0;
           stepSnake(b, tgt, false);
         }
 
@@ -578,11 +610,6 @@ export default function CustomRoom({
               if (s === p) {
                 scoreRef.current = Math.round(p.length - START_LEN);
                 setScore(scoreRef.current);
-                const scoreCoins = matchPayout(scoreRef.current);
-                if (scoreCoins > paidScoreCoinsRef.current) {
-                  addCoins(scoreCoins - paidScoreCoinsRef.current);
-                  paidScoreCoinsRef.current = scoreCoins;
-                }
                 sfx(f.value >= 5 ? "bigEat" : "eat");
               }
 
@@ -642,6 +669,7 @@ export default function CustomRoom({
 
         if (!p.alive) {
           deadRef.current = true;
+          settleScoreCoins();
           sfx("death");
           setDeath({ killer: killerRef.current, score: scoreRef.current, kills: killsRef.current, at: Date.now() });
         }
@@ -791,7 +819,7 @@ export default function CustomRoom({
       window.removeEventListener("blur", releaseControls);
       document.removeEventListener("visibilitychange", resetTiming);
     };
-  }, [view, color, glow, name, playerId, logEvent, sfx, avatar, effectId]);
+  }, [view, color, glow, name, playerId, logEvent, sfx, avatar, effectId, settleScoreCoins]);
 
   // shared revive helper: puts the player back in the same room/match
   const revive = useCallback(
@@ -799,6 +827,7 @@ export default function CustomRoom({
       const st = stateRef.current;
       if (st) {
         st.player = makeSnake(color, glow, name, false);
+        if (keepProgress) st.player.length = START_LEN + scoreRef.current;
         st.cam = { x: st.player.x, y: st.player.y };
       }
       if (!keepProgress) {
@@ -1303,6 +1332,7 @@ export default function CustomRoom({
       {view === "results" && (
         <div className="mt-6 w-full max-w-sm">
           <h3 className="text-center text-3xl font-black text-yellow-300 drop-shadow">🏆 FINAL RESULTS</h3>
+          <p className="mt-3 text-center font-black text-yellow-200">🪙 +{earnedScoreCoins} SCORE COINS · 5× BONUS</p>
           <div className="mt-4 space-y-2">
             {ranked.map((p, i) => (
               <div

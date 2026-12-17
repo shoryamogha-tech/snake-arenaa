@@ -1,9 +1,10 @@
 import { createArenaFood } from "./food";
 import { LIVE_RULES, liveBotCount, liveBotIsSmart, liveBotStartLength, normalizeAngle, turnTowards, type Difficulty, type LiveFood, type LivePose, type LivePower, type LiveSnake, type LiveSnapshot, type Point } from "./liveProtocol";
 import { SpatialGrid } from "./spatialGrid";
+import { botTraits } from "./arenaRules";
 
-type Brain = { nextThink: number; heading: number; boost: boolean; difficulty: Difficulty; smart: boolean; startLength: number };
-type SpawnPose = Pick<LivePose, "id" | "name" | "bot" | "color" | "glow" | "avatar" | "effect" | "difficulty"> & { startLength?: number; smart?: boolean };
+type Brain = { nextThink: number; heading: number; boost: boolean; difficulty: Difficulty; smart: boolean; veryEasy: boolean; startLength: number };
+type SpawnPose = Pick<LivePose, "id" | "name" | "bot" | "color" | "glow" | "avatar" | "effect" | "difficulty"> & { startLength?: number; smart?: boolean; veryEasy?: boolean };
 type Input = { heading: number; boost: boolean; seq: number; at: number };
 const BOT_TUNING = {
   EASY: { reaction: .55, sight: 350, turn: 2.5, error: .28, aggression: .05 },
@@ -11,6 +12,7 @@ const BOT_TUNING = {
   HARD: { reaction: .2, sight: 700, turn: 4.8, error: .08, aggression: .38 },
 } as const;
 function tuningFor(brain: Brain) {
+  if (brain.veryEasy) return { reaction: .95, sight: 180, turn: 1.2, error: .8, aggression: 0 };
   const tuning = BOT_TUNING[brain.difficulty];
   if (!brain.smart) return tuning;
   return { reaction: tuning.reaction * .84, sight: tuning.sight * 1.12, turn: tuning.turn * 1.05,
@@ -59,7 +61,7 @@ export class LiveWorld {
     return { id: `p${++this.serial}`, x: p[0], y: p[1], kind: (["speed", "magnet", "shield"] as const)[Math.floor(this.random() * 3)] };
   }
   spawn(pose: SpawnPose) {
-    const { startLength: requestedStartLength, smart, ...livePose } = pose;
+    const { startLength: requestedStartLength, smart, veryEasy, ...livePose } = pose;
     const candidateLength = Number.isFinite(requestedStartLength) ? requestedStartLength ?? LIVE_RULES.startLength : LIVE_RULES.startLength;
     const startLength = pose.bot ? Math.round(Math.max(LIVE_RULES.startLength, Math.min(LIVE_RULES.maxLength, candidateLength))) : LIVE_RULES.startLength;
     let point: Point = [0, 0]; let safest = -1;
@@ -80,7 +82,7 @@ export class LiveWorld {
     this.snakes.set(snake.id, snake);
     this.inputs.set(snake.id, { heading: angle, boost: false, seq: 0, at: this.time });
     this.trails.set(snake.id, []); this.keyframe = true;
-    if (snake.bot) this.brains.set(snake.id, { nextThink: 0, heading: angle, boost: false, difficulty: snake.difficulty ?? "NORMAL", smart: smart ?? false, startLength });
+    if (snake.bot) this.brains.set(snake.id, { nextThink: 0, heading: angle, boost: false, difficulty: snake.difficulty ?? "NORMAL", smart: smart ?? false, veryEasy: veryEasy ?? false, startLength });
     return snake;
   }
   remove(id: string) { this.snakes.delete(id); this.inputs.delete(id); this.brains.delete(id); this.trails.delete(id); this.keyframe = true; }
@@ -89,10 +91,11 @@ export class LiveWorld {
     const wanted = liveBotCount(humans), bots = [...this.snakes.values()].filter(s => s.bot);
     for (const bot of bots.slice(wanted)) this.remove(bot.id);
     for (let i = bots.length; i < wanted; i++) {
-      const difficulty: Difficulty = i % 5 === 0 ? "HARD" : i % 3 === 0 ? "NORMAL" : "EASY";
+      const veryEasy = botTraits(i).veryEasy;
+      const difficulty: Difficulty = veryEasy ? "EASY" : i % 5 === 0 ? "HARD" : i % 3 === 0 ? "NORMAL" : "EASY";
       this.spawn({ id: `bot-${++this.serial}`, name: `Arena Bot ${i + 1}`, bot: true, difficulty,
         color: BOT_COLORS[i % BOT_COLORS.length], glow: BOT_COLORS[i % BOT_COLORS.length], avatar: "", effect: "none",
-        smart: liveBotIsSmart(i), startLength: liveBotStartLength(i) });
+        smart: liveBotIsSmart(i), veryEasy, startLength: liveBotStartLength(i) });
     }
   }
   setInput(id: string, heading: number, boost: boolean, seq: number) {
@@ -111,6 +114,13 @@ export class LiveWorld {
       if (cost < best) { best = cost; vx = candidate.x - s.x; vy = candidate.y - s.y; }
     }
     const magnitude = Math.hypot(vx, vy) || 1; vx /= magnitude; vy /= magnitude;
+    if (brain.veryEasy) {
+      if (best === Infinity) { vx = Math.cos(s.angle + (this.random() - .5) * 1.5); vy = Math.sin(s.angle + (this.random() - .5) * 1.5); }
+      if (Math.hypot(s.x, s.y) > LIVE_RULES.radius - 80) { vx = -s.x; vy = -s.y; }
+      brain.heading = Math.atan2(vy, vx) + (this.random() - .5) * tuning.error;
+      brain.boost = false;
+      return;
+    }
     if (Math.hypot(s.x, s.y) > LIVE_RULES.radius - 350) { vx = -s.x; vy = -s.y; strategy = "escape"; }
     else {
       let dangerX = 0, dangerY = 0;
@@ -149,7 +159,7 @@ export class LiveWorld {
         const brain = this.brains.get(s.id);
         if (s.bot && brain && this.time > brain.nextThink) this.spawn({ id: s.id, name: s.name, bot: true,
           difficulty: brain.difficulty, color: s.color, glow: s.glow, avatar: s.avatar, effect: s.effect,
-          smart: brain.smart, startLength: brain.startLength });
+          smart: brain.smart, veryEasy: brain.veryEasy, startLength: brain.startLength });
         continue;
       }
       starts.set(s.id, [s.x, s.y]);

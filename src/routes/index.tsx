@@ -6,6 +6,7 @@ import { liveServerUrl, shouldStartPractice } from "@/lib/game/liveConnection";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
 import { SpatialGrid } from "@/lib/game/spatialGrid";
 import { advanceFixedSteps, SIMULATION_STEP_MS } from "@/lib/game/fixedStep";
+import { botTraits, largerArenaSize, type BotTraits } from "@/lib/game/arenaRules";
 import portraitArena from "@/assets/portrait-arena-bg.jpg";
 import portraitLogo from "@/assets/snake-arena-portrait-logo.png";
 import { createFileRoute } from "@tanstack/react-router";
@@ -69,7 +70,7 @@ type Snake = {
   boosting: boolean;
   alive: boolean;
   isPlayer?: boolean;
-  ai?: { changeIn: number; boostCd: number };
+  ai?: { changeIn: number; boostCd: number; traits: BotTraits };
   powers: Partial<Record<PowerType, number>>; // ms remaining
   flag?: string;
   name?: string;
@@ -318,12 +319,14 @@ const MAPS: MapDef[] = [
   },
 ];
 
-function makeSnake(mapSize: number, isPlayer: boolean, colors?: [string, string], flag?: string): Snake {
+function makeSnake(mapSize: number, isPlayer: boolean, colors?: [string, string], flag?: string, botIndex = -1): Snake {
   const [c, g] = colors ?? COLORS[Math.floor(Math.random() * COLORS.length)];
   const x = rand(400, mapSize - 400);
   const y = rand(400, mapSize - 400);
   const segs: Vec[] = [];
-  for (let i = 0; i < START_LEN; i++) segs.push({ x: x - i * SEG_SPACING, y });
+  const traits = botTraits(botIndex);
+  const startLength = isPlayer ? START_LEN : traits.startLength;
+  for (let i = 0; i < startLength; i++) segs.push({ x: x - i * SEG_SPACING, y });
   return {
     segments: segs,
     angle: 0,
@@ -331,12 +334,12 @@ function makeSnake(mapSize: number, isPlayer: boolean, colors?: [string, string]
     speed: BASE_SPEED,
     color: c,
     glow: g,
-    size: START_SNAKE_SIZE,
-    length: START_LEN,
+    size: START_SNAKE_SIZE + (startLength - START_LEN) / 48,
+    length: startLength,
     boosting: false,
     alive: true,
     isPlayer,
-    ai: isPlayer ? undefined : { changeIn: 0, boostCd: 0 },
+    ai: isPlayer ? undefined : { changeIn: 0, boostCd: 0, traits },
     powers: {},
     flag: isPlayer ? flag : "🤖",
   };
@@ -591,7 +594,7 @@ function Game() {
 
     const map = MAPS.find((m) => m.id === mapId) ?? MAPS[0];
     const skin = SKINS.find((s) => s.id === skinId) ?? SKINS[0];
-    const mapSize = map.size;
+    const mapSize = largerArenaSize(map.size);
     const cxWorld = mapSize / 2;
     const cyWorld = mapSize / 2;
     const arenaR = mapSize / 2 - 40;
@@ -621,12 +624,12 @@ function Game() {
     const av = AVATARS.find((a) => a.id === avatarId);
     if (av && av.emoji) player.avatar = av.emoji;
     const enemies: Snake[] = [];
-    const baseEnemyCount = mapSize < 3500 ? 12 : mapSize < 5500 ? 24 : 40;
+    const baseEnemyCount = map.size < 3500 ? 12 : map.size < 5500 ? 24 : 40;
     const enemyCount = Math.round(baseEnemyCount * BOT_COUNT_MULTIPLIER);
     for (let i = 0; i < enemyCount; i++) {
-      const e = makeSnake(mapSize, false, pickRandomColors());
+      const e = makeSnake(mapSize, false, pickRandomColors(), undefined, i);
       e.name = `Arena Bot ${i + 1}`;
-      const sp = randInArena(200);
+      const sp = randInArena(Math.max(200, e.length * SEG_SPACING));
       for (let k = 0; k < e.segments.length; k++) e.segments[k] = { x: sp.x - k * SEG_SPACING, y: sp.y };
       enemies.push(e);
     }
@@ -852,7 +855,7 @@ function Game() {
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
       // Bots deliberately turn and react less precisely than the player.
-      const turn = s.isPlayer ? TURN_RATE : TURN_RATE * 0.58 * BOT_SKILL_MULTIPLIER;
+      const turn = s.isPlayer ? TURN_RATE : TURN_RATE * 0.58 * BOT_SKILL_MULTIPLIER * (s.ai?.traits.veryEasy ? 0.65 : 1);
       const stepScale = dt / (1000 / 60);
       s.angle += Math.max(-turn * stepScale, Math.min(turn * stepScale, d));
 
@@ -917,6 +920,27 @@ function Game() {
       s.ai.changeIn -= dt / ((1000 / 60) * BOT_THINK_INTERVAL);
       s.ai.boostCd -= dt;
       const head = s.segments[0];
+
+      // Forgiving bots react slowly, wander, and never anticipate player bodies.
+      if (s.ai.traits.veryEasy) {
+        s.boosting = false;
+        if (s.ai.changeIn <= 0) {
+          let nearest: Food | undefined;
+          let distance = Infinity;
+          for (const hit of foodIndex.nearby(head.x, head.y, 140)) {
+            const d = (hit.x - head.x) ** 2 + (hit.y - head.y) ** 2;
+            if (d < distance) { nearest = hit.value; distance = d; }
+          }
+          s.targetAngle = nearest && Math.random() < 0.5
+            ? Math.atan2(nearest.y - head.y, nearest.x - head.x) + rand(-0.65, 0.65)
+            : s.angle + rand(-1, 1);
+          if (Math.hypot(head.x - cxWorld, head.y - cyWorld) > arenaR - 80) {
+            s.targetAngle = Math.atan2(cyWorld - head.y, cxWorld - head.x);
+          }
+          s.ai.changeIn = rand(7, 15);
+        }
+        return;
+      }
 
       // 1. Threat avoidance: scan nearby bodies and choose a safer line.
       let avoidX = 0, avoidY = 0, danger = 0;
@@ -1177,9 +1201,9 @@ function Game() {
       for (let i = 0; i < st.enemies.length; i++) {
         const enemy = st.enemies[i];
         if (enemy && !enemy.alive) {
-          const replacement = makeSnake(mapSize, false);
+          const replacement = makeSnake(mapSize, false, undefined, undefined, i);
           replacement.name = `Arena Bot ${i + 1}`;
-          const spawn = randInArena(200);
+          const spawn = randInArena(Math.max(200, replacement.length * SEG_SPACING));
           for (let k = 0; k < replacement.segments.length; k++) replacement.segments[k] = { x: spawn.x - k * SEG_SPACING, y: spawn.y };
           st.enemies[i] = replacement;
         }
@@ -2142,9 +2166,9 @@ function Game() {
               <Button className="portrait-play-button offline" onClick={startGame}>
                 <span aria-hidden="true">🎮</span><strong>PLAY OFFLINE</strong>
               </Button>
-              <button className="portrait-play-button custom" onClick={() => setShowCustom(true)}>
+              <Button className="portrait-play-button custom" onClick={() => setShowCustom(true)}>
                 <span aria-hidden="true">⚙</span><strong>CUSTOM MATCH</strong>
-              </button>
+              </Button>
             </nav>
 
             <div className="portrait-side-actions">

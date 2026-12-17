@@ -6,6 +6,7 @@ import { Database } from "bun:sqlite";
 import { WebSocketServer, WebSocket } from "ws";
 import { LiveWorld } from "../src/lib/game/liveEngine";
 import { LIVE_RULES, clientMessageSchema, type ClientMessage, type LiveResult, type ServerMessage } from "../src/lib/game/liveProtocol";
+import { matchReward } from "../src/lib/economy";
 
 const port = Number(process.env.PORT ?? 9090);
 const production = process.env.NODE_ENV === "production";
@@ -57,7 +58,7 @@ function matchmake(now: number) {
 function resultFor(s: Session, death: LiveWorld["deaths"][number]): LiveResult {
   const id = `${s.room?.roomId}:${s.id}:${death.generation}`;
   const payload = { id, profileKey: s.profileKey, score: death.score, kills: death.kills, length: death.length,
-    coins: Math.floor(death.score / 3) + death.kills * 30, xp: Math.floor(death.score / 10) + death.kills * 40, createdAt: Date.now() };
+    coins: matchReward(death.score, death.kills), xp: Math.floor(death.score / 10) + death.kills * 40, createdAt: Date.now() };
   const serialized = JSON.stringify(payload);
   const receipt = `${Buffer.from(serialized).toString("base64url")}.${createHmac("sha256", receiptKey).update(serialized).digest("base64url")}`;
   db.query("INSERT OR IGNORE INTO results VALUES (?, ?, ?, ?, ?)").run(id, s.profileKey, serialized, receipt, payload.createdAt);

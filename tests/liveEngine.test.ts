@@ -43,4 +43,26 @@ describe("public live arena bot fill", () => {
     expect([...world.snakes.values()].every((snake) => Number.isFinite(snake.x) && Number.isFinite(snake.y))).toBe(true);
     expect([...world.snakes.values()].every((snake) => snake.segments.length <= snake.length)).toBe(true);
   });
+
+  test("very-easy bots react slowly and never boost, while the other bots remain mixed", () => {
+    const world = new LiveWorld("easy-bot-test");
+    world.spawn({ id: "human", name: "Player", bot: false, color: "#22c55e", glow: "#a3e635", avatar: "", effect: "none" });
+    world.fillBots();
+    world.step();
+    const easy = [...world.brains.values()].filter(brain => brain.veryEasy);
+    expect(easy).toHaveLength(3);
+    expect(easy.every(brain => !brain.boost && brain.nextThink > world.time + .7)).toBe(true);
+    expect([...world.brains.values()].filter(brain => !brain.veryEasy)).toHaveLength(9);
+  });
+
+  test("respawning bots preserve their easier strategy and large body size", () => {
+    const world = new LiveWorld("respawn-traits-test");
+    const bot = world.spawn({ id: "easy-bot", name: "Arena Bot", bot: true, difficulty: "EASY", veryEasy: true,
+      startLength: LIVE_RULES.biggerBotLength, color: "#22c55e", glow: "#a3e635", avatar: "", effect: "none" });
+    bot.alive = false;
+    world.step();
+    expect(world.snakes.get(bot.id)?.alive).toBe(true);
+    expect(world.snakes.get(bot.id)?.length).toBe(150);
+    expect(world.brains.get(bot.id)?.veryEasy).toBe(true);
+  });
 });

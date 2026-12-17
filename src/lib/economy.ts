@@ -5,8 +5,9 @@ export const OWNED_KEY = "slitherOwned";
 /** Coins granted instantly for every snake you take down. */
 export const COINS_PER_KILL = 30;
 
-/** One coin is granted for every three complete score points. */
+/** Five coins are granted for every three complete score points. */
 export const SCORE_PER_COIN = 3;
+export const MATCH_SCORE_MULTIPLIER = 5;
 
 export const COIN_EVENT = "slither-coins";
 
@@ -95,7 +96,17 @@ export function priceFor(index: number, total: number, key?: string): number {
  * End-of-match score payout. Kills already pay out live at COINS_PER_KILL each.
  */
 export function matchPayout(score: number, _kills = 0): number {
-  return Math.floor(Math.max(0, score) / SCORE_PER_COIN);
+  if (!Number.isFinite(score)) return 0;
+  return Math.floor(Math.max(0, score) / SCORE_PER_COIN) * MATCH_SCORE_MULTIPLIER;
+}
+
+export function remainingScorePayout(score: number, alreadyPaid: number): number {
+  return Math.max(0, matchPayout(score) - Math.max(0, alreadyPaid));
+}
+
+/** Total persisted earnings; kill coins are not multiplied a second time. */
+export function matchReward(score: number, kills: number): number {
+  return matchPayout(score) + Math.max(0, Math.floor(kills)) * COINS_PER_KILL;
 }
 
 export function itemKey(kind: string, id: string) {
