@@ -268,9 +268,6 @@ export default function CustomRoom({
     const roomId = room.id;
     const ch = supabase
       .channel(`custom-room-${roomId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "custom_rooms", filter: `id=eq.${roomId}` }, () =>
-        refreshRoom(roomId),
-      )
       .on("broadcast", { event: "snake" }, ({ payload }) => {
         const p = payload as Remote & { id: string };
         if (p.id === playerId) return;

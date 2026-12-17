@@ -22,6 +22,7 @@ export type Database = {
           message: string
           room_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: number
@@ -61,6 +62,7 @@ export type Database = {
           room_id: string
           score: number
         }
+        ComputedFields: never
         Insert: {
           access_token_hash?: string | null
           alive?: boolean
@@ -112,6 +114,7 @@ export type Database = {
           started_at: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           countdown_at?: string | null
@@ -142,19 +145,20 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          state: Json
+          state: NonNullable<Json>
           tick_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          state?: Json
+          state?: NonNullable<Json>
           tick_at?: string
         }
         Update: {
           created_at?: string
           id?: string
-          state?: Json
+          state?: NonNullable<Json>
           tick_at?: string
         }
         Relationships: []
@@ -170,6 +174,7 @@ export type Database = {
           seen_at: string
           token_hash: string
         }
+        ComputedFields: never
         Insert: {
           boosting?: boolean
           color?: string
@@ -214,6 +219,7 @@ export type Database = {
           updated_at: string
           xp: number
         }
+        ComputedFields: never
         Insert: {
           best_score?: number
           coins?: number
@@ -244,10 +250,37 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      ranked_leaderboard: {
+        Row: {
+          best_score: number | null
+          display_name: string | null
+          games_played: number | null
+          most_kills: number | null
+          updated_at: string | null
+          xp: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          best_score?: number | null
+          display_name?: string | null
+          games_played?: number | null
+          most_kills?: number | null
+          updated_at?: string | null
+          xp?: number | null
+        }
+        Update: {
+          best_score?: number | null
+          display_name?: string | null
+          games_played?: number | null
+          most_kills?: number | null
+          updated_at?: string | null
+          xp?: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
-      online_food: { Args: never; Returns: Json }
+      online_food: { Args: Record<PropertyKey, never>; Returns: Json }
       online_join: { Args: { _color: string; _name: string }; Returns: Json }
       online_spawn: {
         Args: {

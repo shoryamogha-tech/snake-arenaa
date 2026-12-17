@@ -27,11 +27,14 @@ export const getRankedLeaderboard = createServerFn({ method: "GET" }).handler(as
   });
 
   const { data, error } = await supabasePublic
-    .from("ranked_player_profiles")
+    .from("ranked_leaderboard")
     .select("display_name,best_score,most_kills,games_played,xp,updated_at")
     .order("best_score", { ascending: false })
     .order("updated_at", { ascending: true })
-    .limit(50);
+    .limit(50)
+    .returns<Pick<Database["public"]["Tables"]["ranked_player_profiles"]["Row"],
+      "display_name" | "best_score" | "most_kills" | "games_played" | "xp" | "updated_at"
+    >[]>();
 
   if (error) return { players: [], error: "Rankings are temporarily unavailable." };
   return { players: data, error: null };
