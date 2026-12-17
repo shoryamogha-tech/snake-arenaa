@@ -341,10 +341,11 @@
 .portrait-play-button span { font-size: 31px; font-weight: 900; }
 .portrait-play-button strong { overflow: hidden; font-size: clamp(22px, 6.2vw, 34px); letter-spacing: 0; white-space: nowrap; }
 .portrait-play-button.online { background: linear-gradient(var(--arena-cyan), var(--arena-blue)); }
-.portrait-play-button.offline { position: relative; grid-template-columns: 1fr; background: linear-gradient(color-mix(in oklab, var(--arena-pink) 70%, var(--arena-text)), var(--arena-violet)); }
-.portrait-play-button.offline span { position: absolute; left: 18px; }
-.portrait-play-button.offline strong { position: absolute; left: 50%; width: calc(100% - 104px); max-width: calc(100% - 104px); transform: translateX(-50%); text-align: center; }
-.portrait-play-button.offline::after { position: absolute; right: 18px; }
+.portrait-play-button.offline { background: linear-gradient(color-mix(in oklab, var(--arena-pink) 70%, var(--arena-text)), var(--arena-violet)); }
+.portrait-play-button.online, .portrait-play-button.offline { position: relative; grid-template-columns: 1fr; }
+.portrait-play-button.online span, .portrait-play-button.offline span { position: absolute; left: 18px; }
+.portrait-play-button.online strong, .portrait-play-button.offline strong { position: absolute; left: 50%; width: calc(100% - 104px); max-width: calc(100% - 104px); transform: translateX(-50%); text-align: center; font-size: clamp(18px, 5.4vw, 30px); }
+.portrait-play-button.online::after, .portrait-play-button.offline::after { position: absolute; right: 18px; }
 .portrait-play-button.custom { background: linear-gradient(var(--arena-gold), var(--arena-orange)); }
 .portrait-play-button { animation: menu-pop-in .48s cubic-bezier(.2, .85, .25, 1.15) both; }
 .portrait-play-button.online { animation: menu-pop-in .48s cubic-bezier(.2, .85, .25, 1.15) both, online-ready 2.8s ease-in-out .8s infinite; }
@@ -472,6 +473,7 @@
   .portrait-home-topbar { grid-column: 1 / -1; }
   .portrait-logo-wrap { grid-column: 1; grid-row: 2; }
   .portrait-play-stack { grid-column: 2; grid-row: 2; width: 100%; }
+  .portrait-play-button.online strong, .portrait-play-button.offline strong { font-size: clamp(14px, 2.2vw, 20px); }
   .portrait-side-actions { grid-column: 3; grid-row: 2; width: 100%; margin: 0; }
   .portrait-player-area { grid-column: 1 / -1; grid-row: 3; width: min(58%, 470px); }
 }
