@@ -66,7 +66,7 @@ export class LiveWorld {
     const startLength = pose.bot ? Math.round(Math.max(LIVE_RULES.startLength, Math.min(LIVE_RULES.maxLength, candidateLength))) : LIVE_RULES.startLength;
     let point: Point = [0, 0]; let safest = -1;
     for (let attempt = 0; attempt < 40; attempt++) {
-      const candidate = this.point(LIVE_RULES.radius - 600);
+      const candidate = this.point(LIVE_RULES.radius - Math.max(600, startLength * LIVE_RULES.segmentSpacing + 40));
       let clearance = Infinity;
       for (const s of this.snakes.values()) if (s.alive) for (const p of s.segments) clearance = Math.min(clearance, distanceSquared(candidate, p));
       if (clearance > safest) { point = candidate; safest = clearance; }

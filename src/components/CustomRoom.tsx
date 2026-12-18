@@ -267,6 +267,7 @@ export default function CustomRoom({
     if (!accessToken) return;
     const state = await fetchRoomState({ data: { roomId, playerId, accessToken } }).catch(() => null);
     if (!state?.ok) {
+      settleScoreCoins();
       setRoom(null);
       setPlayers([]);
       setAccessToken("");
@@ -277,7 +278,7 @@ export default function CustomRoom({
     setRoom(state.room as Room);
     setPlayers(state.players as RoomPlayer[]);
     setEvents(state.events as RoomEvent[]);
-  }, [accessToken, fetchRoomState, playerId]);
+  }, [accessToken, fetchRoomState, playerId, settleScoreCoins]);
 
   useEffect(() => {
     if (!room?.id) return;
@@ -601,6 +602,7 @@ export default function CustomRoom({
         // ---- food ----
         const all = [p, ...bots];
         for (const s of all) {
+          if (!s.alive) continue;
           for (let i = food.length - 1; i >= 0; i--) {
             const f = food[i];
             if ((f.x - s.x) ** 2 + (f.y - s.y) ** 2 < (f.r + 12) ** 2) {
@@ -619,6 +621,7 @@ export default function CustomRoom({
 
         // ---- collisions vs bots ----
         for (const b of bots) {
+          if (!b.alive) continue;
           for (let i = 8; i < b.segments.length; i += 3) {
             const sg = b.segments[i];
             if ((sg.x - p.x) ** 2 + (sg.y - p.y) ** 2 < 100) {
@@ -635,6 +638,7 @@ export default function CustomRoom({
               addCoins(COINS_PER_KILL);
               sfx("kill");
               logEvent("kill", `${name} eliminated ${b.name}`);
+              break;
             }
           }
 

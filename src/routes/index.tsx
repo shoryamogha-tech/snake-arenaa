@@ -647,6 +647,12 @@ function Game() {
     const bodyIndex = new SpatialGrid<{ snake: Snake; index: number }>(80);
     const activeFood = new Set(food);
     const foodPositions = new Map<Food, number>();
+    const appendFood = (item: Food) => {
+      foodPositions.set(item, food.length);
+      food.push(item);
+      activeFood.add(item);
+      foodIndex.add(item.x, item.y, item);
+    };
     const rebuildFoodIndex = () => {
       foodIndex.clear();
       activeFood.clear();
@@ -659,6 +665,7 @@ function Game() {
         foodPositions.set(item, i);
       }
     };
+    rebuildFoodIndex();
     const rebuildBodyIndex = () => {
       bodyIndex.clear();
       for (const snake of [player, ...enemies]) {
@@ -671,6 +678,7 @@ function Game() {
     };
     const removeFood = (item: Food) => {
       if (!activeFood.delete(item)) return false;
+      foodIndex.remove(item.x, item.y, item);
       const index = foodPositions.get(item);
       const lastItem = food.pop();
       foodPositions.delete(item);
@@ -838,8 +846,7 @@ function Game() {
           value: 3,
           kind: "mass",
         };
-        food.push(dropped);
-        activeFood.add(dropped);
+        appendFood(dropped);
       }
     };
 
@@ -876,8 +883,7 @@ function Game() {
           s.length -= 1;
           const tail = s.segments[s.segments.length - 1];
           const dropped: Food = { x: tail.x, y: tail.y, r: 5, color: s.color, value: 2, kind: "mass" };
-          food.push(dropped);
-          activeFood.add(dropped);
+          appendFood(dropped);
         }
       }
 
@@ -1019,8 +1025,10 @@ function Game() {
           removeFood(f);
         } else if (magnetR && d2 < magnetR * magnetR) {
           const d = Math.sqrt(d2) || 1;
+          foodIndex.remove(f.x, f.y, f);
           f.x -= (dx / d) * 6;
           f.y -= (dy / d) * 6;
+          foodIndex.add(f.x, f.y, f);
         }
       }
       // powerups
@@ -1112,6 +1120,7 @@ function Game() {
       const head = s.segments[0];
       const hx = head.x + offX;
       const hy = head.y + offY;
+      if (hx < -160 || hy < -160 || hx > viewWidth + 160 || hy > viewHeight + 160) return;
 
       // Human names stay distinct from clearly labeled local AI opponents.
       if (s.name) {
@@ -1173,7 +1182,6 @@ function Game() {
     const stepWorld = (dt: number) => {
       const st = stateRef.current;
       if (!st) return;
-      rebuildFoodIndex();
       rebuildBodyIndex();
       if (st.steer) {
         st.player.targetAngle = Math.atan2(st.steer.y, st.steer.x);
@@ -1210,8 +1218,7 @@ function Game() {
       }
       while (food.length < foodCount) {
         const item = makeFood();
-        food.push(item);
-        activeFood.add(item);
+        appendFood(item);
       }
       while (powerups.length < 6) spawnPower();
       uiTick += dt;

@@ -479,6 +479,7 @@
   .arena-main-menu h1 { animation: none; }
   .arena-home button { transition: none; }
   .portrait-logo, .portrait-logo-glow::before, .portrait-play-button, .arena-light-sweep, .arena-sparkles i, .arena-energy-rings i, .arena-rise-particles i { animation: none; }
+  .portrait-play-button.online { animation: none; }
 }
 
 .cosmetic-shop { background: var(--cosmetic-surface); color: var(--cosmetic-text); }

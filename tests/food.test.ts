@@ -19,10 +19,10 @@ describe("arena food rules", () => {
 });
 
 describe("score coin rewards", () => {
-  test("awards exactly one coin per three complete score points", () => {
+  test("awards five coins per three complete score points", () => {
     expect(matchPayout(0)).toBe(0);
     expect(matchPayout(2)).toBe(0);
-    expect(matchPayout(3)).toBe(1);
-    expect(matchPayout(30)).toBe(10);
+    expect(matchPayout(3)).toBe(5);
+    expect(matchPayout(30)).toBe(50);
   });
 });

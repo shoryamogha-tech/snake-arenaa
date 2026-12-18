@@ -3,7 +3,7 @@ export type SpatialHit<T> = { x: number; y: number; value: T };
 /** A reusable uniform grid for nearby food and body-segment queries. */
 export class SpatialGrid<T> {
   private readonly cells = new Map<string, SpatialHit<T>[]>();
-  private readonly activeKeys: string[] = [];
+  private readonly activeKeys = new Set<string>();
 
   constructor(private readonly cellSize = 80) {
     if (!Number.isFinite(cellSize) || cellSize <= 0) {
@@ -16,7 +16,7 @@ export class SpatialGrid<T> {
       const cell = this.cells.get(key);
       if (cell) cell.length = 0;
     }
-    this.activeKeys.length = 0;
+    this.activeKeys.clear();
   }
 
   add(x: number, y: number, value: T) {
@@ -27,8 +27,18 @@ export class SpatialGrid<T> {
       cell = [];
       this.cells.set(key, cell);
     }
-    if (cell.length === 0) this.activeKeys.push(key);
+    this.activeKeys.add(key);
     cell.push({ x, y, value });
+  }
+
+  remove(x: number, y: number, value: T): boolean {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const cell = this.cells.get(this.key(Math.floor(x / this.cellSize), Math.floor(y / this.cellSize)));
+    if (!cell) return false;
+    const index = cell.findIndex(hit => hit.value === value);
+    if (index < 0) return false;
+    cell.splice(index, 1);
+    return true;
   }
 
   nearby(x: number, y: number, radius: number): SpatialHit<T>[] {

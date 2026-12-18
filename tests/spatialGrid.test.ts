@@ -28,4 +28,17 @@ describe("SpatialGrid", () => {
 
     expect(grid.nearby(0, 0, 100)).toEqual([]);
   });
+
+  test("removes eaten food and relocates magnet-pulled food without stale hits", () => {
+    const grid = new SpatialGrid<object>(10);
+    const food = {};
+    grid.add(9, 0, food);
+    expect(grid.remove(9, 0, food)).toBe(true);
+    expect(grid.nearby(9, 0, 2)).toEqual([]);
+    grid.add(21, 0, food);
+    expect(grid.nearby(21, 0, 2).map(hit => hit.value)).toEqual([food]);
+    expect(grid.remove(9, 0, food)).toBe(false);
+    grid.clear();
+    expect(grid.nearby(21, 0, 100)).toEqual([]);
+  });
 });

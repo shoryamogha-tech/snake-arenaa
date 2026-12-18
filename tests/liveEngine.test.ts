@@ -65,4 +65,12 @@ describe("public live arena bot fill", () => {
     expect(world.snakes.get(bot.id)?.length).toBe(150);
     expect(world.brains.get(bot.id)?.veryEasy).toBe(true);
   });
+
+  test("giant bot bodies start entirely inside the larger arena", () => {
+    const world = new LiveWorld("giant-spawn-test", () => .99);
+    const bot = world.spawn({ id: "giant-bot", name: "Arena Bot", bot: true,
+      startLength: 150, color: "#22c55e", glow: "#a3e635", avatar: "", effect: "none" });
+    expect(bot.segments).toHaveLength(150);
+    expect(bot.segments.every(([x, y]) => Math.hypot(x, y) < LIVE_RULES.radius)).toBe(true);
+  });
 });
