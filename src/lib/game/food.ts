@@ -42,6 +42,43 @@ export function drawArenaFood(
   x: number,
   y: number,
 ) {
+  if (food.kind === "mass" || typeof document === "undefined") {
+    drawFoodArtwork(ctx, food, x, y);
+    return;
+  }
+  const key = `${food.kind}:${food.color}`;
+  let sprite = foodSprites.get(key);
+  if (!sprite) {
+    sprite = document.createElement("canvas");
+    sprite.width = 64;
+    sprite.height = 64;
+    const spriteCtx = sprite.getContext("2d");
+    if (!spriteCtx) { drawFoodArtwork(ctx, food, x, y); return; }
+    spriteCtx.scale(2, 2);
+    spriteCtx.shadowColor = food.color;
+    spriteCtx.shadowBlur = 2;
+    drawFoodArtwork(spriteCtx, food, 16, 16);
+    if (foodSprites.size >= 64) {
+      const oldest = foodSprites.keys().next();
+      if (!oldest.done) foodSprites.delete(oldest.value);
+    }
+    foodSprites.set(key, sprite);
+  }
+  const shadow = ctx.shadowBlur;
+  ctx.shadowBlur = 0;
+  ctx.drawImage(sprite, x - 16, y - 16, 32, 32);
+  ctx.shadowBlur = shadow;
+}
+
+// Shared, bounded artwork cache: food appearance stays the same in every arena.
+const foodSprites = new Map<string, HTMLCanvasElement>();
+
+function drawFoodArtwork(
+  ctx: CanvasRenderingContext2D,
+  food: ArenaFood,
+  x: number,
+  y: number,
+) {
   ctx.save();
   ctx.translate(x, y);
   ctx.lineJoin = "round";

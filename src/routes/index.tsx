@@ -1477,6 +1477,7 @@ function Game() {
 
       if (!st.player.alive) {
         const s = st.player.length - START_LEN;
+        setScore(s);
         const prev = loadStats();
         const next: Stats = {
           best: Math.max(prev.best, s),
@@ -2386,6 +2387,7 @@ function Game() {
             <div className="mx-auto mt-3 flex w-fit items-center gap-2 rounded-full bg-yellow-400/10 px-4 py-1.5 ring-1 ring-yellow-300/40">
               <span className="text-lg">🪙</span>
               <span className="text-lg font-black text-yellow-300">+{lastPayout}</span>
+              <span className="text-[10px] font-black tracking-wide text-yellow-200">5× SCORE BONUS</span>
             </div>
 
             <div className="mt-4 divide-y divide-white/10 rounded-2xl bg-white/5 px-3 ring-1 ring-white/10">

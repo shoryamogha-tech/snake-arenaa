@@ -1,11 +1,12 @@
 # Roadmap
 
 ## Current request — arena, bots, rewards, and play buttons
-- [ ] Match Online, Offline, and Custom Match button sizes and show all labels without clipping
-- [ ] Increase arena width and height by 30% in local, private, and public modes; preserve the current camera view
-- [ ] Add larger bot bodies and a very-easy subset while preserving other bot behavior and respawn traits
-- [ ] Multiply score-based match payouts by five without changing kill rewards or cosmetic prices
-- [ ] Run rule tests, phone/desktop checks, and private-room regression checks
+- [x] Match Online, Offline, and Custom Match button sizes and show all labels without clipping
+- [x] Increase arena width and height by 30% in local, private, and public modes; preserve the current camera view
+- [x] Add 90- and 150-segment bot bodies and a very-easy subset while preserving other bot behavior and respawn traits
+- [x] Multiply score-based match payouts by five without changing kill rewards or cosmetic prices; settle private rewards once on death, end, leave, or closure
+- [x] Pass all 40 tests, verify buttons at five screen sizes, measure 60 FPS in active phone/desktop matches, and verify two-player private-room start and closure
+- [ ] Hosted public matches and signed-result wallet redemption remain externally blocked; local Online fallback and private rooms are verified
 
 ## Current request — smooth, stable gameplay pass
 - [x] Audited Practice/AI, public fallback, and Custom Match loops; fixed verified refresh-rate movement and input-release problems
