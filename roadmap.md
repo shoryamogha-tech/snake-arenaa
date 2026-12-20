@@ -1,5 +1,10 @@
 # Roadmap
 
+## Current request — food and magnets
+- [x] Enlarge and cluster food with triple score/growth in all active modes
+- [x] Guarantee magnet pickups and ten-second nearby collection with countdowns
+- [x] Pass all 45 tests, verify larger cached food artwork in desktop/phone gameplay, retain eating audio with bounded voices, and complete a clean code review
+
 ## Current request — arena, bots, rewards, and play buttons
 - [x] Match Online, Offline, and Custom Match button sizes and show all labels without clipping
 - [x] Increase arena width and height by 30% in local, private, and public modes; preserve the current camera view

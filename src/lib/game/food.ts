@@ -10,10 +10,30 @@ export type ArenaFood = {
 };
 
 export const FOOD_RULES = {
-  iceCream: { probability: 0.7, value: 1, radius: 6 },
-  burger: { probability: 0.25, value: 5, radius: 9 },
-  pizza: { probability: 0.05, value: 15, radius: 11 },
+  iceCream: { probability: 0.7, value: 3, radius: 12 },
+  burger: { probability: 0.25, value: 15, radius: 18 },
+  pizza: { probability: 0.05, value: 45, radius: 22 },
 } as const;
+
+export const MAGNET_DURATION_MS = 10_000;
+export const MAGNET_RADIUS = 180;
+export const FOOD_GROUP_SIZE = 8;
+export const FOOD_GROUP_RADIUS = 70;
+
+/** Centers must have GROUP_RADIUS + largest food radius of boundary clearance. */
+export function groupedFoodPoint(center: { x: number; y: number }, index: number, random = Math.random) {
+  const angle = (index % FOOD_GROUP_SIZE) * Math.PI * 2 / FOOD_GROUP_SIZE;
+  const radius = 30 + random() * (FOOD_GROUP_RADIUS - 30);
+  return { x: center.x + Math.cos(angle) * radius, y: center.y + Math.sin(angle) * radius };
+}
+
+export function createGroupedFoodSpawner(center: () => { x: number; y: number }, random = Math.random) {
+  let group = { x: 0, y: 0 }, index = 0;
+  return () => {
+    if (index % FOOD_GROUP_SIZE === 0) group = center();
+    return createArenaFood(groupedFoodPoint(group, index++, random), random());
+  };
+}
 
 export function pickFoodKind(roll: number): Exclude<FoodKind, "mass"> {
   if (roll < FOOD_RULES.iceCream.probability) return "iceCream";
@@ -50,14 +70,14 @@ export function drawArenaFood(
   let sprite = foodSprites.get(key);
   if (!sprite) {
     sprite = document.createElement("canvas");
-    sprite.width = 64;
-    sprite.height = 64;
+    sprite.width = 128;
+    sprite.height = 128;
     const spriteCtx = sprite.getContext("2d");
     if (!spriteCtx) { drawFoodArtwork(ctx, food, x, y); return; }
     spriteCtx.scale(2, 2);
     spriteCtx.shadowColor = food.color;
     spriteCtx.shadowBlur = 2;
-    drawFoodArtwork(spriteCtx, food, 16, 16);
+    drawFoodArtwork(spriteCtx, food, 32, 32);
     if (foodSprites.size >= 64) {
       const oldest = foodSprites.keys().next();
       if (!oldest.done) foodSprites.delete(oldest.value);
@@ -66,7 +86,7 @@ export function drawArenaFood(
   }
   const shadow = ctx.shadowBlur;
   ctx.shadowBlur = 0;
-  ctx.drawImage(sprite, x - 16, y - 16, 32, 32);
+  ctx.drawImage(sprite, x - 32, y - 32, 64, 64);
   ctx.shadowBlur = shadow;
 }
 
@@ -81,6 +101,7 @@ function drawFoodArtwork(
 ) {
   ctx.save();
   ctx.translate(x, y);
+  if (food.kind !== "mass") ctx.scale(2, 2);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
 

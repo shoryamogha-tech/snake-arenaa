@@ -74,3 +74,32 @@ describe("public live arena bot fill", () => {
     expect(bot.segments.every(([x, y]) => Math.hypot(x, y) < LIVE_RULES.radius)).toBe(true);
   });
 });
+
+describe("live food and magnet collection", () => {
+  test("pickup grants ten seconds, collects nearby food, and expires", () => {
+    const world = new LiveWorld("magnet-test");
+    const player = world.spawn({ id: "human", name: "Player", bot: false, color: "#22c55e", glow: "#a3e635", avatar: "", effect: "none" });
+    player.x = 0; player.y = 0; player.angle = 0;
+    world.setInput(player.id, 0, false, 1);
+    world.food.clear(); world.powers = [{ id: "magnet", x: 0, y: 0, kind: "magnet" }];
+    world.step();
+    expect(player.powers.magnet).toBe(10);
+    world.powers = [];
+    world.food.clear();
+    world.food.set("near", { id: "near", x: player.x + 100, y: 0, kind: "pizza", value: 45 });
+    world.food.set("far", { id: "far", x: player.x, y: 190, kind: "burger", value: 15 });
+    world.step();
+    expect(player.score).toBe(45);
+    expect(world.food.has("near")).toBe(false);
+    expect(world.food.has("far")).toBe(true);
+    world.food.clear();
+    for (let i = 0; i < 501; i++) world.step();
+    expect(player.powers.magnet).toBe(0);
+    world.food.set("expired", { id: "expired", x: player.x + 100, y: player.y, kind: "iceCream", value: 3 });
+    world.step();
+    expect(world.food.has("expired")).toBe(true);
+  });
+  test("every match starts with magnet pickups", () => {
+    expect(new LiveWorld("pickup-test").powers.filter(p => p.kind === "magnet")).toHaveLength(4);
+  });
+});

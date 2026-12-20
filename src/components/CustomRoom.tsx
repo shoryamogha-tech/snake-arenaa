@@ -18,7 +18,7 @@ import { showRewardedAd, isTestAdMode, canShowRewardedAd, preloadRewardedAd } fr
 import { addCoins, COINS_PER_KILL, remainingScorePayout } from "@/lib/economy";
 import { Button } from "@/components/ui/button";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
-import { createArenaFood, drawArenaFood, type ArenaFood } from "@/lib/game/food";
+import { createGroupedFoodSpawner, drawArenaFood, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
 import { advanceFixedSteps, SIMULATION_STEP_MS } from "@/lib/game/fixedStep";
 import { botTraits, largerArenaSize, type BotTraits } from "@/lib/game/arenaRules";
 
@@ -88,6 +88,7 @@ type Snake = {
   traits: BotTraits;
   thinkIn: number;
   targetAngle: number;
+  magnetMs: number;
 };
 type Food = ArenaFood;
 
@@ -130,7 +131,7 @@ function makeSnake(color: string, glow: string, name: string, isBot: boolean, bo
   for (let i = 0; i < startLength; i++) {
     segments.push({ x: p.x - Math.cos(angle) * i * SEG_SPACING, y: p.y - Math.sin(angle) * i * SEG_SPACING });
   }
-  return { x: p.x, y: p.y, angle, segments, length: startLength, color, glow, alive: true, isBot, name, botIndex, traits, thinkIn: 0, targetAngle: angle };
+  return { x: p.x, y: p.y, angle, segments, length: startLength, color, glow, alive: true, isBot, name, botIndex, traits, thinkIn: 0, targetAngle: angle, magnetMs: 0 };
 }
 
 function getPlayerId() {
@@ -230,12 +231,14 @@ export default function CustomRoom({
     player: Snake;
     bots: Snake[];
     food: Food[];
+    magnets: Vec[];
     cam: Vec;
     mouse: Vec;
     steer: Vec | null;
     boost: boolean;
   } | null>(null);
   const deadRef = useRef(false);
+  const [magnetSeconds, setMagnetSeconds] = useState(0);
   const killerRef = useRef("the arena wall");
 
   // in-match settings overlay
@@ -496,11 +499,11 @@ export default function CustomRoom({
         i,
       ),
     );
-    const food: Food[] = Array.from({ length: 900 }, () => {
-      const p = randInArena(50);
-      return createArenaFood(p);
-    });
-    stateRef.current = { player, bots, food, cam: { x: player.x, y: player.y }, mouse: { x: 0, y: 0 }, steer: null, boost: false };
+    const makeFood = createGroupedFoodSpawner(() => randInArena(110));
+    const food: Food[] = Array.from({ length: 900 }, () => makeFood());
+    const magnets = Array.from({ length: 8 }, () => randInArena(110));
+    setMagnetSeconds(0);
+    stateRef.current = { player, bots, food, magnets, cam: { x: player.x, y: player.y }, mouse: { x: 0, y: 0 }, steer: null, boost: false };
     deadRef.current = false;
     const releaseControls = () => {
       const state = stateRef.current;
@@ -538,6 +541,7 @@ export default function CustomRoom({
     let accumulator = 0;
 
     const stepSnake = (s: Snake, target: number, boost: boolean) => {
+      s.magnetMs = Math.max(0, s.magnetMs - SIMULATION_STEP_MS);
       let diff = target - s.angle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
@@ -599,16 +603,27 @@ export default function CustomRoom({
           stepSnake(b, tgt, false);
         }
 
+        // ---- collectible magnets ----
+        for (const s of [p, ...bots]) {
+          if (!s.alive) continue;
+          for (let i = 0; i < magnets.length; i++) {
+            const pickup = magnets[i];
+            if (!pickup || (pickup.x - s.x) ** 2 + (pickup.y - s.y) ** 2 > 30 ** 2) continue;
+            s.magnetMs = MAGNET_DURATION_MS;
+            magnets[i] = randInArena(110);
+            if (s === p) sfx("bigEat");
+          }
+        }
+        setMagnetSeconds(Math.ceil(p.magnetMs / 1000));
         // ---- food ----
         const all = [p, ...bots];
         for (const s of all) {
           if (!s.alive) continue;
           for (let i = food.length - 1; i >= 0; i--) {
             const f = food[i];
-            if ((f.x - s.x) ** 2 + (f.y - s.y) ** 2 < (f.r + 12) ** 2) {
+            if ((f.x - s.x) ** 2 + (f.y - s.y) ** 2 < (s.magnetMs > 0 ? MAGNET_RADIUS : f.r + 12) ** 2) {
               s.length += f.value;
-              const np = randInArena(50);
-              food[i] = { ...f, x: np.x, y: np.y };
+              food[i] = makeFood();
               if (s === p) {
                 scoreRef.current = Math.round(p.length - START_LEN);
                 setScore(scoreRef.current);
@@ -726,6 +741,13 @@ export default function CustomRoom({
         const sy = f.y + oy;
         if (sx < -20 || sy < -20 || sx > w + 20 || sy > h + 20) continue;
         drawArenaFood(ctx, f, sx, sy);
+      }
+
+      ctx.font = "28px sans-serif";
+      ctx.textAlign = "center";
+      for (const magnet of st.magnets) {
+        const x = magnet.x + ox, y = magnet.y + oy;
+        if (x >= -30 && y >= -30 && x <= w + 30 && y <= h + 30) ctx.fillText("🧲", x, y);
       }
 
       // ---- cosmetic particle trail (matches the main game's effects) ----
@@ -1065,6 +1087,7 @@ export default function CustomRoom({
           </div>
         )}
 
+        {magnetSeconds > 0 && !death && <div role="status" className="pointer-events-none absolute left-16 top-16 rounded-full bg-black/60 px-3 py-1 text-sm font-bold text-white">🧲 MAGNET {magnetSeconds}s</div>}
         {invulnLeft > 0 && !death && (
           <div className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full bg-cyan-400/20 px-4 py-1 text-xs font-black text-cyan-100 ring-1 ring-cyan-300/50">
             SHIELDED {invulnLeft}s

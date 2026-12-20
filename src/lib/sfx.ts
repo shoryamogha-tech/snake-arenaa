@@ -3,6 +3,7 @@ export type SfxKind = "eat" | "bigEat" | "kill" | "death" | "click" | "respawn";
 
 let ctxRef: AudioContext | null = null;
 let adAudioMuted = false;
+let lastEatingTone = -Infinity;
 
 /** Silence procedural game audio while the native rewarded video is visible. */
 export function setAdAudioMuted(muted: boolean) {
@@ -67,6 +68,11 @@ export function playSfx(kind: SfxKind, volPct: number) {
     const ctx = getCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
+    // Cluster/magnet collection keeps audible feedback without hundreds of voices.
+    if (kind === "eat" || kind === "bigEat") {
+      if (now - lastEatingTone < 0.055) return;
+      lastEatingTone = now;
+    }
     for (const t of CFG[kind]) {
       const start = now + (t.delay ?? 0);
       const osc = ctx.createOscillator();

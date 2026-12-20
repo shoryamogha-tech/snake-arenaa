@@ -1,4 +1,4 @@
-import { createArenaFood } from "./food";
+import { createArenaFood, createGroupedFoodSpawner, FOOD_RULES, MAGNET_DURATION_MS, MAGNET_RADIUS } from "./food";
 import { LIVE_RULES, liveBotCount, liveBotIsSmart, liveBotStartLength, normalizeAngle, turnTowards, type Difficulty, type LiveFood, type LivePose, type LivePower, type LiveSnake, type LiveSnapshot, type Point } from "./liveProtocol";
 import { SpatialGrid } from "./spatialGrid";
 import { botTraits } from "./arenaRules";
@@ -42,16 +42,18 @@ export class LiveWorld {
   keyframe = true;
   deaths: { id: string; score: number; kills: number; length: number; generation: number }[] = [];
   private serial = 0;
+  private readonly nextFood: ReturnType<typeof createGroupedFoodSpawner>;
   constructor(public roomId: string, private random = Math.random) {
+    this.nextFood = createGroupedFoodSpawner(() => { const p = this.point(); return { x: p[0], y: p[1] }; }, this.random);
     for (let i = 0; i < LIVE_RULES.foodCount; i++) this.spawnFood();
-    for (let i = 0; i < 12; i++) this.powers.push(this.newPower());
+    for (let i = 0; i < 12; i++) this.powers.push({ ...this.newPower(), kind: i % 3 === 0 ? "magnet" : i % 3 === 1 ? "speed" : "shield" });
   }
   private point(radius = LIVE_RULES.radius - 250): Point {
     const a = this.random() * Math.PI * 2, r = Math.sqrt(this.random()) * radius;
     return [Math.cos(a) * r, Math.sin(a) * r];
   }
-  private spawnFood(point = this.point(), roll = this.random()) {
-    const f = createArenaFood({ x: point[0], y: point[1] }, roll);
+  private spawnFood(point?: Point, roll = this.random()) {
+    const f = point ? createArenaFood({ x: point[0], y: point[1] }, roll) : this.nextFood();
     if (f.kind === "mass") return;
     const food = { id: `f${++this.serial}`, x: f.x, y: f.y, kind: f.kind, value: f.value };
     this.food.set(food.id, food); this.added.set(food.id, food);
@@ -178,8 +180,10 @@ export class LiveWorld {
       if (s.boosting && this.tick % 10 === 0) s.length = Math.max(LIVE_RULES.startLength, s.length - 1);
       s.segments.length = Math.min(s.segments.length, s.length);
       this.trails.get(s.id)?.push(head); s.ack = command?.seq ?? 0;
-      const eatRadius = s.powers.magnet > 0 ? 140 : 20;
+      const eatRadius = s.powers.magnet > 0 ? MAGNET_RADIUS : 34;
       for (const item of foodGrid.nearby(head[0], head[1], eatRadius)) {
+        const range = s.powers.magnet > 0 ? MAGNET_RADIUS : 12 + FOOD_RULES[item.value.kind].radius;
+        if (distanceSquared(head, [item.x, item.y]) > range ** 2) continue;
         if (!this.food.delete(item.value.id)) continue;
         this.eaten.add(item.value.id); this.added.delete(item.value.id);
         s.score += item.value.value; s.length = Math.min(LIVE_RULES.maxLength, s.length + item.value.value);
@@ -187,7 +191,7 @@ export class LiveWorld {
       }
       this.powers = this.powers.map(power => {
         if (distanceSquared(head, [power.x, power.y]) > 24 ** 2) return power;
-        s.powers[power.kind] = 8; return this.newPower();
+        s.powers[power.kind] = power.kind === "magnet" ? MAGNET_DURATION_MS / 1000 : 8; return this.newPower();
       });
     }
     // Swept head tests prevent boost from tunnelling through a body between ticks.

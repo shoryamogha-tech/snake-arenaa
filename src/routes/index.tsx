@@ -14,7 +14,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { playSfx as playLibSfx, duckFor, type SfxKind } from "@/lib/sfx";
 import { getRankedLeaderboard, getRankedProfile, submitRankedResult } from "@/lib/ranked.functions";
-import { createArenaFood, drawArenaFood, type ArenaFood } from "@/lib/game/food";
+import { createGroupedFoodSpawner, drawArenaFood, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
 import {
   COINS_PER_KILL,
   COIN_EVENT,
@@ -638,10 +638,7 @@ function Game() {
     const food: Food[] = [];
     // circle area is ~pi/4 of square, so reduce food count proportionally
     const foodCount = Math.round(((Math.PI * arenaR * arenaR)) / 32000 * FOOD_DENSITY_MULTIPLIER);
-    const makeFood = (): Food => {
-      const p = randInArena(20);
-      return createArenaFood(p);
-    };
+    const makeFood = createGroupedFoodSpawner(() => randInArena(110));
     for (let i = 0; i < foodCount; i++) food.push(makeFood());
     const foodIndex = new SpatialGrid<Food>(128);
     const bodyIndex = new SpatialGrid<{ snake: Snake; index: number }>(80);
@@ -696,6 +693,7 @@ function Game() {
       powerups.push({ x: p.x, y: p.y, type: types[Math.floor(Math.random() * types.length)] });
     };
     for (let i = 0; i < 6; i++) spawnPower();
+    powerups[0].type = "magnet";
 
 
     // ---- Effect particle system (high-graphics trails/auras) ----
@@ -841,9 +839,9 @@ function Game() {
         const dropped: Food = {
           x: s.segments[i].x + rand(-8, 8),
           y: s.segments[i].y + rand(-8, 8),
-          r: rand(4, 7),
+          r: rand(8, 14),
           color: s.color,
-          value: 3,
+          value: 9,
           kind: "mass",
         };
         appendFood(dropped);
@@ -882,7 +880,7 @@ function Game() {
         if (Math.random() < 0.08) {
           s.length -= 1;
           const tail = s.segments[s.segments.length - 1];
-          const dropped: Food = { x: tail.x, y: tail.y, r: 5, color: s.color, value: 2, kind: "mass" };
+          const dropped: Food = { x: tail.x, y: tail.y, r: 10, color: s.color, value: 6, kind: "mass" };
           appendFood(dropped);
         }
       }
@@ -1010,25 +1008,19 @@ function Game() {
     const eatCheck = (s: Snake) => {
       if (!s.alive) return;
       const head = s.segments[0];
-      const magnetR = s.powers.magnet ? 140 : 0;
-      const range = s.size + 12;
+      const magnetR = s.powers.magnet ? MAGNET_RADIUS : 0;
+      const range = s.size + 22;
       for (const hit of foodIndex.nearby(head.x, head.y, Math.max(range, magnetR))) {
         const f = hit.value;
         if (!activeFood.has(f)) continue;
         const dx = f.x - head.x;
         const dy = f.y - head.y;
         const d2 = dx * dx + dy * dy;
-        if (d2 < range * range) {
+        if (d2 < Math.max(s.size + f.r, magnetR) ** 2) {
           s.length += f.value;
           s.size = Math.min(28, START_SNAKE_SIZE + s.length / 48);
           if (s.isPlayer) playSfxRef.current(f.value >= 5 ? "bigEat" : "eat");
           removeFood(f);
-        } else if (magnetR && d2 < magnetR * magnetR) {
-          const d = Math.sqrt(d2) || 1;
-          foodIndex.remove(f.x, f.y, f);
-          f.x -= (dx / d) * 6;
-          f.y -= (dy / d) * 6;
-          foodIndex.add(f.x, f.y, f);
         }
       }
       // powerups
@@ -1037,7 +1029,8 @@ function Game() {
         const dx = p.x - head.x;
         const dy = p.y - head.y;
         if (dx * dx + dy * dy < (s.size + 14) * (s.size + 14)) {
-          s.powers[p.type] = POWER_DURATION;
+          s.powers[p.type] = p.type === "magnet" ? MAGNET_DURATION_MS : POWER_DURATION;
+          if (s.isPlayer) playSfxRef.current("bigEat");
           powerups.splice(i, 1);
         }
       }
