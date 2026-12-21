@@ -14,7 +14,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { playSfx as playLibSfx, duckFor, type SfxKind } from "@/lib/sfx";
 import { getRankedLeaderboard, getRankedProfile, submitRankedResult } from "@/lib/ranked.functions";
-import { createGroupedFoodSpawner, drawArenaFood, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
+import { createRandomFoodSpawner, drawArenaFood, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
 import {
   COINS_PER_KILL,
   COIN_EVENT,
@@ -638,7 +638,7 @@ function Game() {
     const food: Food[] = [];
     // circle area is ~pi/4 of square, so reduce food count proportionally
     const foodCount = Math.round(((Math.PI * arenaR * arenaR)) / 32000 * FOOD_DENSITY_MULTIPLIER);
-    const makeFood = createGroupedFoodSpawner(() => randInArena(110));
+    const makeFood = createRandomFoodSpawner(() => randInArena(110));
     for (let i = 0; i < foodCount; i++) food.push(makeFood());
     const foodIndex = new SpatialGrid<Food>(128);
     const bodyIndex = new SpatialGrid<{ snake: Snake; index: number }>(80);
@@ -839,9 +839,9 @@ function Game() {
         const dropped: Food = {
           x: s.segments[i].x + rand(-8, 8),
           y: s.segments[i].y + rand(-8, 8),
-          r: rand(8, 14),
+          r: rand(4, 7),
           color: s.color,
-          value: 9,
+          value: 4.5,
           kind: "mass",
         };
         appendFood(dropped);
@@ -880,7 +880,7 @@ function Game() {
         if (Math.random() < 0.08) {
           s.length -= 1;
           const tail = s.segments[s.segments.length - 1];
-          const dropped: Food = { x: tail.x, y: tail.y, r: 10, color: s.color, value: 6, kind: "mass" };
+          const dropped: Food = { x: tail.x, y: tail.y, r: 5, color: s.color, value: 3, kind: "mass" };
           appendFood(dropped);
         }
       }
@@ -1009,7 +1009,7 @@ function Game() {
       if (!s.alive) return;
       const head = s.segments[0];
       const magnetR = s.powers.magnet ? MAGNET_RADIUS : 0;
-      const range = s.size + 22;
+      const range = s.size + 11;
       for (const hit of foodIndex.nearby(head.x, head.y, Math.max(range, magnetR))) {
         const f = hit.value;
         if (!activeFood.has(f)) continue;

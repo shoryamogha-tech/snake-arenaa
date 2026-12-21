@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createArenaFood, pickFoodKind, createGroupedFoodSpawner, FOOD_GROUP_RADIUS, MAGNET_DURATION_MS, MAGNET_RADIUS } from "../src/lib/game/food";
+import { createArenaFood, pickFoodKind, createRandomFoodSpawner, MAGNET_DURATION_MS, MAGNET_RADIUS } from "../src/lib/game/food";
 import { matchPayout } from "../src/lib/economy";
 
 describe("arena food rules", () => {
@@ -11,10 +11,10 @@ describe("arena food rules", () => {
     expect(pickFoodKind(0.95)).toBe("pizza");
   });
 
-  test("triples every food growth value to 3, 15, and 45", () => {
-    expect(createArenaFood({ x: 0, y: 0 }, 0).value).toBe(3);
-    expect(createArenaFood({ x: 0, y: 0 }, 0.7).value).toBe(15);
-    expect(createArenaFood({ x: 0, y: 0 }, 0.95).value).toBe(45);
+  test("halves food power exactly to 1.5, 7.5, and 22.5", () => {
+    expect(createArenaFood({ x: 0, y: 0 }, 0).value).toBe(1.5);
+    expect(createArenaFood({ x: 0, y: 0 }, 0.7).value).toBe(7.5);
+    expect(createArenaFood({ x: 0, y: 0 }, 0.95).value).toBe(22.5);
   });
 });
 
@@ -27,21 +27,20 @@ describe("score coin rewards", () => {
   });
 });
 
-describe("larger grouped food and magnets", () => {
-  test("doubles food size", () => {
-    expect(createArenaFood({ x: 0, y: 0 }, 0).r).toBe(12);
-    expect(createArenaFood({ x: 0, y: 0 }, .7).r).toBe(18);
-    expect(createArenaFood({ x: 0, y: 0 }, .95).r).toBe(22);
+describe("random smaller food and unchanged magnets", () => {
+  test("halves food size", () => {
+    expect(createArenaFood({ x: 0, y: 0 }, 0).r).toBe(6);
+    expect(createArenaFood({ x: 0, y: 0 }, .7).r).toBe(9);
+    expect(createArenaFood({ x: 0, y: 0 }, .95).r).toBe(11);
   });
-  test("spawns eight foods around each center, including replacement groups", () => {
-    let centers = 0;
-    const spawn = createGroupedFoodSpawner(() => ({ x: ++centers * 1000, y: 0 }), () => .5);
-    const group = Array.from({ length: 8 }, spawn);
-    expect(centers).toBe(1);
-    expect(group.every(f => Math.hypot(f.x - 1000, f.y) <= FOOD_GROUP_RADIUS)).toBe(true);
-    expect(new Set(group.map(f => `${f.x},${f.y}`)).size).toBe(8);
-    expect(spawn().x).toBeGreaterThan(1900);
-    expect(centers).toBe(2);
+  test("every initial food and replacement uses a fresh random point, not a group center", () => {
+    let points = 0;
+    const spawn = createRandomFoodSpawner(() => ({ x: ++points * 1000, y: -points * 200 }), () => .5);
+    const food = Array.from({ length: 8 }, spawn);
+    expect(points).toBe(8);
+    expect(food.map(f => f.x)).toEqual([1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000]);
+    expect(spawn()).toMatchObject({ x: 9000, y: -1800 });
+    expect(points).toBe(9);
   });
   test("magnet lasts ten seconds with an expanded collection radius", () => {
     expect(MAGNET_DURATION_MS).toBe(10_000);

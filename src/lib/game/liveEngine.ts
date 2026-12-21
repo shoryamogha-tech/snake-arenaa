@@ -1,4 +1,4 @@
-import { createArenaFood, createGroupedFoodSpawner, FOOD_RULES, MAGNET_DURATION_MS, MAGNET_RADIUS } from "./food";
+import { createArenaFood, createRandomFoodSpawner, FOOD_RULES, MAGNET_DURATION_MS, MAGNET_RADIUS } from "./food";
 import { LIVE_RULES, liveBotCount, liveBotIsSmart, liveBotStartLength, normalizeAngle, turnTowards, type Difficulty, type LiveFood, type LivePose, type LivePower, type LiveSnake, type LiveSnapshot, type Point } from "./liveProtocol";
 import { SpatialGrid } from "./spatialGrid";
 import { botTraits } from "./arenaRules";
@@ -42,9 +42,9 @@ export class LiveWorld {
   keyframe = true;
   deaths: { id: string; score: number; kills: number; length: number; generation: number }[] = [];
   private serial = 0;
-  private readonly nextFood: ReturnType<typeof createGroupedFoodSpawner>;
+  private readonly nextFood: ReturnType<typeof createRandomFoodSpawner>;
   constructor(public roomId: string, private random = Math.random) {
-    this.nextFood = createGroupedFoodSpawner(() => { const p = this.point(); return { x: p[0], y: p[1] }; }, this.random);
+    this.nextFood = createRandomFoodSpawner(() => { const p = this.point(); return { x: p[0], y: p[1] }; }, this.random);
     for (let i = 0; i < LIVE_RULES.foodCount; i++) this.spawnFood();
     for (let i = 0; i < 12; i++) this.powers.push({ ...this.newPower(), kind: i % 3 === 0 ? "magnet" : i % 3 === 1 ? "speed" : "shield" });
   }
@@ -178,9 +178,9 @@ export class LiveWorld {
       s.x += Math.cos(s.angle) * speed * dt; s.y += Math.sin(s.angle) * speed * dt;
       const head: Point = [s.x, s.y]; s.segments.unshift(head);
       if (s.boosting && this.tick % 10 === 0) s.length = Math.max(LIVE_RULES.startLength, s.length - 1);
-      s.segments.length = Math.min(s.segments.length, s.length);
+      s.segments.length = Math.min(s.segments.length, Math.floor(s.length));
       this.trails.get(s.id)?.push(head); s.ack = command?.seq ?? 0;
-      const eatRadius = s.powers.magnet > 0 ? MAGNET_RADIUS : 34;
+      const eatRadius = s.powers.magnet > 0 ? MAGNET_RADIUS : 23;
       for (const item of foodGrid.nearby(head[0], head[1], eatRadius)) {
         const range = s.powers.magnet > 0 ? MAGNET_RADIUS : 12 + FOOD_RULES[item.value.kind].radius;
         if (distanceSquared(head, [item.x, item.y]) > range ** 2) continue;

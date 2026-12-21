@@ -1,5 +1,10 @@
 # Roadmap
 
+## Current request — restore scattered smaller food
+- [x] Restore independent random food positions and halve artwork, pickup size, and food score/growth values across all arenas
+- [x] Preserve food counts, eating sounds and ten-second magnets; support fractional growth safely
+- [x] All 45 regression tests pass; desktop and phone checks confirm half-sized scattered food with no page errors
+
 ## Current request — food and magnets
 - [x] Enlarge and cluster food with triple score/growth in all active modes
 - [x] Guarantee magnet pickups and ten-second nearby collection with countdowns

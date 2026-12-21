@@ -18,7 +18,7 @@ import { showRewardedAd, isTestAdMode, canShowRewardedAd, preloadRewardedAd } fr
 import { addCoins, COINS_PER_KILL, remainingScorePayout } from "@/lib/economy";
 import { Button } from "@/components/ui/button";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
-import { createGroupedFoodSpawner, drawArenaFood, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
+import { createRandomFoodSpawner, drawArenaFood, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
 import { advanceFixedSteps, SIMULATION_STEP_MS } from "@/lib/game/fixedStep";
 import { botTraits, largerArenaSize, type BotTraits } from "@/lib/game/arenaRules";
 
@@ -499,7 +499,7 @@ export default function CustomRoom({
         i,
       ),
     );
-    const makeFood = createGroupedFoodSpawner(() => randInArena(110));
+    const makeFood = createRandomFoodSpawner(() => randInArena(110));
     const food: Food[] = Array.from({ length: 900 }, () => makeFood());
     const magnets = Array.from({ length: 8 }, () => randInArena(110));
     setMagnetSeconds(0);
