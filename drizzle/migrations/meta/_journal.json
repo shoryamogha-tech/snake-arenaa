@@ -36,6 +36,13 @@
       "when": 1797490382266,
       "tag": "0004_protect_ranked_profiles_and_private_rooms",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797842400114,
+      "tag": "0005_preserve_fractional_private_match_scores",
+      "breakpoints": true
     }
   ]
 }

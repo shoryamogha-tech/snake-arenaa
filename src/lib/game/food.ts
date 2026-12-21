@@ -17,6 +17,10 @@ export const FOOD_RULES = {
 
 export const MAGNET_DURATION_MS = 10_000;
 export const MAGNET_RADIUS = 180;
+
+export function foodEatingSound(kind: FoodKind): "eat" | "bigEat" {
+  return kind === "iceCream" ? "eat" : "bigEat";
+}
 /** Every initial food and replacement gets an independent random arena point. */
 export function createRandomFoodSpawner(point: () => { x: number; y: number }, random = Math.random) {
   return () => createArenaFood(point(), random());

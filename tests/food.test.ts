@@ -1,8 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { createArenaFood, pickFoodKind, createRandomFoodSpawner, MAGNET_DURATION_MS, MAGNET_RADIUS } from "../src/lib/game/food";
+import { createArenaFood, pickFoodKind, createRandomFoodSpawner, foodEatingSound, MAGNET_DURATION_MS, MAGNET_RADIUS } from "../src/lib/game/food";
 import { matchPayout } from "../src/lib/economy";
 
 describe("arena food rules", () => {
+  test("preserves eating sounds independently of reduced food values", () => {
+    expect(foodEatingSound("iceCream")).toBe("eat");
+    expect(foodEatingSound("burger")).toBe("bigEat");
+    expect(foodEatingSound("pizza")).toBe("bigEat");
+    expect(foodEatingSound("mass")).toBe("bigEat");
+  });
   test("uses the exact 70/25/5 distribution boundaries", () => {
     expect(pickFoodKind(0)).toBe("iceCream");
     expect(pickFoodKind(0.699999)).toBe("iceCream");

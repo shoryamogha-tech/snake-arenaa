@@ -52,6 +52,7 @@ export type Database = {
           access_token_hash: string | null
           alive: boolean
           color: string
+          exact_score: number | null
           id: string
           is_host: boolean
           joined_at: string
@@ -67,6 +68,7 @@ export type Database = {
           access_token_hash?: string | null
           alive?: boolean
           color?: string
+          exact_score?: number | null
           id?: string
           is_host?: boolean
           joined_at?: string
@@ -81,6 +83,7 @@ export type Database = {
           access_token_hash?: string | null
           alive?: boolean
           color?: string
+          exact_score?: number | null
           id?: string
           is_host?: boolean
           joined_at?: string

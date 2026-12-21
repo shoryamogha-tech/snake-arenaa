@@ -14,7 +14,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { playSfx as playLibSfx, duckFor, type SfxKind } from "@/lib/sfx";
 import { getRankedLeaderboard, getRankedProfile, submitRankedResult } from "@/lib/ranked.functions";
-import { createRandomFoodSpawner, drawArenaFood, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
+import { createRandomFoodSpawner, drawArenaFood, foodEatingSound, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
 import {
   COINS_PER_KILL,
   COIN_EVENT,
@@ -1019,7 +1019,7 @@ function Game() {
         if (d2 < Math.max(s.size + f.r, magnetR) ** 2) {
           s.length += f.value;
           s.size = Math.min(28, START_SNAKE_SIZE + s.length / 48);
-          if (s.isPlayer) playSfxRef.current(f.value >= 5 ? "bigEat" : "eat");
+          if (s.isPlayer) playSfxRef.current(foodEatingSound(f.kind));
           removeFood(f);
         }
       }

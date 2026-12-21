@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { matchScoreSchema } from "./game/matchScore";
 
 const playerSchema = z.object({
   playerId: z.string().trim().min(6).max(64),
@@ -182,11 +183,11 @@ export const getCustomRoomState = createServerFn({ method: "POST" })
     if (!member) return { ok: false as const, error: "Room access expired." };
     const [{ data: room }, { data: players }, { data: events }] = await Promise.all([
       supabaseAdmin.from("custom_rooms").select("*").eq("id", data.roomId).maybeSingle(),
-      supabaseAdmin.from("custom_room_players").select("id,room_id,player_id,name,color,is_host,score,kills,alive,last_seen,joined_at").eq("room_id", data.roomId).order("joined_at"),
+      supabaseAdmin.from("custom_room_players").select("id,room_id,player_id,name,color,is_host,score,exact_score,kills,alive,last_seen,joined_at").eq("room_id", data.roomId).order("joined_at"),
       supabaseAdmin.from("custom_room_events").select("id,room_id,kind,message,created_at").eq("room_id", data.roomId).order("created_at", { ascending: false }).limit(8),
     ]);
     if (!room) return { ok: false as const, error: "The host closed this room." };
-    return { ok: true as const, room, players: players ?? [], events: events ?? [] };
+    return { ok: true as const, room, players: (players ?? []).map(player => ({ ...player, score: player.exact_score ?? player.score })), events: events ?? [] };
   });
 
 export const startCustomMatch = createServerFn({ method: "POST" })
@@ -225,7 +226,7 @@ export const startCustomMatch = createServerFn({ method: "POST" })
 
     await supabaseAdmin
       .from("custom_room_players")
-      .update({ score: 0, kills: 0, alive: true })
+      .update({ score: 0, exact_score: 0, kills: 0, alive: true })
       .eq("room_id", room.id);
 
     return { ok: true as const, room: updated };
@@ -256,7 +257,7 @@ export const rematchCustomRoom = createServerFn({ method: "POST" })
 
     await supabaseAdmin
       .from("custom_room_players")
-      .update({ score: 0, kills: 0, alive: true })
+      .update({ score: 0, exact_score: 0, kills: 0, alive: true })
       .eq("room_id", room.id);
     await supabaseAdmin.from("custom_room_events").insert({
       room_id: room.id,
@@ -333,14 +334,14 @@ export const leaveCustomRoom = createServerFn({ method: "POST" })
 export const updateCustomRoomPlayerStats = createServerFn({ method: "POST" })
   .validator((input: unknown) => z.object({
     roomId: z.string().uuid(), playerId: playerSchema.shape.playerId, accessToken: accessTokenSchema,
-    score: z.number().int().min(0).max(1_000_000), kills: z.number().int().min(0).max(100_000), alive: z.boolean(),
+    score: matchScoreSchema, kills: z.number().int().min(0).max(100_000), alive: z.boolean(),
   }).parse(input))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const member = await verifyRoomPlayer(supabaseAdmin, data.roomId, data.playerId, data.accessToken);
     if (!member) return { ok: false as const };
     const { error } = await supabaseAdmin.from("custom_room_players").update({
-      score: data.score, kills: data.kills, alive: data.alive, last_seen: new Date().toISOString(),
+      score: Math.round(data.score), exact_score: data.score, kills: data.kills, alive: data.alive, last_seen: new Date().toISOString(),
     }).eq("room_id", data.roomId).eq("player_id", data.playerId);
     return { ok: !error } as const;
   });

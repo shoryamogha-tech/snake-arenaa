@@ -3,7 +3,8 @@
 ## Current request — restore scattered smaller food
 - [x] Restore independent random food positions and halve artwork, pickup size, and food score/growth values across all arenas
 - [x] Preserve food counts, eating sounds and ten-second magnets; support fractional growth safely
-- [x] All 45 regression tests pass; desktop and phone checks confirm half-sized scattered food with no page errors
+- [x] All 49 regression tests pass; desktop/phone and private-room checks confirm half-sized scattered food with no page errors
+- [x] Correct review findings: preserve fractional private-match scores and rewarded-revival growth, and retain original eating sounds for dropped mass
 
 ## Current request — food and magnets
 - [x] Enlarge and cluster food with triple score/growth in all active modes

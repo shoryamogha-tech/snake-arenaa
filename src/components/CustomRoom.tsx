@@ -21,6 +21,7 @@ import { drawSkinSegment } from "@/lib/game/skinTexture";
 import { createRandomFoodSpawner, drawArenaFood, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
 import { advanceFixedSteps, SIMULATION_STEP_MS } from "@/lib/game/fixedStep";
 import { botTraits, largerArenaSize, type BotTraits } from "@/lib/game/arenaRules";
+import { scoreFromLength } from "@/lib/game/matchScore";
 
 // particle palettes mirroring the main game's EFFECTS list
 const EFFECT_COLORS: Record<string, string[]> = {
@@ -625,7 +626,7 @@ export default function CustomRoom({
               s.length += f.value;
               food[i] = makeFood();
               if (s === p) {
-                scoreRef.current = Math.round(p.length - START_LEN);
+                scoreRef.current = scoreFromLength(p.length, START_LEN);
                 setScore(scoreRef.current);
                 sfx(f.value >= 5 ? "bigEat" : "eat");
               }
