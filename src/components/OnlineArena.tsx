@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, RotateCcw, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { drawArenaFood, FOOD_RULES } from "@/lib/game/food";
+import { drawArenaFood, foodMouthPosition, FOOD_RULES } from "@/lib/game/food";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
 import { ONLINE_RULES, onlineSnapshotSchema, topOnlinePlayers, type OnlineSnapshot } from "@/lib/game/online";
 import { playSfx } from "@/lib/sfx";
@@ -142,7 +142,9 @@ export default function OnlineArena({ nickname, color, glow, soundVol, onExit }:
         ctx.globalAlpha = 1;
         for (const food of next.state.food) {
           if (Math.abs(food.x - camX) > halfW + 20 || Math.abs(food.y - camY) > halfH + 20) continue;
-          drawArenaFood(ctx, { ...food, r: FOOD_RULES[food.kind].radius, color: food.kind === "iceCream" ? "#f9a8d4" : food.kind === "burger" ? "#f59e0b" : "#ef4444" }, food.x, food.y);
+          const visualFood = { ...food, r: FOOD_RULES[food.kind].radius, color: food.kind === "iceCream" ? "#f9a8d4" : food.kind === "burger" ? "#f59e0b" : "#ef4444" };
+          const at = me ? foodMouthPosition(visualFood, me) : food;
+          drawArenaFood(ctx, visualFood, at.x, at.y);
         }
         for (const s of next.state.snakes) {
           if (!s.alive) continue;

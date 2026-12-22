@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Settings } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,7 +19,7 @@ import { showRewardedAd, isTestAdMode, canShowRewardedAd, preloadRewardedAd } fr
 import { addCoins, COINS_PER_KILL, remainingScorePayout } from "@/lib/economy";
 import { Button } from "@/components/ui/button";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
-import { createRandomFoodSpawner, drawArenaFood, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
+import { createRandomFoodSpawner, drawArenaFood, foodMouthPosition, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
 import { advanceFixedSteps, SIMULATION_STEP_MS } from "@/lib/game/fixedStep";
 import { botTraits, largerArenaSize, type BotTraits } from "@/lib/game/arenaRules";
 import { scoreFromLength } from "@/lib/game/matchScore";
@@ -738,8 +739,10 @@ export default function CustomRoom({
         }
       }
       for (const f of st.food) {
-        const sx = f.x + ox;
-        const sy = f.y + oy;
+        if (f.x + ox < -120 || f.y + oy < -120 || f.x + ox > w + 120 || f.y + oy > h + 120) continue;
+        const at = foodMouthPosition(f, p);
+        const sx = at.x + ox;
+        const sy = at.y + oy;
         if (sx < -20 || sy < -20 || sx > w + 20 || sy > h + 20) continue;
         drawArenaFood(ctx, f, sx, sy);
       }
@@ -993,10 +996,10 @@ export default function CustomRoom({
         {/* settings — top-left */}
         <button
           onClick={() => setShowSettings(true)}
-          className="absolute left-2 top-2 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-base ring-1 ring-white/20 backdrop-blur sm:left-3 sm:top-3 sm:h-10 sm:w-10 sm:text-lg"
+          className="arena-settings-control absolute left-2 top-2 z-30 sm:left-3 sm:top-3"
           aria-label="Settings"
         >
-          ⚙️
+          <Settings aria-hidden="true" />
         </button>
 
 

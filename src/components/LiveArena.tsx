@@ -3,7 +3,7 @@ import { ArrowLeft, RotateCcw, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LiveConnection, liveServerUrl, shouldFallbackToPractice, type LiveConnectionStatus } from "@/lib/game/liveConnection";
 import { LIVE_RULES, turnTowards, type LiveResult, type LiveSnapshot, type LiveSnake } from "@/lib/game/liveProtocol";
-import { drawArenaFood, FOOD_RULES } from "@/lib/game/food";
+import { drawArenaFood, foodMouthPosition, FOOD_RULES } from "@/lib/game/food";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
 import { playSfx } from "@/lib/sfx";
 
@@ -125,9 +125,13 @@ export default function LiveArena(props: Props) {
         const cell = 100 * scale, sx = ((center.x % cell) + cell) % cell - cell, sy = ((center.y % cell) + cell) % cell - cell;
         ctx.fillStyle = palette["grass-light"];
         for (let x = sx, i = Math.floor(-camera.current.x / 100); x < width; x += cell, i++) for (let y = sy, j = Math.floor(-camera.current.y / 100); y < height; y += cell, j++) if ((i + j) % 2 === 0) ctx.fillRect(x, y, cell, cell);
+        const foodTarget = { ...p, alive: own.alive };
         for (const f of state.food) {
-          const at = toScreen(f.x, f.y); if (at.x < -20 || at.x > width + 20 || at.y < -20 || at.y > height + 20) continue;
+          const original = toScreen(f.x, f.y);
+          if (original.x < -120 || original.x > width + 120 || original.y < -120 || original.y > height + 120) continue;
           const rule = FOOD_RULES[f.kind];
+          const visual = foodMouthPosition({ ...f, r: rule.radius }, foodTarget);
+          const at = toScreen(visual.x, visual.y); if (at.x < -20 || at.x > width + 20 || at.y < -20 || at.y > height + 20) continue;
           drawArenaFood(ctx, { ...f, r: rule.radius, color: f.kind === "iceCream" ? colors.foodIce : f.kind === "burger" ? colors.foodBurger : colors.foodPizza }, at.x, at.y);
         }
         for (const power of state.powers) {

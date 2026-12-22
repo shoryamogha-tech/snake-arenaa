@@ -1,8 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import { createArenaFood, pickFoodKind, createRandomFoodSpawner, foodEatingSound, MAGNET_DURATION_MS, MAGNET_RADIUS } from "../src/lib/game/food";
+import { createArenaFood, pickFoodKind, createRandomFoodSpawner, foodMouthPosition, foodEatingSound, MAGNET_DURATION_MS, MAGNET_RADIUS } from "../src/lib/game/food";
 import { matchPayout } from "../src/lib/economy";
 
 describe("arena food rules", () => {
+  test("nearby food moves toward the mouth without altering pickup coordinates or power", () => {
+    const snake = { x: 0, y: 0, angle: 0, alive: true };
+    const far = createArenaFood({ x: 120, y: 0 }, 0);
+    expect(foodMouthPosition(far, snake)).toEqual({ x: 120, y: 0 });
+    const near = createArenaFood({ x: 50, y: 0 }, 0);
+    const at = foodMouthPosition(near, snake);
+    expect(at.x).toBeGreaterThan(12);
+    expect(at.x).toBeLessThan(50);
+    expect(foodMouthPosition({ ...near, x: 18 }, snake)).toEqual({ x: 12, y: 0 });
+    expect(near).toMatchObject({ x: 50, y: 0, r: 6, value: 1.5 });
+    expect(foodMouthPosition(near, { ...snake, alive: false })).toEqual({ x: 50, y: 0 });
+  });
   test("preserves eating sounds independently of reduced food values", () => {
     expect(foodEatingSound("iceCream")).toBe("eat");
     expect(foodEatingSound("burger")).toBe("bigEat");

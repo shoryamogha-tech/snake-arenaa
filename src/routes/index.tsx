@@ -12,9 +12,10 @@ import portraitLogo from "@/assets/snake-arena-portrait-logo.png";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
+import { Settings, Coins } from "lucide-react";
 import { playSfx as playLibSfx, duckFor, type SfxKind } from "@/lib/sfx";
 import { getRankedLeaderboard, getRankedProfile, submitRankedResult } from "@/lib/ranked.functions";
-import { createRandomFoodSpawner, drawArenaFood, foodEatingSound, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
+import { createRandomFoodSpawner, drawArenaFood, foodMouthPosition, foodEatingSound, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
 import {
   COINS_PER_KILL,
   COIN_EVENT,
@@ -1282,9 +1283,12 @@ function Game() {
       }
 
       // food
+      const foodTarget = { ...head, angle: st.player.angle, alive: st.player.alive };
       for (const f of food) {
-        const fx = f.x + offX;
-        const fy = f.y + offY;
+        if (f.x + offX < -120 || f.y + offY < -120 || f.x + offX > viewWidth + 120 || f.y + offY > viewHeight + 120) continue;
+        const at = foodMouthPosition(f, foodTarget);
+        const fx = at.x + offX;
+        const fy = at.y + offY;
         if (fx < -20 || fy < -20 || fx > viewWidth + 20 || fy > viewHeight + 20) continue;
         ctx.shadowBlur = f.kind === "mass" ? 5 : 2;
         ctx.shadowColor = f.color;
@@ -1722,10 +1726,10 @@ function Game() {
           {/* Settings button — top-left, smaller */}
           <button
             onClick={() => setShowSettings(true)}
-            className="absolute left-2 top-2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/30 text-base shadow-md ring-1 ring-white/15 backdrop-blur-md active:scale-95 sm:left-3 sm:top-3 sm:h-10 sm:w-10 sm:text-lg"
+            className="arena-settings-control absolute left-2 top-2 z-20 sm:left-3 sm:top-3"
             aria-label="Settings"
           >
-            ⚙️
+            <Settings aria-hidden="true" />
           </button>
 
           {/* Bottom stats: LENGTH & KILLS — kept clear of the minimap on phones */}
@@ -2145,12 +2149,12 @@ function Game() {
           <section className="portrait-home-shell" aria-label="Snake Arena main menu">
             <header className="portrait-home-topbar">
               <button className="portrait-icon-action" onClick={() => setShowSettings(true)} aria-label="Settings">
-                <span aria-hidden="true">⚙</span>
+                <span aria-hidden="true"><Settings /></span>
                 <strong>SETTINGS</strong>
               </button>
               <button className="portrait-coin-action" onClick={() => { setSkinsTab("SKINS"); setShowSkins(true); }} aria-label={`Open shop. ${coins} coins`}>
-                <span aria-hidden="true">$</span>
-                <strong>{coins.toLocaleString()}</strong>
+                <span aria-hidden="true"><Coins /></span>
+                <strong>{coins.toLocaleString()}<small>COINS</small></strong>
               </button>
             </header>
 

@@ -322,13 +322,20 @@
   font-family: Arial, sans-serif;
 }
 
-.portrait-home-topbar { display: grid; grid-template-columns: 1fr auto; align-items: start; }
-.portrait-icon-action, .portrait-coin-action { border: 0; color: var(--arena-text); background: transparent; text-shadow: 0 2px 0 var(--arena-navy), 0 0 7px color-mix(in oklab, var(--arena-cyan) 62%, transparent); }
-.portrait-icon-action { display: flex; flex-direction: column; align-items: center; width: 78px; }
-.portrait-icon-action span { display: grid; width: 54px; aspect-ratio: 1; place-items: center; border: 4px solid var(--arena-navy); border-radius: 50%; color: var(--arena-cyan); background: color-mix(in oklab, var(--arena-cyan) 40%, var(--arena-green)); box-shadow: inset 0 0 0 4px color-mix(in oklab, var(--arena-text) 44%, transparent), 0 0 17px var(--arena-cyan); font-size: 35px; line-height: 1; }
-.portrait-icon-action strong, .portrait-coin-action strong { margin-top: 3px; font-size: 14px; letter-spacing: 0; -webkit-text-stroke: 1px var(--arena-navy); }
-.portrait-coin-action { display: flex; flex-direction: column; align-items: center; min-width: 66px; }
-.portrait-coin-action span { display: grid; width: 54px; aspect-ratio: 1; place-items: center; border: 5px solid var(--arena-cream); border-radius: 50%; color: var(--arena-cream); background: linear-gradient(var(--arena-gold), var(--arena-orange)); box-shadow: inset 0 0 0 3px var(--arena-orange), 0 0 16px var(--arena-gold); font-size: 32px; font-weight: 900; }
+.portrait-home-topbar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; }
+.portrait-icon-action, .portrait-coin-action { border: 2px solid var(--arena-cream); border-radius: 18px; color: var(--arena-text); background: var(--arena-navy); box-shadow: 0 3px 0 var(--arena-ink); text-shadow: none; min-height: 54px; padding: 8px 12px; }
+.portrait-icon-action { display: flex; gap: 8px; align-items: center; }
+.portrait-icon-action span { display: grid; width: 32px; aspect-ratio: 1; place-items: center; color: var(--arena-cyan); }
+.portrait-icon-action svg { width: 30px; height: 30px; stroke-width: 2.5; }
+.portrait-icon-action strong, .portrait-coin-action strong { font-size: 16px; font-weight: 900; letter-spacing: 0; }
+.portrait-coin-action { display: flex; gap: 9px; align-items: center; justify-self: end; max-width: 100%; min-width: 110px; }
+.portrait-coin-action span { display: grid; width: 32px; aspect-ratio: 1; place-items: center; color: var(--arena-gold); flex-shrink: 0; }
+.portrait-coin-action svg { width: 30px; height: 30px; stroke-width: 2.5; }
+.portrait-coin-action strong { min-width: 0; font-size: clamp(16px, 4vw, 23px); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.portrait-coin-action small { display: block; margin-top: 2px; color: var(--arena-cream); font-size: 10px; letter-spacing: 1.2px; }
+.arena-settings-control { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--arena-cream); border-radius: 14px; color: var(--arena-text); background: var(--arena-navy); box-shadow: 0 3px 0 var(--arena-ink); }
+.arena-settings-control svg { width: 27px; height: 27px; stroke-width: 2.5; }
+.portrait-icon-action:focus-visible, .portrait-coin-action:focus-visible, .arena-settings-control:focus-visible { outline: 3px solid var(--arena-gold); outline-offset: 3px; }
 
 .portrait-logo-wrap { display: grid; min-height: 0; place-items: center; perspective: 800px; }
 .portrait-logo-glow { position: relative; display: grid; width: min(82%, 410px); max-height: 100%; place-items: center; }
@@ -454,8 +461,11 @@
 @media (max-height: 700px) {
   .portrait-home-shell { grid-template-rows: auto minmax(54px, .42fr) auto .55fr auto; padding-block: 6px; }
   .portrait-logo-glow { width: min(68%, 320px); }
-  .portrait-icon-action span, .portrait-coin-action span { width: 39px; border-width: 3px; font-size: 24px; }
-  .portrait-icon-action strong, .portrait-coin-action strong { font-size: 11px; }
+  .portrait-icon-action, .portrait-coin-action { min-height: 48px; padding: 6px 9px; border-radius: 14px; }
+  .portrait-icon-action span, .portrait-coin-action span { width: 28px; }
+  .portrait-icon-action svg, .portrait-coin-action svg { width: 27px; height: 27px; }
+  .portrait-icon-action strong { font-size: 13px; }
+  .portrait-coin-action strong { font-size: 18px; }
   .portrait-play-stack { gap: 5px; }
   .portrait-play-button { height: 47px; min-height: 47px; border-width: 3px; }
   .portrait-play-button strong { font-size: clamp(16px, 4.6vw, 23px); }

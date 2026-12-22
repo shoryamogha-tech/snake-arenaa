@@ -1,5 +1,10 @@
 # Roadmap
 
+## Current request — clear controls and food feedback
+- [x] Make settings and coin balance legible on phone and desktop
+- [x] Improve cached food artwork and add mouth-attraction animation without changing gameplay values
+- [x] All 50 tests pass; four screen sizes show readable controls, settings/shop actions work, and offline food rendering plus resume run without page errors
+
 ## Current request — restore scattered smaller food
 - [x] Restore independent random food positions and halve artwork, pickup size, and food score/growth values across all arenas
 - [x] Preserve food counts, eating sounds and ten-second magnets; support fractional growth safely
