@@ -5,6 +5,7 @@ import { LiveConnection, liveServerUrl, shouldFallbackToPractice, type LiveConne
 import { LIVE_RULES, turnTowards, type LiveResult, type LiveSnapshot, type LiveSnake } from "@/lib/game/liveProtocol";
 import { drawArenaFood, foodMouthPosition, FOOD_RULES } from "@/lib/game/food";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
+import { drawAvatarCharm } from "@/lib/game/avatarCharm";
 import { playSfx } from "@/lib/sfx";
 
 type Props = { nickname: string; profileKey: string; color: string; glow: string; avatar: string; effectId: string; soundVol: number; onExit: () => void; onPractice: () => void };
@@ -169,7 +170,8 @@ export default function LiveArena(props: Props) {
             ctx.beginPath(); ctx.arc(head.x, head.y, radius + 8, now / 300, now / 300 + Math.PI); ctx.stroke(); ctx.globalAlpha = 1;
           }
           ctx.fillStyle = textColor; ctx.textAlign = "center"; ctx.font = "bold 10px sans-serif";
-          ctx.fillText(`${s.avatar} ${s.name}${s.bot ? " · BOT" : ""}`, head.x, head.y - radius - 12);
+          ctx.fillText(`${s.name}${s.bot ? " · BOT" : ""}`, head.x, head.y + (s.avatar ? radius + 18 : -radius - 12));
+          drawAvatarCharm(ctx, `${s.id}:${s.generation}`, s.avatar, head.x, head.y, radius, angle, now, s.glow);
         }
         ctx.restore();
         ctx.strokeStyle = palette.boundary; ctx.globalAlpha = .65 + Math.sin(now / 350) * .2; ctx.lineWidth = 7;

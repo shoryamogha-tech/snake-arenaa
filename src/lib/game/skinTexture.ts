@@ -39,6 +39,10 @@ function textureFor(color: string): HTMLCanvasElement | undefined {
   ctx.fillRect(0, 0, TEXTURE_SIZE, TEXTURE_SIZE);
   // Fine overlapping scales are baked once, never generated during gameplay.
   ctx.strokeStyle = lighting.highlight;
+  ctx.globalAlpha = .35;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(32, 32, r - 1, Math.PI * 1.05, Math.PI * 1.85); ctx.stroke();
+  ctx.strokeStyle = lighting.highlight;
   ctx.globalAlpha = 0.16;
   ctx.lineWidth = 0.8;
   for (let y = 8; y < 64; y += 9) {

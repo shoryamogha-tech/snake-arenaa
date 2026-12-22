@@ -4,6 +4,7 @@ import { CosmeticPreview } from "@/components/CosmeticPreview";
 import { Button } from "@/components/ui/button";
 import { liveServerUrl, shouldStartPractice } from "@/lib/game/liveConnection";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
+import { drawAvatarCharm } from "@/lib/game/avatarCharm";
 import { SpatialGrid } from "@/lib/game/spatialGrid";
 import { advanceFixedSteps, SIMULATION_STEP_MS } from "@/lib/game/fixedStep";
 import { botTraits, largerArenaSize, type BotTraits } from "@/lib/game/arenaRules";
@@ -136,7 +137,7 @@ const SKINS: Skin[] = [
 ];
 
 
-// Popular emoji avatars (worn on the snake's face). Includes skulls & popular faces.
+// Floating head-tethered avatar charms. Includes skulls & popular faces.
 const AVATARS: { id: string; emoji: string; label: string }[] = [
   { id: "none", emoji: "", label: "None" },
   { id: "skull", emoji: "💀", label: "Skull" },
@@ -1084,7 +1085,7 @@ function Game() {
       }
     };
 
-    const drawSnake = (s: Snake, cam: Vec) => {
+    const drawSnake = (s: Snake, cam: Vec, time: number) => {
       if (!s.alive) return;
       const offX = viewWidth / 2 - cam.x;
       const offY = viewHeight / 2 - cam.y;
@@ -1123,7 +1124,7 @@ function Game() {
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         const w = ctx.measureText(label).width + 12;
-        const ly = hy - s.size - 14;
+        const ly = s.avatar ? hy + s.size + 18 : hy - s.size - 14;
         ctx.fillStyle = "rgba(0,0,0,0.45)";
         ctx.beginPath();
         (ctx as CanvasRenderingContext2D).roundRect?.(hx - w / 2, ly - 9, w, 18, 9);
@@ -1162,13 +1163,7 @@ function Game() {
         ctx.fill();
       }
 
-      // avatar emoji worn on the snake's face
-      if (s.avatar) {
-        ctx.font = `${Math.round(s.size * 2.1)}px sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(s.avatar, hx + Math.cos(s.angle) * s.size * 0.2, hy + Math.sin(s.angle) * s.size * 0.2);
-      }
+      drawAvatarCharm(ctx, s.id, s.avatar ?? "", hx, hy, s.size, s.angle, time, s.glow);
     };
 
     let uiTick = 0;
@@ -1318,8 +1313,8 @@ function Game() {
       emitEffect(st.player, dt);
       updateAndDrawParticles(dt, st.cam);
 
-      for (const e of st.enemies) drawSnake(e, st.cam);
-      drawSnake(st.player, st.cam);
+      for (const e of st.enemies) drawSnake(e, st.cam, t);
+      drawSnake(st.player, st.cam, t);
 
       // ---- Circular Minimap (bottom-left, aesthetic) ----
       // scales off the smaller viewport edge so phones keep it compact
@@ -1982,9 +1977,13 @@ function Game() {
           {skinsTab === "AVATARS" && (
             <div className="cosmetic-section">
               <h2 className="mb-3 text-center text-lg font-black text-white drop-shadow">
-                💀 PICK YOUR FACE 💀
+                ✨ FLOATING AVATARS ✨
               </h2>
-              <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
+              <div className="cosmetic-charm-showcase">
+                <CosmeticPreview colors={getSkinColors(skinId, themeId)} label="Equipped avatar" selected avatar={AVATARS.find((a) => a.id === avatarId)?.emoji || ""} />
+                <span>A tiny thread. A little personality. Moves with your snake.</span>
+              </div>
+              <div className="cosmetic-avatar-grid">
                 {AVATARS.map((a, idx) => {
                   const selected = avatarId === a.id;
                   const unlocked = isOwned("avatar", a.id, idx);
@@ -1999,16 +1998,15 @@ function Game() {
                           try { localStorage.setItem("slitherAvatar", a.id); } catch { /* ignore */ }
                         })
                       }
-                      className={`relative flex aspect-square flex-col items-center justify-center rounded-2xl border-2 text-3xl transition ${
-                        selected
-                          ? "border-yellow-300 bg-white/25 shadow-[0_0_0_3px_rgba(253,224,71,0.4)]"
-                          : "border-transparent bg-white/10 hover:bg-white/20"
-                      }`}
+                      className="cosmetic-avatar-item"
+                      aria-pressed={selected}
+                      aria-label={`${a.label}, ${selected ? "selected" : unlocked ? "equip" : `${cost} coins`}`}
                       title={a.label}
                     >
                       <span className={unlocked ? "" : "opacity-40 grayscale"}>
                         {a.emoji || <span className="text-[10px] font-black text-white">NONE</span>}
                       </span>
+                      <span className="cosmetic-avatar-name">{a.label}</span>
                       {!unlocked && (
                         <span
                           className="absolute bottom-0.5 rounded-full bg-black/70 px-1 text-[8px] font-black"
@@ -2024,7 +2022,7 @@ function Game() {
 
               </div>
               <p className="mt-3 text-center text-[11px] font-bold text-white/80">
-                Selected avatar is worn on your snake's face in game.
+                Your avatar floats on a short thread attached to your snake’s head.
               </p>
             </div>
           )}
@@ -2103,7 +2101,10 @@ function Game() {
                       aria-label={`${e.label}, ${selected ? "selected" : unlocked ? "equip" : `${cost} coins`}`}
                       data-rarity={tier.label.toLowerCase()}
                     >
-                      <span className="effects-art" aria-hidden="true">{e.id === "none" ? <span className="effects-none" /> : e.icon}</span>
+                      <div className="effects-preview-art">
+                        <CosmeticPreview colors={getSkinColors(skinId, themeId)} label={e.label} selected={selected} effect={e.id} />
+                        <span aria-hidden="true">{e.icon}</span>
+                      </div>
                       <span className="effects-rarity">{tier.label}</span>
                       <span className="effects-name">{e.label}</span>
                       <span className="effects-action" data-locked={!unlocked}>

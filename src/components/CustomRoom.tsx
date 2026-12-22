@@ -19,6 +19,7 @@ import { showRewardedAd, isTestAdMode, canShowRewardedAd, preloadRewardedAd } fr
 import { addCoins, COINS_PER_KILL, remainingScorePayout } from "@/lib/economy";
 import { Button } from "@/components/ui/button";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
+import { drawAvatarCharm } from "@/lib/game/avatarCharm";
 import { createRandomFoodSpawner, drawArenaFood, foodMouthPosition, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
 import { advanceFixedSteps, SIMULATION_STEP_MS } from "@/lib/game/fixedStep";
 import { botTraits, largerArenaSize, type BotTraits } from "@/lib/game/arenaRules";
@@ -806,16 +807,14 @@ export default function CustomRoom({
         ctx.shadowBlur = 0;
         if (segs.length) {
           if (opts?.face) {
-            ctx.font = `${width * 2}px system-ui`;
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText(opts.face, segs[0].x + ox, segs[0].y + oy);
-            ctx.textBaseline = "alphabetic";
+            const next = segs[1];
+            const angle = next ? Math.atan2(segs[0].y - next.y, segs[0].x - next.x) : st.player.angle;
+            drawAvatarCharm(ctx, "private-player", opts.face, segs[0].x + ox, segs[0].y + oy, width, angle, ts, opts.glow ?? col);
           }
           ctx.fillStyle = "rgba(255,255,255,0.95)";
           ctx.font = "bold 13px system-ui";
           ctx.textAlign = "center";
-          ctx.fillText(label, segs[0].x + ox, segs[0].y + oy - 22);
+          ctx.fillText(label, segs[0].x + ox, segs[0].y + oy + (opts?.face ? 28 : -22));
         }
       };
 
