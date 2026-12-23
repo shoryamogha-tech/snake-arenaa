@@ -1163,7 +1163,7 @@ function Game() {
         ctx.fill();
       }
 
-      drawAvatarCharm(ctx, s.id, s.avatar ?? "", hx, hy, s.size, s.angle, time, s.glow);
+      drawAvatarCharm(ctx, s.isPlayer ? "local-player" : s.name ?? "bot", s.avatar ?? "", hx, hy, s.size, s.angle, time, s.glow);
     };
 
     let uiTick = 0;
@@ -1980,7 +1980,7 @@ function Game() {
                 ✨ FLOATING AVATARS ✨
               </h2>
               <div className="cosmetic-charm-showcase">
-                <CosmeticPreview colors={getSkinColors(skinId, themeId)} label="Equipped avatar" selected avatar={AVATARS.find((a) => a.id === avatarId)?.emoji || ""} />
+                <CosmeticPreview colors={resolveColors(themeId, skinId)} label="Equipped avatar" selected avatar={AVATARS.find((a) => a.id === avatarId)?.emoji || ""} />
                 <span>A tiny thread. A little personality. Moves with your snake.</span>
               </div>
               <div className="cosmetic-avatar-grid">
@@ -2102,7 +2102,7 @@ function Game() {
                       data-rarity={tier.label.toLowerCase()}
                     >
                       <div className="effects-preview-art">
-                        <CosmeticPreview colors={getSkinColors(skinId, themeId)} label={e.label} selected={selected} effect={e.id} />
+                        <CosmeticPreview colors={resolveColors(themeId, skinId)} label={e.label} selected={selected} effect={e.id} />
                         <span aria-hidden="true">{e.icon}</span>
                       </div>
                       <span className="effects-rarity">{tier.label}</span>
