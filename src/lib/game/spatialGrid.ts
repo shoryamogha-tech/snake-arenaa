@@ -2,8 +2,8 @@ export type SpatialHit<T> = { x: number; y: number; value: T };
 
 /** A reusable uniform grid for nearby food and body-segment queries. */
 export class SpatialGrid<T> {
-  private readonly cells = new Map<string, SpatialHit<T>[]>();
-  private readonly activeKeys = new Set<string>();
+  private readonly cells = new Map<number, SpatialHit<T>[]>();
+  private readonly activeKeys = new Set<number>();
 
   constructor(private readonly cellSize = 80) {
     if (!Number.isFinite(cellSize) || cellSize <= 0) {
@@ -60,6 +60,7 @@ export class SpatialGrid<T> {
   }
 
   private key(x: number, y: number) {
-    return `${x},${y}`;
+    // Numbers avoid building a string for every lookup.
+    return (x + 32768) * 65536 + (y + 32768);
   }
 }

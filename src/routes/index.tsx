@@ -6,6 +6,8 @@ import { liveServerUrl, shouldStartPractice } from "@/lib/game/liveConnection";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
 import { drawAvatarCharm } from "@/lib/game/avatarCharm";
 import { SpatialGrid } from "@/lib/game/spatialGrid";
+import { createTouchStick } from "@/lib/game/touchStick";
+import { createRenderQuality } from "@/lib/game/renderQuality";
 import { advanceFixedSteps, SIMULATION_STEP_MS } from "@/lib/game/fixedStep";
 import { botTraits, largerArenaSize, type BotTraits } from "@/lib/game/arenaRules";
 import portraitArena from "@/assets/portrait-arena-bg.jpg";
@@ -15,21 +17,26 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { Settings, Coins } from "lucide-react";
 import { playSfx as playLibSfx, duckFor, type SfxKind } from "@/lib/sfx";
-import { getRankedLeaderboard, getRankedProfile, submitRankedResult } from "@/lib/ranked.functions";
+import { getRankedLeaderboard, getRankedProfile, submitRankedResult, syncRankedCoins } from "@/lib/ranked.functions";
 import { createRandomFoodSpawner, drawArenaFood, foodMouthPosition, foodEatingSound, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
 import {
   COINS_PER_KILL,
   COIN_EVENT,
   RARITY,
+  PENDING_KEY,
   addCoins,
+  addPending,
+  adjustCoins,
   itemKey,
   matchPayout,
+  matchReward,
   priceFor,
   rarityFor,
   readCoins,
   readOwned,
-  writeCoins,
+  readPending,
   writeOwned,
+  writeServerCoins,
 } from "@/lib/economy";
 
 
@@ -389,6 +396,15 @@ function Game() {
   const fetchRankings = useServerFn(getRankedLeaderboard);
   const fetchRankedProfile = useServerFn(getRankedProfile);
   const saveRankedResult = useServerFn(submitRankedResult);
+  const syncCoins = useServerFn(syncRankedCoins);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  // Coin requests run one at a time, so a result save cannot undo a purchase.
+  const walletQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const inWalletOrder = <T,>(task: () => Promise<T>): Promise<T> => {
+    const run = walletQueueRef.current.then(task);
+    walletQueueRef.current = run.catch(() => undefined);
+    return run;
+  };
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [score, setScore] = useState(0);
   const [dead, setDead] = useState(false);
@@ -437,7 +453,6 @@ function Game() {
   const [owned, setOwned] = useState<string[]>([]);
   const [lastPayout, setLastPayout] = useState(0);
   const [shopMsg, setShopMsg] = useState("");
-  const [nowTick, setTick] = useState(0);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [lbTab, setLbTab] = useState<"GLOBAL" | "WEEKLY" | "FRIENDS">("GLOBAL");
   const [showStatsPanel, setShowStatsPanel] = useState(false);
@@ -446,12 +461,6 @@ function Game() {
   const playerKeyRef = useRef("");
   const matchStartRef = useRef(0);
   const [matchTime, setMatchTime] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setTick(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-
-
   // hydrate persisted values on the client only (avoids SSR/client mismatch)
   useEffect(() => {
     setStats(loadStats());
@@ -466,6 +475,17 @@ function Game() {
   const [activePowers, setActivePowers] = useState<Partial<Record<PowerType, number>>>({});
   const [showServers, setShowServers] = useState(false);
   const [showCustom, setShowCustom] = useState(false);
+  const [inviteCode, setInviteCode] = useState("");
+  // An invitation link (?room=CODE) opens the join screen with the code filled in.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get("room")?.toUpperCase() ?? "";
+    if (!/^[A-Z0-9]{6}$/.test(code)) return;
+    setInviteCode(code);
+    setShowCustom(true);
+    url.searchParams.delete("room");
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
   const [showOnline, setShowOnline] = useState(false);
   const [server, setServer] = useState<string>(() => {
     if (typeof window === "undefined") return "Asia";
@@ -533,10 +553,13 @@ function Game() {
             mostKills: profile.most_kills,
           };
           setStats(synced);
-          setCoins(profile.coins);
           setXp(profile.xp);
-          writeCoins(profile.coins);
+          writeServerCoins(profile.coins);
+        } else if (localStorage.getItem(PENDING_KEY) === null) {
+          // Keep coins earned before the first ranked profile exists.
+          addPending(readCoins());
         }
+        setProfileLoaded(true);
         setTopPlayers(leaderboardResult.players.map((p, i) => ({
           name: p.display_name,
           flag: i < 3 ? ["🥇", "🥈", "🥉"][i] : "🌍",
@@ -546,6 +569,20 @@ function Game() {
       })
       .catch(() => setRankStatus("OFFLINE PROGRESS"));
   }, []);
+
+  // Send purchases and Custom Match earnings to the server while in the menus.
+  useEffect(() => {
+    const playerKey = playerKeyRef.current;
+    if (!profileLoaded || started || showCustom || !playerKey || !readPending()) return;
+    inWalletOrder(async () => {
+      const delta = readPending();
+      if (!delta) return;
+      const result = await syncCoins({ data: { playerKey, delta } });
+      if (!result.ok) return;
+      addPending(-delta); // keeps anything added while the request was in flight
+      writeServerCoins(result.coins);
+    }).catch(() => undefined); // retried on the next coin change or visit
+  }, [profileLoaded, coins, started, showCustom]);
 
   useEffect(() => {
     if (!started || dead) return;
@@ -565,7 +602,7 @@ function Game() {
     powerups: PowerUp[];
     obstacles: Obstacle[];
     mapSize: number;
-    mouse: Vec;
+    mouse: Vec | null;
     steer: Vec | null;
     boost: boolean;
     cam: Vec;
@@ -581,11 +618,12 @@ function Game() {
     let raf = 0;
 
     let viewWidth = 0;
+    const quality = createRenderQuality();
     let viewHeight = 0;
     const resize = () => {
       viewWidth = window.innerWidth * GAME_VIEW_SCALE;
       viewHeight = window.innerHeight * GAME_VIEW_SCALE;
-      const renderScale = Math.min(window.devicePixelRatio || 1, 1.25);
+      const renderScale = Math.min(window.devicePixelRatio || 1, quality.scale);
       canvas.width = Math.round(window.innerWidth * renderScale);
       canvas.height = Math.round(window.innerHeight * renderScale);
       const logicalScale = renderScale / GAME_VIEW_SCALE;
@@ -794,28 +832,30 @@ function Game() {
       powerups,
       obstacles,
       mapSize,
-      mouse: { x: 0, y: 0 },
+      mouse: null,
       steer: null,
       boost: false,
       cam: { x: player.segments[0].x, y: player.segments[0].y },
     };
 
-    const onMove = (e: MouseEvent) => {
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
       const state = stateRef.current;
       if (state) state.mouse = { x: e.clientX * GAME_VIEW_SCALE, y: e.clientY * GAME_VIEW_SCALE };
     };
-    const onDown = (e: MouseEvent) => {
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
       if (e.target instanceof Element && e.target.closest("button,input,select,textarea,[role='button']")) return;
       const state = stateRef.current;
       if (state) state.boost = true;
     };
-    const onUp = () => { const state = stateRef.current; if (state) state.boost = false; };
+    const onUp = (e: PointerEvent) => { const state = stateRef.current; if (e.pointerType === "mouse" && state) state.boost = false; };
     let last = performance.now();
     let accumulator = 0;
     const releaseControls = () => {
-      const state = stateRef.current;
-      if (state) { state.boost = false; state.steer = null; }
+      stickRef.current?.reset();
     };
+    releaseControls(); // a new match never inherits a held finger
     const onVisibilityChange = () => {
       if (document.hidden) releaseControls();
       last = performance.now();
@@ -828,9 +868,9 @@ function Game() {
       if (state) state.boost = true;
     };
     const onKeyUp = (e: KeyboardEvent) => { if (e.code === "Space") { const state = stateRef.current; if (state) state.boost = false; } };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mousedown", onDown);
-    window.addEventListener("mouseup", onUp);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointerup", onUp);
     window.addEventListener("blur", releaseControls);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
@@ -1091,7 +1131,7 @@ function Game() {
       const offY = viewHeight / 2 - cam.y;
 
       if (s.powers.shield) {
-        const h = s.segments[0];
+        const h = between(s.segments, 0);
         ctx.strokeStyle = "rgba(56,189,248,0.7)";
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -1099,20 +1139,32 @@ function Game() {
         ctx.stroke();
       }
 
-      ctx.shadowBlur = s.isPlayer ? (s.boosting || s.powers.speed ? 16 : 7) : 0;
-      ctx.shadowColor = s.glow;
+      if (s.isPlayer) {
+        // One wide translucent stroke replaces a costly shadow on every segment.
+        ctx.strokeStyle = s.glow;
+        ctx.globalAlpha = s.boosting || s.powers.speed ? 0.35 : 0.18;
+        ctx.lineWidth = s.size * 2.6;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        for (let i = 0; i < s.segments.length; i += 3) {
+          const point = between(s.segments, i);
+          if (i === 0) ctx.moveTo(point.x + offX, point.y + offY);
+          else ctx.lineTo(point.x + offX, point.y + offY);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
 
       for (let i = s.segments.length - 1; i >= 0; i--) {
-        const seg = s.segments[i];
+        const seg = between(s.segments, i);
         const sx = seg.x + offX;
         const sy = seg.y + offY;
         if (sx < -s.size || sy < -s.size || sx > viewWidth + s.size || sy > viewHeight + s.size) continue;
         const t = 1 - i / s.segments.length;
         drawSkinSegment(ctx, sx, sy, s.size * (0.85 + t * 0.15), s.color, s.glow, i);
       }
-      ctx.shadowBlur = 0;
-
-      const head = s.segments[0];
+      const head = between(s.segments, 0);
       const hx = head.x + offX;
       const hy = head.y + offY;
       if (hx < -160 || hy < -160 || hx > viewWidth + 160 || hy > viewHeight + 160) return;
@@ -1135,7 +1187,7 @@ function Game() {
 
       // flag keychain on tail
       if (s.flag && s.segments.length > 4) {
-        const tail = s.segments[s.segments.length - 1];
+        const tail = between(s.segments, s.segments.length - 1);
         ctx.font = `${Math.round(s.size * 1.8)}px sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
@@ -1166,15 +1218,24 @@ function Game() {
       drawAvatarCharm(ctx, s.isPlayer ? "local-player" : s.name ?? "bot", s.avatar ?? "", hx, hy, s.size, s.angle, time, s.glow);
     };
 
+    const MINIMAP_BOX = 204;
+    const minimap = document.createElement("canvas");
+    let minimapAt = 0;
     let uiTick = 0;
+    let shownPowers = "";
+    // Drawing blends the last two physics steps so motion stays even on any screen.
+    let alpha = 1;
+    const between = (segments: Vec[], i: number): Vec => {
+      const to = segments[i]!, from = segments[i + 1] ?? to;
+      return { x: from.x + (to.x - from.x) * alpha, y: from.y + (to.y - from.y) * alpha };
+    };
     let frameNumber = 0;
     const stepWorld = (dt: number) => {
       const st = stateRef.current;
       if (!st) return;
-      rebuildBodyIndex();
       if (st.steer) {
         st.player.targetAngle = Math.atan2(st.steer.y, st.steer.x);
-      } else {
+      } else if (st.mouse) {
         const dx = st.mouse.x - viewWidth / 2;
         const dy = st.mouse.y - viewHeight / 2;
         if (dx !== 0 || dy !== 0) st.player.targetAngle = Math.atan2(dy, dx);
@@ -1214,7 +1275,8 @@ function Game() {
       if (uiTick > 120) {
         uiTick -= 120;
         setScore(st.player.length - START_LEN);
-        setActivePowers({ ...st.player.powers });
+        const shown = Object.entries(st.player.powers).map(([k, ms]) => `${k}${Math.ceil(ms / 1000)}`).join();
+        if (shown !== shownPowers) { shownPowers = shown; setActivePowers({ ...st.player.powers }); }
       }
     };
     const loop = (t: number) => {
@@ -1227,7 +1289,9 @@ function Game() {
       const timing = advanceFixedSteps(accumulator, elapsed);
       accumulator = timing.remainderMs;
       for (let step = 0; step < timing.steps && st.player.alive; step++) stepWorld(SIMULATION_STEP_MS);
-      const head = st.player.segments[0];
+      if (quality.sample(elapsed)) resize();
+      alpha = st.player.alive ? accumulator / SIMULATION_STEP_MS : 1;
+      const head = between(st.player.segments, 0);
       const cameraBlend = 1 - Math.exp(-(dt / 1000) * 12);
       st.cam.x += (head.x - st.cam.x) * cameraBlend;
       st.cam.y += (head.y - st.cam.y) * cameraBlend;
@@ -1285,8 +1349,6 @@ function Game() {
         const fx = at.x + offX;
         const fy = at.y + offY;
         if (fx < -20 || fy < -20 || fx > viewWidth + 20 || fy > viewHeight + 20) continue;
-        ctx.shadowBlur = f.kind === "mass" ? 5 : 2;
-        ctx.shadowColor = f.color;
         drawArenaFood(ctx, f, fx, fy);
       }
       // powerups
@@ -1294,13 +1356,15 @@ function Game() {
         const px = p.x + offX;
         const py = p.y + offY;
         if (px < -40 || py < -40 || px > viewWidth + 40 || py > viewHeight + 40) continue;
-        ctx.shadowBlur = 20;
-        ctx.shadowColor = POWER_COLORS[p.type];
         ctx.fillStyle = POWER_COLORS[p.type];
+        ctx.globalAlpha = 0.3;
+        ctx.beginPath();
+        ctx.arc(px, py, 21, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
         ctx.beginPath();
         ctx.arc(px, py, 12, 0, Math.PI * 2);
         ctx.fill();
-        ctx.shadowBlur = 0;
         ctx.fillStyle = "#0b1220";
         ctx.font = "bold 14px sans-serif";
         ctx.textAlign = "center";
@@ -1316,156 +1380,166 @@ function Game() {
       for (const e of st.enemies) drawSnake(e, st.cam, t);
       drawSnake(st.player, st.cam, t);
 
-      // ---- Circular Minimap (bottom-left, aesthetic) ----
-      // scales off the smaller viewport edge so phones keep it compact
-      const mmSize = Math.min(
-        180,
-        Math.max(84, Math.min(viewWidth, viewHeight) * 0.22),
-      );
-      const mmPad = viewWidth < 640 ? 10 : 16;
-      const mmCx = mmPad + mmSize / 2;
-      const mmCy = viewHeight - mmPad - mmSize / 2;
-      const mmR = mmSize / 2;
-      const scale = mmSize / mapSize;
+      // The minimap is costly to draw, so it is refreshed ten times a second.
+      const mapScale = canvas.width / viewWidth;
+      const mapPixels = Math.round(MINIMAP_BOX * mapScale);
+      const mc = minimap.getContext("2d");
+      if (mc && (t - minimapAt > 100 || minimap.width !== mapPixels)) {
+        minimapAt = t;
+        minimap.width = minimap.height = mapPixels;
+        mc.setTransform(mapScale, 0, 0, mapScale, 0, -(viewHeight - MINIMAP_BOX) * mapScale);
+        // ---- Circular Minimap (bottom-left, aesthetic) ----
+        // scales off the smaller viewport edge so phones keep it compact
+        const mmSize = Math.min(
+          180,
+          Math.max(84, Math.min(viewWidth, viewHeight) * 0.22),
+        );
+        const mmPad = viewWidth < 640 ? 10 : 16;
+        const mmCx = mmPad + mmSize / 2;
+        const mmCy = viewHeight - mmPad - mmSize / 2;
+        const mmR = mmSize / 2;
+        const scale = mmSize / mapSize;
 
-      ctx.save();
-      // soft outer shadow
-      ctx.beginPath();
-      ctx.arc(mmCx, mmCy, mmR + 4, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(0,0,0,0.28)";
-      ctx.fill();
+        mc.save();
+        // soft outer shadow
+        mc.beginPath();
+        mc.arc(mmCx, mmCy, mmR + 4, 0, Math.PI * 2);
+        mc.fillStyle = "rgba(0,0,0,0.28)";
+        mc.fill();
 
-      // clip to circle
-      ctx.beginPath();
-      ctx.arc(mmCx, mmCy, mmR, 0, Math.PI * 2);
-      ctx.clip();
+        // clip to circle
+        mc.beginPath();
+        mc.arc(mmCx, mmCy, mmR, 0, Math.PI * 2);
+        mc.clip();
 
-      // translucent background
-      ctx.fillStyle = "rgba(4,18,15,0.68)";
-      ctx.fillRect(mmCx - mmR, mmCy - mmR, mmSize, mmSize);
+        // translucent background
+        mc.fillStyle = "rgba(4,18,15,0.68)";
+        mc.fillRect(mmCx - mmR, mmCy - mmR, mmSize, mmSize);
 
-      const mmX = mmCx - mmR;
-      const mmY = mmCy - mmR;
+        const mmX = mmCx - mmR;
+        const mmY = mmCy - mmR;
 
-      // tactical range rings and crosshair
-      ctx.strokeStyle = "rgba(125,255,188,0.16)";
-      ctx.lineWidth = 1;
-      for (const ring of [0.33, 0.66]) {
-        ctx.beginPath();
-        ctx.arc(mmCx, mmCy, mmR * ring, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.beginPath();
-      ctx.moveTo(mmCx - mmR, mmCy); ctx.lineTo(mmCx + mmR, mmCy);
-      ctx.moveTo(mmCx, mmCy - mmR); ctx.lineTo(mmCx, mmCy + mmR);
-      ctx.stroke();
-
-      // rush heatmap
-      const bins = 14;
-      const grid = new Array(bins * bins).fill(0);
-      const allSnakes = [st.player, ...st.enemies];
-      for (const sn of allSnakes) {
-        if (!sn.alive) continue;
-        for (let i = 0; i < sn.segments.length; i += 4) {
-          const seg = sn.segments[i];
-          const gx = Math.min(bins - 1, Math.max(0, Math.floor((seg.x / mapSize) * bins)));
-          const gy = Math.min(bins - 1, Math.max(0, Math.floor((seg.y / mapSize) * bins)));
-          grid[gy * bins + gx] += 1;
+        // tactical range rings and crosshair
+        mc.strokeStyle = "rgba(125,255,188,0.16)";
+        mc.lineWidth = 1;
+        for (const ring of [0.33, 0.66]) {
+          mc.beginPath();
+          mc.arc(mmCx, mmCy, mmR * ring, 0, Math.PI * 2);
+          mc.stroke();
         }
-      }
-      let maxDen = 1;
-      for (const v of grid) if (v > maxDen) maxDen = v;
-      const cellW = mmSize / bins;
-      for (let gy = 0; gy < bins; gy++) {
-        for (let gx = 0; gx < bins; gx++) {
-          const v = grid[gy * bins + gx];
-          if (!v) continue;
-          const t = v / maxDen;
-          const r = Math.round(255 * Math.min(1, t * 1.8));
-          const g = Math.round(220 * (1 - Math.min(1, Math.max(0, t - 0.2) * 1.4)));
-          ctx.fillStyle = `rgba(${r},${g},60,${0.14 + t * 0.48})`;
-          ctx.beginPath();
-          ctx.arc(mmX + (gx + 0.5) * cellW, mmY + (gy + 0.5) * cellW, cellW * (0.3 + t * 0.5), 0, Math.PI * 2);
-          ctx.fill();
+        mc.beginPath();
+        mc.moveTo(mmCx - mmR, mmCy); mc.lineTo(mmCx + mmR, mmCy);
+        mc.moveTo(mmCx, mmCy - mmR); mc.lineTo(mmCx, mmCy + mmR);
+        mc.stroke();
+
+        // rush heatmap
+        const bins = 14;
+        const grid = new Array(bins * bins).fill(0);
+        const allSnakes = [st.player, ...st.enemies];
+        for (const sn of allSnakes) {
+          if (!sn.alive) continue;
+          for (let i = 0; i < sn.segments.length; i += 4) {
+            const seg = sn.segments[i];
+            const gx = Math.min(bins - 1, Math.max(0, Math.floor((seg.x / mapSize) * bins)));
+            const gy = Math.min(bins - 1, Math.max(0, Math.floor((seg.y / mapSize) * bins)));
+            grid[gy * bins + gx] += 1;
+          }
         }
+        let maxDen = 1;
+        for (const v of grid) if (v > maxDen) maxDen = v;
+        const cellW = mmSize / bins;
+        for (let gy = 0; gy < bins; gy++) {
+          for (let gx = 0; gx < bins; gx++) {
+            const v = grid[gy * bins + gx];
+            if (!v) continue;
+            const t = v / maxDen;
+            const r = Math.round(255 * Math.min(1, t * 1.8));
+            const g = Math.round(220 * (1 - Math.min(1, Math.max(0, t - 0.2) * 1.4)));
+            mc.fillStyle = `rgba(${r},${g},60,${0.14 + t * 0.48})`;
+            mc.beginPath();
+            mc.arc(mmX + (gx + 0.5) * cellW, mmY + (gy + 0.5) * cellW, cellW * (0.3 + t * 0.5), 0, Math.PI * 2);
+            mc.fill();
+          }
+        }
+
+        // obstacles
+        mc.fillStyle = "rgba(0,0,0,0.5)";
+        for (const o of obstacles) {
+          mc.fillRect(mmX + o.x * scale - 1, mmY + o.y * scale - 1, 2, 2);
+        }
+        // enemies
+        for (const e of st.enemies) {
+          if (!e.alive) continue;
+          const h = e.segments[0];
+          mc.fillStyle = e.color;
+          mc.beginPath();
+          mc.arc(mmX + h.x * scale, mmY + h.y * scale, 1.8, 0, Math.PI * 2);
+          mc.fill();
+        }
+        // viewport rect
+        const vw = viewWidth * scale;
+        const vh = viewHeight * scale;
+        mc.strokeStyle = "rgba(255,255,255,0.3)";
+        mc.lineWidth = 1;
+        mc.strokeRect(
+          mmX + (st.cam.x - viewWidth / 2) * scale,
+          mmY + (st.cam.y - viewHeight / 2) * scale,
+          vw,
+          vh,
+        );
+        // player tracker with pulse
+        const ph = st.player.segments[0];
+        const nowT = performance.now(); const pulse = 5 + Math.sin(nowT / 200) * 2;
+        mc.fillStyle = "rgba(251,191,36,0.28)";
+        mc.beginPath();
+        mc.arc(mmX + ph.x * scale, mmY + ph.y * scale, pulse + 3, 0, Math.PI * 2);
+        mc.fill();
+        mc.fillStyle = "#fbbf24";
+        mc.strokeStyle = "#000";
+        mc.lineWidth = 1;
+        mc.beginPath();
+        mc.arc(mmX + ph.x * scale, mmY + ph.y * scale, 3, 0, Math.PI * 2);
+        mc.fill();
+        mc.stroke();
+
+        // sweep radar line
+        const sweepAng = (nowT / 1800) % (Math.PI * 2);
+        const grad = mc.createLinearGradient(
+          mmCx,
+          mmCy,
+          mmCx + Math.cos(sweepAng) * mmR,
+          mmCy + Math.sin(sweepAng) * mmR,
+        );
+        grad.addColorStop(0, "rgba(160,255,180,0)");
+        grad.addColorStop(1, "rgba(160,255,180,0.35)");
+        mc.strokeStyle = grad;
+        mc.lineWidth = 2;
+        mc.beginPath();
+        mc.moveTo(mmCx, mmCy);
+        mc.lineTo(mmCx + Math.cos(sweepAng) * mmR, mmCy + Math.sin(sweepAng) * mmR);
+        mc.stroke();
+
+        mc.restore();
+
+        // aesthetic ring border
+        mc.beginPath();
+        mc.arc(mmCx, mmCy, mmR, 0, Math.PI * 2);
+        mc.strokeStyle = "rgba(255,255,255,0.28)";
+        mc.lineWidth = 2;
+        mc.stroke();
+        mc.beginPath();
+        mc.arc(mmCx, mmCy, mmR + 2, 0, Math.PI * 2);
+        mc.strokeStyle = "rgba(0,0,0,0.35)";
+        mc.lineWidth = 1;
+        mc.stroke();
+
+        mc.fillStyle = "rgba(220,255,232,0.75)";
+        mc.font = "bold 8px sans-serif";
+        mc.textAlign = "center";
+        mc.textBaseline = "middle";
+        mc.fillText("N", mmCx, mmCy - mmR + 8);
       }
-
-      // obstacles
-      ctx.fillStyle = "rgba(0,0,0,0.5)";
-      for (const o of obstacles) {
-        ctx.fillRect(mmX + o.x * scale - 1, mmY + o.y * scale - 1, 2, 2);
-      }
-      // enemies
-      for (const e of st.enemies) {
-        if (!e.alive) continue;
-        const h = e.segments[0];
-        ctx.fillStyle = e.color;
-        ctx.beginPath();
-        ctx.arc(mmX + h.x * scale, mmY + h.y * scale, 1.8, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // viewport rect
-      const vw = viewWidth * scale;
-      const vh = viewHeight * scale;
-      ctx.strokeStyle = "rgba(255,255,255,0.3)";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(
-        mmX + (st.cam.x - viewWidth / 2) * scale,
-        mmY + (st.cam.y - viewHeight / 2) * scale,
-        vw,
-        vh,
-      );
-      // player tracker with pulse
-      const ph = st.player.segments[0];
-      const nowT = performance.now(); const pulse = 5 + Math.sin(nowT / 200) * 2;
-      ctx.fillStyle = "rgba(251,191,36,0.28)";
-      ctx.beginPath();
-      ctx.arc(mmX + ph.x * scale, mmY + ph.y * scale, pulse + 3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#fbbf24";
-      ctx.strokeStyle = "#000";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(mmX + ph.x * scale, mmY + ph.y * scale, 3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // sweep radar line
-      const sweepAng = (nowT / 1800) % (Math.PI * 2);
-      const grad = ctx.createLinearGradient(
-        mmCx,
-        mmCy,
-        mmCx + Math.cos(sweepAng) * mmR,
-        mmCy + Math.sin(sweepAng) * mmR,
-      );
-      grad.addColorStop(0, "rgba(160,255,180,0)");
-      grad.addColorStop(1, "rgba(160,255,180,0.35)");
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(mmCx, mmCy);
-      ctx.lineTo(mmCx + Math.cos(sweepAng) * mmR, mmCy + Math.sin(sweepAng) * mmR);
-      ctx.stroke();
-
-      ctx.restore();
-
-      // aesthetic ring border
-      ctx.beginPath();
-      ctx.arc(mmCx, mmCy, mmR, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(255,255,255,0.28)";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(mmCx, mmCy, mmR + 2, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(0,0,0,0.35)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      ctx.fillStyle = "rgba(220,255,232,0.75)";
-      ctx.font = "bold 8px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("N", mmCx, mmCy - mmR + 8);
+      ctx.drawImage(minimap, 0, viewHeight - MINIMAP_BOX, MINIMAP_BOX, MINIMAP_BOX);
 
       if (!st.player.alive) {
         const s = st.player.length - START_LEN;
@@ -1495,24 +1569,25 @@ function Game() {
         if (playerKey) {
           const totalEarned = payout + defeatsRef.current * COINS_PER_KILL;
           setRankStatus("SAVING RESULT");
-          saveRankedResult({
+          inWalletOrder(() => saveRankedResult({
             data: {
               playerKey,
               displayName: nickname.trim() || "Player",
-              score: s,
-              length: st.player.length,
+              // Food is worth fractions of a point; the server takes whole numbers only.
+              score: Math.floor(s),
+              length: Math.floor(st.player.length),
               kills: defeatsRef.current,
               coinsEarned: totalEarned,
             },
-          }).then((result) => {
+          })).then((result) => {
             if (!result.ok) {
+              addPending(matchReward(s, defeatsRef.current));
               setRankStatus("SAVE FAILED");
               return;
             }
             setRankStatus("RANKED SAVED");
-            setCoins(result.profile.coins);
             setXp(result.profile.xp);
-            writeCoins(result.profile.coins);
+            writeServerCoins(result.profile.coins);
             setStats({
               best: result.profile.best_score,
               longest: result.profile.longest_snake,
@@ -1520,7 +1595,10 @@ function Game() {
               mostKills: result.profile.most_kills,
             });
             refreshRankings().catch(() => undefined);
-          }).catch(() => setRankStatus("OFFLINE PROGRESS"));
+          }).catch(() => {
+            addPending(matchReward(s, defeatsRef.current));
+            setRankStatus("OFFLINE PROGRESS");
+          });
         }
 
         // Duck gameplay audio while the death screen is up.
@@ -1537,9 +1615,9 @@ function Game() {
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointerup", onUp);
       window.removeEventListener("blur", releaseControls);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
@@ -1547,46 +1625,18 @@ function Game() {
     };
   }, [started, skinId, mapId, avatarId, themeId, effectId]);
 
-  // touch joystick
-  const joyRef = useRef<HTMLDivElement>(null);
-  const [joy, setJoy] = useState<{ base: Vec; knob: Vec } | null>(null);
-  const touchIdRef = useRef<number | null>(null);
-
-  const handleJoyStart = (e: React.TouchEvent) => {
-    // first touch steers; any additional simultaneous touch = boost
-    for (const t of Array.from(e.changedTouches)) {
-      if (touchIdRef.current == null) {
-        touchIdRef.current = t.identifier;
-        setJoy({ base: { x: t.clientX, y: t.clientY }, knob: { x: t.clientX, y: t.clientY } });
-      } else if (t.identifier !== touchIdRef.current) {
-        if (stateRef.current) stateRef.current.boost = true;
-      }
-    }
-  };
-  const handleJoyMove = (e: React.TouchEvent) => {
-    if (touchIdRef.current == null) return;
-    const t = Array.from(e.changedTouches).find((tt) => tt.identifier === touchIdRef.current);
-    if (!t || !joy) return;
-    const dx = t.clientX - joy.base.x;
-    const dy = t.clientY - joy.base.y;
-    const max = 60;
-    const d = Math.hypot(dx, dy) || 1;
-    const cx = (dx / d) * Math.min(d, max);
-    const cy = (dy / d) * Math.min(d, max);
-    setJoy({ base: joy.base, knob: { x: joy.base.x + cx, y: joy.base.y + cy } });
-    if (stateRef.current) stateRef.current.steer = { x: dx, y: dy };
-  };
-  const handleJoyEnd = (e: React.TouchEvent) => {
-    for (const t of Array.from(e.changedTouches)) {
-      if (t.identifier === touchIdRef.current) {
-        touchIdRef.current = null;
-        setJoy(null);
-        if (stateRef.current) stateRef.current.steer = null;
-      }
-    }
-    // if no extra touches remain, turn boost off
-    if (e.touches.length < 2 && stateRef.current) stateRef.current.boost = false;
-  };
+  // touch joystick: first finger steers, any extra finger boosts
+  const stickBaseRef = useRef<HTMLDivElement>(null);
+  const stickKnobRef = useRef<HTMLDivElement>(null);
+  const stickHintRef = useRef<HTMLDivElement>(null);
+  const stickRef = useRef<ReturnType<typeof createTouchStick> | null>(null);
+  stickRef.current ??= createTouchStick(
+    () => stateRef.current,
+    () => ({ base: stickBaseRef.current, knob: stickKnobRef.current, hint: stickHintRef.current }),
+  );
+  const handleJoyStart = (e: React.TouchEvent) => stickRef.current?.start(Array.from(e.changedTouches));
+  const handleJoyMove = (e: React.TouchEvent) => stickRef.current?.move(Array.from(e.changedTouches));
+  const handleJoyEnd = (e: React.TouchEvent) => stickRef.current?.end(Array.from(e.changedTouches));
 
 
   const restart = () => {
@@ -1624,18 +1674,21 @@ function Game() {
   const isOwned = (kind: string, id: string, index: number) =>
     index === 0 || owned.includes(itemKey(kind, id));
   const tryUnlock = (kind: string, id: string, index: number, total: number, select: () => void) => {
-    if (isOwned(kind, id, index)) {
+    // Read storage, not React state, so a fast double tap cannot charge twice.
+    const ownedNow = readOwned();
+    const balance = readCoins();
+    if (index === 0 || ownedNow.includes(itemKey(kind, id))) {
       select();
       return;
     }
     const cost = priceFor(index, total, itemKey(kind, id));
-    if (coins < cost) {
-      setShopMsg(`Need ${cost - coins} more coins 🪙`);
+    if (balance < cost) {
+      setShopMsg(`Need ${cost - balance} more coins 🪙`);
       setTimeout(() => setShopMsg(""), 2000);
       return;
     }
-    addCoins(-cost);
-    const next = [...owned, itemKey(kind, id)];
+    adjustCoins(-cost);
+    const next = [...ownedNow, itemKey(kind, id)];
     setOwned(next);
     writeOwned(next);
     select();
@@ -1645,6 +1698,8 @@ function Game() {
 
 
   const exitToMenu = () => {
+    // Kill coins from an abandoned match are never part of a ranked result.
+    if (started && !dead) addPending(defeatsRef.current * COINS_PER_KILL);
     setShowSettings(false);
     setDead(false);
     setStarted(false);
@@ -1664,7 +1719,7 @@ function Game() {
       {started && !dead && (
         <>
           {/* Global rankings remain distinct from the local practice match. */}
-          <div className="pointer-events-none absolute right-2 top-2 min-w-[148px] max-w-[52vw] overflow-hidden rounded-xl bg-black/45 text-[9px] shadow-xl ring-1 ring-emerald-300/20 backdrop-blur-md sm:right-3 sm:top-3 sm:min-w-[180px] sm:max-w-none sm:text-[10px]">
+          <div className="pointer-events-none absolute right-2 top-2 min-w-[148px] max-w-[52vw] overflow-hidden rounded-xl bg-black/45 text-[9px] shadow-xl ring-1 ring-emerald-300/20 sm:right-3 sm:top-3 sm:min-w-[180px] sm:max-w-none sm:text-[10px]">
             <div className="flex items-center justify-between bg-emerald-950/55 px-2 py-1.5 sm:px-3">
               <span className="font-black tracking-wider text-white">GLOBAL TOP</span>
               <span className="text-green-300">AI PRACTICE</span>
@@ -1696,7 +1751,7 @@ function Game() {
           {/* Live join feed — persistent world feel */}
           <div className="pointer-events-none absolute right-2 top-28 flex max-w-[60vw] flex-col items-end gap-1 sm:right-3 sm:top-40 sm:max-w-none">
             {joinFeed.map((j) => (
-              <div key={j.id} className="truncate rounded-full bg-black/40 px-2.5 py-1 text-[9px] font-bold text-white/90 ring-1 ring-white/10 backdrop-blur animate-in fade-in slide-in-from-right sm:px-3 sm:text-[10px]">
+              <div key={j.id} className="truncate rounded-full bg-black/40 px-2.5 py-1 text-[9px] font-bold text-white/90 ring-1 ring-white/10 animate-in fade-in slide-in-from-right sm:px-3 sm:text-[10px]">
                 {j.text}
               </div>
             ))}
@@ -1707,7 +1762,7 @@ function Game() {
             {(Object.keys(activePowers) as PowerType[]).map((k) => (
               <div
                 key={k}
-                className="flex items-center gap-1.5 rounded-full bg-black/40 px-2 py-1 text-[10px] backdrop-blur"
+                className="flex items-center gap-1.5 rounded-full bg-black/40 px-2 py-1 text-[10px]"
                 style={{ boxShadow: `0 0 10px ${POWER_COLORS[k]}` }}
               >
                 <span>{POWER_LABEL[k]}</span>
@@ -1729,14 +1784,14 @@ function Game() {
 
           {/* Bottom stats: LENGTH & KILLS — kept clear of the minimap on phones */}
           <div className="pointer-events-none absolute bottom-3 right-2 flex gap-2 sm:bottom-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:gap-3">
-            <div className="flex items-center gap-2 rounded-2xl bg-[#0d3b1c]/90 px-3 py-2 shadow-lg ring-2 ring-black/30 backdrop-blur sm:gap-3 sm:px-5 sm:py-3">
+            <div className="flex items-center gap-2 rounded-2xl bg-[#0d3b1c]/90 px-3 py-2 shadow-lg ring-2 ring-black/30 sm:gap-3 sm:px-5 sm:py-3">
               <span className="text-lg sm:text-2xl">📏</span>
               <div>
                 <div className="text-base font-black leading-none sm:text-xl">{score}</div>
                 <div className="text-[9px] tracking-widest text-white/70 sm:text-[10px]">LENGTH</div>
               </div>
             </div>
-            <div className="flex items-center gap-2 rounded-2xl bg-[#0d3b1c]/90 px-3 py-2 shadow-lg ring-2 ring-black/30 backdrop-blur sm:gap-3 sm:px-5 sm:py-3">
+            <div className="flex items-center gap-2 rounded-2xl bg-[#0d3b1c]/90 px-3 py-2 shadow-lg ring-2 ring-black/30 sm:gap-3 sm:px-5 sm:py-3">
               <span className="text-lg sm:text-2xl">💀</span>
               <div>
                 <div className="text-base font-black leading-none sm:text-xl">{defeats}</div>
@@ -1748,7 +1803,6 @@ function Game() {
 
           {/* touch surface: first finger steers (joystick), any extra finger = boost */}
           <div
-            ref={joyRef}
             onTouchStart={handleJoyStart}
             onTouchMove={handleJoyMove}
             onTouchEnd={handleJoyEnd}
@@ -1756,21 +1810,11 @@ function Game() {
             className="absolute inset-0 z-10"
             style={{ touchAction: "none" }}
           />
-          {joy && (
-            <>
-              <div
-                className="pointer-events-none absolute rounded-full border-2 border-white/40 bg-white/10"
-                style={{ left: joy.base.x - 60, top: joy.base.y - 60, width: 120, height: 120 }}
-              />
-              <div
-                className="pointer-events-none absolute rounded-full bg-yellow-300/80"
-                style={{ left: joy.knob.x - 25, top: joy.knob.y - 25, width: 50, height: 50 }}
-              />
-              <div className="pointer-events-none absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-[10px] font-bold text-white/80">
-                tap with a 2nd finger to BOOST
-              </div>
-            </>
-          )}
+          <div ref={stickBaseRef} className="pointer-events-none absolute left-0 top-0 z-20 -ml-[60px] -mt-[60px] h-[120px] w-[120px] rounded-full border-2 border-white/40 bg-white/10" style={{ display: "none" }} />
+          <div ref={stickKnobRef} className="pointer-events-none absolute left-0 top-0 z-20 -ml-[25px] -mt-[25px] h-[50px] w-[50px] rounded-full bg-yellow-300/80" style={{ display: "none" }} />
+          <div ref={stickHintRef} className="pointer-events-none absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-[10px] font-bold text-white/80" style={{ display: "none" }}>
+            tap with a 2nd finger to BOOST
+          </div>
 
         </>
       )}
@@ -1934,7 +1978,11 @@ function Game() {
                       onClick={() =>
                         tryUnlock("skin", s.id, idx, SKINS.length, () => {
                           setSkinId(s.id);
-                          try { localStorage.setItem("slitherSkin", s.id); } catch { /* ignore */ }
+                          setThemeId("skin"); // an equipped theme would hide the skin's colours
+                          try {
+                            localStorage.setItem("slitherSkin", s.id);
+                            localStorage.setItem("slitherTheme", "skin");
+                          } catch { /* ignore */ }
                         })
                       }
                       className="cosmetic-skin-item" aria-pressed={selected}
@@ -2343,7 +2391,11 @@ function Game() {
           effectId={effectId}
           soundVol={soundVol}
           musicVol={musicVol}
-          onExit={() => setShowCustom(false)}
+          inviteCode={inviteCode}
+          onExit={() => {
+            setInviteCode("");
+            setShowCustom(false);
+          }}
         />
       )}
 

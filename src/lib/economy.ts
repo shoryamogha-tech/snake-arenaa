@@ -27,6 +27,35 @@ export function addCoins(delta: number) {
   writeCoins(readCoins() + delta);
 }
 
+/*
+ * Coin changes the ranked server does not know about yet (purchases, Custom Match
+ * earnings, unsaved results). The shown balance is server coins + this amount, so
+ * loading the server profile can no longer undo them.
+ */
+export const PENDING_KEY = "slitherCoinsPending";
+
+export function readPending(): number {
+  if (typeof window === "undefined") return 0;
+  const value = Number(localStorage.getItem(PENDING_KEY) || 0);
+  return Number.isFinite(value) ? Math.round(value) : 0;
+}
+
+export function addPending(delta: number) {
+  if (typeof window === "undefined" || !delta) return;
+  localStorage.setItem(PENDING_KEY, String(readPending() + Math.round(delta)));
+}
+
+/** Change the wallet for something the ranked result submission does not cover. */
+export function adjustCoins(delta: number) {
+  addPending(delta);
+  addCoins(delta);
+}
+
+/** Apply a server balance without losing changes that are still waiting to sync. */
+export function writeServerCoins(serverCoins: number) {
+  writeCoins(serverCoins + readPending());
+}
+
 export function readOwned(): string[] {
   if (typeof window === "undefined") return [];
   try {

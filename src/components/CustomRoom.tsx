@@ -8,7 +8,6 @@ import {
   joinCustomRoom,
   startCustomMatch,
   rematchCustomRoom,
-  endCustomMatch,
   leaveCustomRoom,
   getCustomRoomState,
   updateCustomRoomPlayerStats,
@@ -16,7 +15,7 @@ import {
 } from "@/lib/customRoom.functions";
 import { playSfx, duckFor } from "@/lib/sfx";
 import { showRewardedAd, isTestAdMode, canShowRewardedAd, preloadRewardedAd } from "@/lib/adBridge";
-import { addCoins, COINS_PER_KILL, remainingScorePayout } from "@/lib/economy";
+import { adjustCoins, COINS_PER_KILL, remainingScorePayout } from "@/lib/economy";
 import { Button } from "@/components/ui/button";
 import { drawSkinSegment } from "@/lib/game/skinTexture";
 import { drawAvatarCharm } from "@/lib/game/avatarCharm";
@@ -24,17 +23,19 @@ import { createRandomFoodSpawner, drawArenaFood, foodMouthPosition, MAGNET_DURAT
 import { advanceFixedSteps, SIMULATION_STEP_MS } from "@/lib/game/fixedStep";
 import { botTraits, largerArenaSize, type BotTraits } from "@/lib/game/arenaRules";
 import { scoreFromLength } from "@/lib/game/matchScore";
+import { createTouchStick } from "@/lib/game/touchStick";
+import { createRenderQuality } from "@/lib/game/renderQuality";
 
 // particle palettes mirroring the main game's EFFECTS list
 const EFFECT_COLORS: Record<string, string[]> = {
-  inferno: ["#f97316", "#ef4444", "#fbbf24"],
+  fire: ["#f97316", "#ef4444", "#fbbf24"],
   electric: ["#22d3ee", "#a5f3fc", "#3b82f6"],
   rainbow: ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7"],
-  frostbite: ["#e0f2fe", "#7dd3fc", "#ffffff"],
+  frost: ["#e0f2fe", "#7dd3fc", "#ffffff"],
   bloodmoon: ["#991b1b", "#ef4444", "#450a0a"],
   toxic: ["#84cc16", "#22c55e", "#bef264"],
-  galaxy: ["#a855f7", "#6366f1", "#f0abfc"],
-  gold: ["#fbbf24", "#fde68a", "#f59e0b"],
+  cosmic: ["#a855f7", "#6366f1", "#f0abfc"],
+  sparkle: ["#fbbf24", "#fde68a", "#f59e0b"],
   shadow: ["#111827", "#4b5563", "#9ca3af"],
 };
 
@@ -152,6 +153,8 @@ function fmtClock(ms: number) {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
+const LAST_ROOM_KEY = "snakearena-last-room";
+
 export default function CustomRoom({
   nickname,
   color,
@@ -160,6 +163,7 @@ export default function CustomRoom({
   effectId = "none",
   soundVol = 0.7,
   musicVol = 0.4,
+  inviteCode = "",
   onExit,
 }: {
   nickname: string;
@@ -169,6 +173,7 @@ export default function CustomRoom({
   effectId?: string;
   soundVol?: number;
   musicVol?: number;
+  inviteCode?: string;
   onExit: () => void;
 }) {
 
@@ -183,12 +188,25 @@ export default function CustomRoom({
   }, [playerId]);
   const name = (nickname || "Player").slice(0, 16);
 
-  const [view, setView] = useState<"menu" | "create" | "join" | "lobby" | "playing" | "results">("menu");
+  const [view, setView] = useState<"menu" | "create" | "join" | "lobby" | "playing" | "results">(inviteCode ? "join" : "menu");
   const [room, setRoom] = useState<Room | null>(null);
   const [players, setPlayers] = useState<RoomPlayer[]>([]);
   const [events, setEvents] = useState<RoomEvent[]>([]);
   const [duration, setDuration] = useState<180 | 300 | 600>(300);
-  const [codeInput, setCodeInput] = useState("");
+  const [codeInput, setCodeInput] = useState(inviteCode);
+  const [reconnecting, setReconnecting] = useState(false);
+  const [lastRoom, setLastRoom] = useState(() =>
+    typeof window === "undefined" ? "" : localStorage.getItem(LAST_ROOM_KEY) ?? "",
+  );
+  const rememberRoom = useCallback((code: string) => {
+    if (code) localStorage.setItem(LAST_ROOM_KEY, code);
+    else localStorage.removeItem(LAST_ROOM_KEY);
+    setLastRoom(code);
+  }, []);
+  // Difference between the server clock and this device's clock.
+  const clockOffsetRef = useRef(0);
+  const serverTime = () => Date.now() + clockOffsetRef.current;
+  const pollingRef = useRef(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -220,7 +238,7 @@ export default function CustomRoom({
   const settleScoreCoins = useCallback(() => {
     const delta = remainingScorePayout(scoreRef.current, paidScoreCoinsRef.current);
     if (delta > 0) {
-      addCoins(delta);
+      adjustCoins(delta);
       paidScoreCoinsRef.current += delta;
       setEarnedScoreCoins(paidScoreCoinsRef.current);
     }
@@ -236,7 +254,7 @@ export default function CustomRoom({
     food: Food[];
     magnets: Vec[];
     cam: Vec;
-    mouse: Vec;
+    mouse: Vec | null;
     steer: Vec | null;
     boost: boolean;
   } | null>(null);
@@ -270,21 +288,36 @@ export default function CustomRoom({
 
   // ---------- room realtime ----------
   const refreshRoom = useCallback(async (roomId: string) => {
-    if (!accessToken) return;
-    const state = await fetchRoomState({ data: { roomId, playerId, accessToken } }).catch(() => null);
-    if (!state?.ok) {
+    if (!accessToken || pollingRef.current) return; // one at a time, so replies stay in order
+    pollingRef.current = true;
+    const sentAt = Date.now();
+    // A request that never answers must not stop all later polls.
+    const state = await Promise.race([
+      fetchRoomState({ data: { roomId, playerId, accessToken } }).catch(() => null),
+      new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 8000)),
+    ]);
+    pollingRef.current = false;
+    if (roomRef.current?.id !== roomId) return; // left while waiting
+    if (!state) {
+      setReconnecting(true); // keep the seat and try again on the next poll
+      return;
+    }
+    setReconnecting(false);
+    if (!state.ok) {
       settleScoreCoins();
       setRoom(null);
       setPlayers([]);
       setAccessToken("");
-      setError(state?.error ?? "Could not refresh this room.");
+      if (state.error.startsWith("The host closed")) rememberRoom("");
+      setError(state.error);
       setView("menu");
       return;
     }
+    clockOffsetRef.current = state.serverNow - (sentAt + Date.now()) / 2;
     setRoom(state.room as Room);
     setPlayers(state.players as RoomPlayer[]);
     setEvents(state.events as RoomEvent[]);
-  }, [accessToken, fetchRoomState, playerId, settleScoreCoins]);
+  }, [accessToken, fetchRoomState, playerId, settleScoreCoins, rememberRoom]);
 
   useEffect(() => {
     if (!room?.id) return;
@@ -335,31 +368,29 @@ export default function CustomRoom({
     }
     if (room.status === "ended" && view !== "results") {
       settleScoreCoins();
-      setView("results");
-    }
-  }, [room, view, settleScoreCoins]);
-
-  // authoritative match end: any client asks the server, server checks its own clock
-  useEffect(() => {
-    if (!room?.ends_at || room.status === "ended") return;
-    const left = Date.parse(room.ends_at) - Date.now();
-    const t = setTimeout(() => {
-      endCustomMatch({ data: { roomId: room.id } }).catch(() => undefined);
-    }, Math.max(200, left + 300));
-    return () => clearTimeout(t);
-  }, [room?.ends_at, room?.status, room?.id]);
-
-  // push live score/kills to the shared scoreboard
-  useEffect(() => {
-    if (view !== "playing" || !room) return;
-    const t = setInterval(() => {
+      // Send the final score; the last timed update may be two seconds old.
       void updatePlayerStats({ data: {
         roomId: room.id, playerId, accessToken, score: scoreRef.current,
+        kills: killsRef.current, alive: !deadRef.current,
+      } }).catch(() => undefined);
+      setView("results");
+    }
+  }, [room, view, settleScoreCoins, updatePlayerStats, playerId, accessToken]);
+
+  // push live score/kills to the shared scoreboard
+  // Depend on the id only: the room object is replaced on every poll, which kept
+  // restarting this timer before it could ever fire.
+  const liveRoomId = room?.id;
+  useEffect(() => {
+    if (view !== "playing" || !liveRoomId) return;
+    const t = setInterval(() => {
+      void updatePlayerStats({ data: {
+        roomId: liveRoomId, playerId, accessToken, score: scoreRef.current,
         kills: killsRef.current, alive: !deadRef.current,
       } });
     }, 2000);
     return () => clearInterval(t);
-  }, [view, room, playerId, accessToken, updatePlayerStats]);
+  }, [view, liveRoomId, playerId, accessToken, updatePlayerStats]);
 
   const logEvent = useCallback(
     (kind: string, message: string) => {
@@ -383,6 +414,7 @@ export default function CustomRoom({
         setAccessToken(res.accessToken);
         localStorage.setItem(`snakearena-room-access-${playerId}`, res.accessToken);
         localStorage.setItem(`snakearena-room-access-${res.room.code}`, res.accessToken);
+        rememberRoom(res.room.code);
         setRoom(res.room as Room);
         setView("lobby");
       }
@@ -412,6 +444,7 @@ export default function CustomRoom({
         setAccessToken(res.accessToken);
         localStorage.setItem(`snakearena-room-access-${playerId}`, res.accessToken);
         localStorage.setItem(`snakearena-room-access-${res.room.code}`, res.accessToken);
+        rememberRoom(res.room.code);
         setRoom(res.room as Room);
         setView("lobby");
       }
@@ -425,7 +458,9 @@ export default function CustomRoom({
     if (!room || !accessToken) return;
     setBusy(true);
     const res = await startCustomMatch({ data: { playerId, roomId: room.id, accessToken } }).catch(() => null);
-    if (res && !res.ok) setError(res.error);
+    if (!res) setError("Network error. Try starting again.");
+    else if (!res.ok) setError(res.error);
+    else setError("");
     setBusy(false);
   };
 
@@ -445,6 +480,7 @@ export default function CustomRoom({
     if (r) {
       localStorage.removeItem(`snakearena-room-access-${playerId}`);
       localStorage.removeItem(`snakearena-room-access-${r.code}`);
+      rememberRoom("");
     }
     setAccessToken("");
     setRoom(null);
@@ -453,11 +489,11 @@ export default function CustomRoom({
     onExit();
   };
 
-  // host closing the tab kills the room
+  // closing the tab frees the seat (and ends the room if this is the host)
   useEffect(() => {
     const onUnload = () => {
       const r = roomRef.current;
-      if (r && r.host_id === playerId) {
+      if (r && accessToken) {
         navigator.sendBeacon?.("/api/public/close-room", JSON.stringify({ roomId: r.id, playerId, accessToken }));
       }
     };
@@ -466,9 +502,9 @@ export default function CustomRoom({
   }, [playerId, accessToken]);
 
   const isHost = room?.host_id === playerId;
-  const countdownLeft = room?.started_at ? Date.parse(room.started_at) - now : 0;
+  const countdownLeft = room?.started_at ? Date.parse(room.started_at) - (now + clockOffsetRef.current) : 0;
   const inCountdown = view === "playing" && countdownLeft > 0;
-  const timeLeft = room?.ends_at ? Date.parse(room.ends_at) - now : 0;
+  const timeLeft = room?.ends_at ? Math.max(0, Date.parse(room.ends_at) - (now + clockOffsetRef.current)) : 0;
 
   // ---------- game loop ----------
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -480,11 +516,12 @@ export default function CustomRoom({
     if (!ctx) return;
     let raf = 0;
     let viewWidth = 0;
+    const quality = createRenderQuality();
     let viewHeight = 0;
     const resize = () => {
       viewWidth = window.innerWidth * GAME_VIEW_SCALE;
       viewHeight = window.innerHeight * GAME_VIEW_SCALE;
-      const renderScale = Math.min(window.devicePixelRatio || 1, 1.25);
+      const renderScale = Math.min(window.devicePixelRatio || 1, quality.scale);
       canvas.width = Math.round(window.innerWidth * renderScale);
       canvas.height = Math.round(window.innerHeight * renderScale);
       ctx.setTransform(renderScale / GAME_VIEW_SCALE, 0, 0, renderScale / GAME_VIEW_SCALE, 0, 0);
@@ -506,13 +543,10 @@ export default function CustomRoom({
     const food: Food[] = Array.from({ length: 900 }, () => makeFood());
     const magnets = Array.from({ length: 8 }, () => randInArena(110));
     setMagnetSeconds(0);
-    stateRef.current = { player, bots, food, magnets, cam: { x: player.x, y: player.y }, mouse: { x: 0, y: 0 }, steer: null, boost: false };
+    stateRef.current = { player, bots, food, magnets, cam: { x: player.x, y: player.y }, mouse: null, steer: null, boost: false };
     deadRef.current = false;
     const releaseControls = () => {
-      const state = stateRef.current;
-      if (state) { state.boost = false; state.steer = null; }
-      touchIdRef.current = null;
-      setJoy(null);
+      stickRef.current?.reset();
     };
     const resetTiming = () => {
       releaseControls();
@@ -520,22 +554,32 @@ export default function CustomRoom({
       accumulator = 0;
     };
 
-    const onMove = (e: MouseEvent) => {
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
       const st = stateRef.current;
       if (st) st.mouse = { x: e.clientX * GAME_VIEW_SCALE, y: e.clientY * GAME_VIEW_SCALE };
     };
-    const onDown = (e: MouseEvent) => {
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
       if (e.target instanceof Element && e.target.closest("button,input,select,textarea,[role='button']")) return;
       const st = stateRef.current;
       if (st) st.boost = true;
     };
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
       const st = stateRef.current;
-      if (st) st.boost = false;
+      if (e.pointerType === "mouse" && st) st.boost = false;
     };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mousedown", onDown);
-    window.addEventListener("mouseup", onUp);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || (e.target instanceof Element && e.target.closest("button,input,select,textarea"))) return;
+      e.preventDefault();
+      const st = stateRef.current;
+      if (st) st.boost = e.type === "keydown";
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointerup", onUp);
     window.addEventListener("blur", releaseControls);
     document.addEventListener("visibilitychange", resetTiming);
 
@@ -567,7 +611,7 @@ export default function CustomRoom({
       const st = stateRef.current;
       if (!st) return;
       const r = roomRef.current;
-      const waiting = r?.started_at ? Date.parse(r.started_at) - Date.now() > 0 : false;
+      const waiting = r?.started_at ? Date.parse(r.started_at) - serverTime() > 0 : false;
 
       for (let simulationStep = 0; simulationStep < timing.steps && !waiting && !deadRef.current; simulationStep++) {
         killerRef.current = "the arena wall";
@@ -575,7 +619,7 @@ export default function CustomRoom({
         const p = st.player;
         let target = p.angle;
         if (st.steer) target = Math.atan2(st.steer.y, st.steer.x);
-        else target = Math.atan2(st.mouse.y - viewHeight / 2, st.mouse.x - viewWidth / 2);
+        else if (st.mouse) target = Math.atan2(st.mouse.y - viewHeight / 2, st.mouse.x - viewWidth / 2);
         stepSnake(p, target, st.boost);
 
         // ---- bots ----
@@ -653,7 +697,7 @@ export default function CustomRoom({
               b.alive = false;
               killsRef.current += 1;
               setKills(killsRef.current);
-              addCoins(COINS_PER_KILL);
+              adjustCoins(COINS_PER_KILL);
               sfx("kill");
               logEvent("kill", `${name} eliminated ${b.name}`);
               break;
@@ -710,8 +754,17 @@ export default function CustomRoom({
         }
       }
 
+      if (quality.sample(elapsed)) resize();
+      // Draw between the last two physics steps so motion stays even on any screen.
+      const alpha = waiting || deadRef.current ? 1 : accumulator / SIMULATION_STEP_MS;
       // ---- camera ----
-      const p = st.player;
+      const own = st.player.segments;
+      const p = {
+        x: own[0]!.x * alpha + (own[1] ?? own[0])!.x * (1 - alpha),
+        y: own[0]!.y * alpha + (own[1] ?? own[0])!.y * (1 - alpha),
+        angle: st.player.angle,
+        alive: st.player.alive,
+      };
       const cameraBlend = 1 - Math.exp(-(elapsed / 1000) * 7.68);
       st.cam.x += (p.x - st.cam.x) * cameraBlend;
       st.cam.y += (p.y - st.cam.y) * cameraBlend;
@@ -795,12 +848,17 @@ export default function CustomRoom({
         col: string,
         label: string,
         width: number,
-        opts?: { glow?: string; face?: string },
+        opts?: { glow?: string; face?: string; blend?: number },
       ) => {
         ctx.shadowBlur = 0;
+        // Local snakes blend between physics steps; remote ones have no blend value.
+        const blend = opts?.blend ?? 1;
+        const lagX = segs.length > 1 ? (segs[1]!.x - segs[0]!.x) * (1 - blend) : 0;
+        const lagY = segs.length > 1 ? (segs[1]!.y - segs[0]!.y) * (1 - blend) : 0;
         for (let i = segs.length - 1; i >= 0; i--) {
-          const sx = segs[i].x + ox;
-          const sy = segs[i].y + oy;
+          const to = segs[i]!, from = segs[i + 1] ?? to;
+          const sx = from.x + (to.x - from.x) * blend + ox;
+          const sy = from.y + (to.y - from.y) * blend + oy;
           if (sx < -40 || sy < -40 || sx > w + 40 || sy > h + 40) continue;
           drawSkinSegment(ctx, sx, sy, width, col, opts?.glow ?? col, i);
         }
@@ -809,23 +867,23 @@ export default function CustomRoom({
           if (opts?.face) {
             const next = segs[1];
             const angle = next ? Math.atan2(segs[0].y - next.y, segs[0].x - next.x) : st.player.angle;
-            drawAvatarCharm(ctx, "private-player", opts.face, segs[0].x + ox, segs[0].y + oy, width, angle, ts, opts.glow ?? col);
+            drawAvatarCharm(ctx, "private-player", opts.face, segs[0].x + lagX + ox, segs[0].y + lagY + oy, width, angle, ts, opts.glow ?? col);
           }
           ctx.fillStyle = "rgba(255,255,255,0.95)";
           ctx.font = "bold 13px system-ui";
           ctx.textAlign = "center";
-          ctx.fillText(label, segs[0].x + ox, segs[0].y + oy + (opts?.face ? 28 : -22));
+          ctx.fillText(label, segs[0].x + lagX + ox, segs[0].y + lagY + oy + (opts?.face ? 28 : -22));
         }
       };
 
-      for (const b of st.bots) drawSegs(b.segments, b.color, b.name, 8);
+      for (const b of st.bots) drawSegs(b.segments, b.color, b.name, 8, { blend: alpha });
       const nowMs2 = Date.now();
       for (const [, rp] of remotesRef.current) {
         if (nowMs2 - rp.t > 4000) continue;
         drawSegs(rp.segs, rp.color, rp.name, 9);
       }
       if (!deadRef.current)
-        drawSegs(st.player.segments, st.player.color, name, 9, { glow, face: avatar });
+        drawSegs(st.player.segments, st.player.color, name, 9, { glow, face: avatar, blend: alpha });
       ctx.restore();
 
 
@@ -842,9 +900,11 @@ export default function CustomRoom({
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointerup", onUp);
       window.removeEventListener("blur", releaseControls);
       document.removeEventListener("visibilitychange", resetTiming);
     };
@@ -901,7 +961,7 @@ export default function CustomRoom({
     if (controller.signal.aborted) return;
     setAdRunning(false);
     const current = roomRef.current;
-    if (!current || current.id !== match.id || current.started_at !== match.started_at || current.status !== "active" || (current.ends_at && Date.parse(current.ends_at) <= Date.now()) || !deadRef.current) return;
+    if (!current || current.id !== match.id || current.started_at !== match.started_at || current.status !== "active" || (current.ends_at && Date.parse(current.ends_at) <= serverTime()) || !deadRef.current) return;
     if (result.rewarded) {
       setRespawnUsed(true);
       setAdNote("");
@@ -931,37 +991,16 @@ export default function CustomRoom({
   };
 
   // touch steering
-  const [joy, setJoy] = useState<{ base: Vec; knob: Vec } | null>(null);
-  const touchIdRef = useRef<number | null>(null);
-  const onTouchStart = (e: React.TouchEvent) => {
-    for (const t of Array.from(e.changedTouches)) {
-      if (touchIdRef.current == null) {
-        touchIdRef.current = t.identifier;
-        setJoy({ base: { x: t.clientX, y: t.clientY }, knob: { x: t.clientX, y: t.clientY } });
-      } else if (stateRef.current) stateRef.current.boost = true;
-    }
-  };
-  const onTouchMove = (e: React.TouchEvent) => {
-    if (touchIdRef.current == null || !joy) return;
-    const t = Array.from(e.changedTouches).find((tt) => tt.identifier === touchIdRef.current);
-    if (!t) return;
-    const dx = t.clientX - joy.base.x;
-    const dy = t.clientY - joy.base.y;
-    const d = Math.hypot(dx, dy) || 1;
-    const m = Math.min(d, 60);
-    setJoy({ base: joy.base, knob: { x: joy.base.x + (dx / d) * m, y: joy.base.y + (dy / d) * m } });
-    if (stateRef.current) stateRef.current.steer = { x: dx, y: dy };
-  };
-  const onTouchEnd = (e: React.TouchEvent) => {
-    for (const t of Array.from(e.changedTouches)) {
-      if (t.identifier === touchIdRef.current) {
-        touchIdRef.current = null;
-        setJoy(null);
-        if (stateRef.current) stateRef.current.steer = null;
-      }
-    }
-    if (e.touches.length < 2 && stateRef.current) stateRef.current.boost = false;
-  };
+  const stickBaseRef = useRef<HTMLDivElement>(null);
+  const stickKnobRef = useRef<HTMLDivElement>(null);
+  const stickRef = useRef<ReturnType<typeof createTouchStick> | null>(null);
+  stickRef.current ??= createTouchStick(
+    () => stateRef.current,
+    () => ({ base: stickBaseRef.current, knob: stickKnobRef.current }),
+  );
+  const onTouchStart = (e: React.TouchEvent) => stickRef.current?.start(Array.from(e.changedTouches));
+  const onTouchMove = (e: React.TouchEvent) => stickRef.current?.move(Array.from(e.changedTouches));
+  const onTouchEnd = (e: React.TouchEvent) => stickRef.current?.end(Array.from(e.changedTouches));
 
   const ranked = [...players].sort((a, b) => b.score - a.score || b.kills - a.kills);
   const shell = "absolute inset-0 z-50 overflow-y-auto";
@@ -982,11 +1021,11 @@ export default function CustomRoom({
 
         {/* live event feed — top-left, under the settings button */}
         <div className="pointer-events-none absolute left-2 top-12 z-20 w-40 space-y-1 sm:left-3 sm:top-14 sm:w-52">
-          <div className="rounded-lg bg-black/40 px-2 py-1 text-[9px] font-black tracking-widest text-white/80 backdrop-blur sm:text-[10px]">
+          <div className="rounded-lg bg-black/40 px-2 py-1 text-[9px] font-black tracking-widest text-white/80 sm:text-[10px]">
             📡 LIVE FEED {connected ? "●" : "○"}
           </div>
           {events.slice(0, 5).map((ev) => (
-            <div key={ev.id} className="truncate rounded-lg bg-black/30 px-2 py-1 text-[9px] text-white/90 backdrop-blur sm:text-[10px]">
+            <div key={ev.id} className="truncate rounded-lg bg-black/30 px-2 py-1 text-[9px] text-white/90 sm:text-[10px]">
               {ev.kind === "kill" ? "💀" : ev.kind === "respawn" ? "✨" : "👋"} {ev.message}
             </div>
           ))}
@@ -1039,8 +1078,13 @@ export default function CustomRoom({
         )}
 
 
+        {reconnecting && (
+          <div className="pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 rounded-full bg-red-600/90 px-3 py-1 text-[10px] font-black text-white">
+            RECONNECTING…
+          </div>
+        )}
         {/* scoreboard — top-right */}
-        <div className="pointer-events-none absolute right-2 top-2 z-20 max-w-[52vw] rounded-xl bg-black/35 px-2 py-1.5 text-[9px] ring-1 ring-white/10 backdrop-blur-md sm:right-3 sm:top-3 sm:max-w-none sm:px-3 sm:py-2 sm:text-[11px]">
+        <div className="pointer-events-none absolute right-2 top-2 z-20 max-w-[52vw] rounded-xl bg-black/35 px-2 py-1.5 text-[9px] ring-1 ring-white/10 sm:right-3 sm:top-3 sm:max-w-none sm:px-3 sm:py-2 sm:text-[11px]">
           <div className="mb-1 flex items-center justify-between gap-2 text-[8px] font-black tracking-widest text-white/70 sm:gap-4 sm:text-[9px]">
             <span>ROOM {room?.code}</span>
             <span className="text-yellow-300">{fmtClock(timeLeft)}</span>
@@ -1058,29 +1102,19 @@ export default function CustomRoom({
         </div>
 
         <div className="pointer-events-none absolute bottom-3 right-2 z-20 flex gap-2 sm:bottom-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:gap-3">
-          <div className="rounded-2xl bg-black/50 px-3 py-2 text-center backdrop-blur sm:px-5">
+          <div className="rounded-2xl bg-black/50 px-3 py-2 text-center sm:px-5">
             <div className="text-base font-black leading-none text-white sm:text-xl">{score}</div>
             <div className="text-[9px] tracking-widest text-white/70 sm:text-[10px]">SCORE</div>
           </div>
-          <div className="rounded-2xl bg-black/50 px-3 py-2 text-center backdrop-blur sm:px-5">
+          <div className="rounded-2xl bg-black/50 px-3 py-2 text-center sm:px-5">
             <div className="text-base font-black leading-none text-red-300 sm:text-xl">{kills}</div>
             <div className="text-[9px] tracking-widest text-white/70 sm:text-[10px]">KILLS</div>
           </div>
         </div>
 
 
-        {joy && (
-          <>
-            <div
-              className="pointer-events-none absolute z-20 rounded-full border-2 border-white/40 bg-white/10"
-              style={{ left: joy.base.x - 60, top: joy.base.y - 60, width: 120, height: 120 }}
-            />
-            <div
-              className="pointer-events-none absolute z-20 rounded-full bg-yellow-300/80"
-              style={{ left: joy.knob.x - 25, top: joy.knob.y - 25, width: 50, height: 50 }}
-            />
-          </>
-        )}
+          <div ref={stickBaseRef} className="pointer-events-none absolute left-0 top-0 z-20 -ml-[60px] -mt-[60px] h-[120px] w-[120px] rounded-full border-2 border-white/40 bg-white/10" style={{ display: "none" }} />
+          <div ref={stickKnobRef} className="pointer-events-none absolute left-0 top-0 z-20 -ml-[25px] -mt-[25px] h-[50px] w-[50px] rounded-full bg-yellow-300/80" style={{ display: "none" }} />
 
         {inCountdown && (
           <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/70 backdrop-blur">
@@ -1196,6 +1230,18 @@ export default function CustomRoom({
         </div>
       )}
 
+      {view === "menu" && lastRoom && (
+        <button
+          onClick={() => {
+            setCodeInput(lastRoom);
+            setError("");
+            setView("join");
+          }}
+          className="mt-4 rounded-full bg-white/15 px-5 py-2 text-xs font-black text-white ring-1 ring-white/25"
+        >
+          ↩ REJOIN ROOM {lastRoom}
+        </button>
+      )}
       {view === "menu" && (
         <div className="mt-10 flex w-full max-w-xs flex-col gap-4">
           <button
@@ -1292,7 +1338,8 @@ export default function CustomRoom({
               </button>
               <button
                 onClick={async () => {
-                  const text = `Join my snake.io custom match! Room code: ${room.code}`;
+                  const link = `${window.location.origin}/?room=${room.code}`;
+                  const text = `Join my snake.io custom match! Room code: ${room.code}\n${link}`;
                   if (navigator.share) {
                     try {
                       await navigator.share({ text });
@@ -1315,13 +1362,13 @@ export default function CustomRoom({
               </button>
             </div>
             <div className="mt-3 text-xs font-bold text-white/70">
-              ⏱ {room.duration_seconds / 60} minute match • {connected ? "connected" : "connecting…"}
+              ⏱ {room.duration_seconds / 60} minute match • {reconnecting ? "reconnecting…" : connected ? "connected" : "connecting…"}
             </div>
           </div>
 
           <div className="mt-4 rounded-3xl bg-black/35 p-4 ring-2 ring-white/15">
             <div className="mb-2 text-[10px] font-black tracking-widest text-white/60">
-              PLAYERS ({players.length})
+              PLAYERS ({players.length}/12)
             </div>
             <div className="space-y-1">
               {players.map((p) => (
