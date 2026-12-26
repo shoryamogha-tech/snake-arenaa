@@ -1,4 +1,5 @@
 import { drawAvatarCharm } from "./avatarCharm";
+import { evenPoints } from "./bodyShape";
 import { drawSkinSegment } from "./skinTexture";
 
 /** Everything needed to draw one snake. Points are in screen space, head first. */
@@ -40,10 +41,31 @@ export function drawSnakeModel(
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
-  for (let i = s.points.length - 1; i >= 0; i--) {
-    const p = s.points[i]!;
+  const body = evenPoints(s.points, r * 0.55);
+  if (s.boosting && body.length > 4) {
+    // Short fading streaks behind the tail.
+    const end = body[body.length - 1]!, before = body[body.length - 4]!;
+    const length = Math.hypot(end.x - before.x, end.y - before.y) || 1;
+    const dx = (end.x - before.x) / length, dy = (end.y - before.y) / length;
+    ctx.strokeStyle = s.glow;
+    ctx.lineCap = "round";
+    for (let k = -1; k <= 1; k++) {
+      const x = end.x - dy * k * r * 0.6, y = end.y + dx * k * r * 0.6;
+      ctx.globalAlpha = k ? 0.3 : 0.55;
+      ctx.lineWidth = k ? 2 : 4;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + dx * r * (k ? 1.6 : 2.6), y + dy * r * (k ? 1.6 : 2.6));
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  for (let i = body.length - 1; i >= 0; i--) {
+    const p = body[i]!;
     if (p.x < -r || p.y < -r || p.x > width + r || p.y > height + r) continue;
-    drawSkinSegment(ctx, p.x, p.y, r * (0.85 + (1 - i / s.points.length) * 0.15), s.color, s.glow, i);
+    // The last third narrows to a rounded tail.
+    const taper = Math.min(1, 0.6 + ((body.length - i) / body.length) * 1.2);
+    drawSkinSegment(ctx, p.x, p.y, r * taper, s.color, s.glow, i);
   }
   if (head.x < -160 || head.y < -160 || head.x > width + 160 || head.y > height + 160) return;
   if (s.name) {
@@ -71,14 +93,16 @@ export function drawSnakeModel(
   for (const side of [1, -1]) {
     const x = head.x - sin * r * 0.5 * side + cos * r * 0.4;
     const y = head.y + cos * r * 0.5 * side + sin * r * 0.4;
-    ctx.fillStyle = "#fff";
-    ctx.beginPath();
-    ctx.arc(x, y, r * 0.35, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#000";
-    ctx.beginPath();
-    ctx.arc(x + cos * 1.5, y + sin * 1.5, r * 0.18, 0, Math.PI * 2);
-    ctx.fill();
+    for (const [dx, dy, size, color] of [
+      [0, 0, 0.44, "rgba(0,0,0,0.35)"], [0, 0, 0.39, "#fff"],
+      [cos * r * 0.12, sin * r * 0.12, 0.22, "#111827"],
+      [cos * r * 0.12 - r * 0.07, sin * r * 0.12 - r * 0.08, 0.08, "#fff"],
+    ] as const) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x + dx, y + dy, r * size, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   drawAvatarCharm(ctx, s.id, s.avatar ?? "", head.x, head.y, r, s.angle, time, s.glow);
 }

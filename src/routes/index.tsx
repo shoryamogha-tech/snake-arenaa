@@ -4,6 +4,7 @@ import { CosmeticPreview } from "@/components/CosmeticPreview";
 import { Button } from "@/components/ui/button";
 import { liveServerUrl, shouldStartPractice } from "@/lib/game/liveConnection";
 import { drawSnakeModel } from "@/lib/game/renderSnake";
+import { createArenaFx } from "@/lib/game/arenaFx";
 import { drawParticles, emitEffect as emitParticles, type Particle } from "@/lib/game/effects";
 import { drawAvatarCharm } from "@/lib/game/avatarCharm";
 import { SpatialGrid } from "@/lib/game/spatialGrid";
@@ -1043,7 +1044,10 @@ function Game() {
       }
     };
 
+    const fx = createArenaFx(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     const drawSnake = (s: Snake, cam: Vec, time: number) => {
+      const at = between(s.segments, 0);
+      fx.track(s.isPlayer ? "local-player" : s.name ?? "bot", at, s.length - START_LEN, s.alive, s.color, Boolean(s.isPlayer), time);
       if (!s.alive) return;
       const offX = viewWidth / 2 - cam.x;
       const offY = viewHeight / 2 - cam.y;
@@ -1219,6 +1223,7 @@ function Game() {
 
       for (const e of st.enemies) drawSnake(e, st.cam, t);
       drawSnake(st.player, st.cam, t);
+      fx.draw(ctx, (x, y) => ({ x: x + viewWidth / 2 - st.cam.x, y: y + viewHeight / 2 - st.cam.y }), t);
 
       // The minimap is costly to draw, so it is refreshed ten times a second.
       const mapScale = canvas.width / viewWidth;
