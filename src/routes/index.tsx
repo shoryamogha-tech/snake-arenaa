@@ -185,8 +185,8 @@ const AVATARS: { id: string; emoji: string; label: string }[] = [
   { id: "tiger", emoji: "🐯", label: "Tiger" },
   { id: "unicorn", emoji: "🦄", label: "Unicorn" },
   { id: "pumpkin", emoji: "🎃", label: "Pumpkin" },
-  { id: "goblin", emoji: "👺", label: "Goblin" },
-  { id: "imp", emoji: "😈", label: "Imp" },
+  { id: "goblin", emoji: "👾", label: "Goblin" },
+  { id: "imp", emoji: "👿", label: "Imp" },
   { id: "cyclops", emoji: "👁️", label: "Cyclops" },
   { id: "brain", emoji: "🧠", label: "Brain" },
   { id: "eyes", emoji: "👀", label: "Eyes" },
@@ -1869,7 +1869,7 @@ function Game() {
               </h2>
               <div className="cosmetic-charm-showcase">
                 <CosmeticPreview colors={resolveColors(themeId, skinId)} label="Equipped avatar" selected avatar={AVATARS.find((a) => a.id === avatarId)?.emoji || ""} />
-                <span>A tiny thread. A little personality. Moves with your snake.</span>
+                <span>Equipped: <strong>{AVATARS.find((a) => a.id === avatarId)?.label ?? "None"}</strong>. It floats above your snake in every mode.</span>
               </div>
               <div className="cosmetic-avatar-grid">
                 {AVATARS.map((a, idx) => {
@@ -1891,13 +1891,14 @@ function Game() {
                       aria-label={`${a.label}, ${selected ? "selected" : unlocked ? "equip" : `${cost} coins`}`}
                       title={a.label}
                     >
-                      <span className={unlocked ? "" : "opacity-40 grayscale"}>
+                      <span className={unlocked ? "cosmetic-avatar-icon" : "cosmetic-avatar-icon opacity-70"}>
                         {a.emoji || <span className="text-[10px] font-black text-white">NONE</span>}
                       </span>
                       <span className="cosmetic-avatar-name">{a.label}</span>
+                      {selected && <span className="cosmetic-avatar-badge">✓ EQUIPPED</span>}
                       {!unlocked && (
                         <span
-                          className="absolute bottom-0.5 rounded-full bg-black/70 px-1 text-[8px] font-black"
+                          className="rounded-full bg-black/70 px-1.5 text-[9px] font-black"
                           style={{ color: tier.color }}
                         >
                           {cost}🪙
@@ -2229,7 +2230,7 @@ function Game() {
           glow={resolveColors(themeId, skinId)[1]}
           avatar={AVATARS.find((a) => a.id === avatarId)?.emoji || ""}
           effectId={effectId}
-          flag={themeId === "skin" ? SKINS.find((s) => s.id === skinId)?.flag ?? "" : ""}
+          flag={SKINS.find((s) => s.id === skinId)?.flag ?? ""}
           soundVol={soundVol}
           musicVol={musicVol}
           inviteCode={inviteCode}
@@ -2246,6 +2247,7 @@ function Game() {
           profileKey={playerKeyRef.current}
           color={resolveColors(themeId, skinId)[0]}
           glow={resolveColors(themeId, skinId)[1]}
+          flag={SKINS.find((s) => s.id === skinId)?.flag ?? ""}
           avatar={AVATARS.find((a) => a.id === avatarId)?.emoji || ""}
           effectId={effectId}
           soundVol={soundVol}

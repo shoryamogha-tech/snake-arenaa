@@ -8,7 +8,7 @@ import { drawSnakeModel, snakeRadius } from "@/lib/game/renderSnake";
 import { drawParticles, emitEffect, type Particle } from "@/lib/game/effects";
 import { playSfx } from "@/lib/sfx";
 
-type Props = { nickname: string; profileKey: string; color: string; glow: string; avatar: string; effectId: string; soundVol: number; onExit: () => void; onPractice: () => void };
+type Props = { nickname: string; profileKey: string; color: string; glow: string; flag: string; avatar: string; effectId: string; soundVol: number; onExit: () => void; onPractice: () => void };
 type Predicted = { x: number; y: number; angle: number; generation: number };
 export default function LiveArena(props: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -48,7 +48,7 @@ export default function LiveArena(props: Props) {
     };
     const colors = { color: /^#[\da-f]{6}$/i.test(props.color) ? props.color : "#22c55e", glow: /^#[\da-f]{6}$/i.test(props.glow) ? props.glow : "#a3e635" };
     const client = new LiveConnection({ url, name: (props.nickname.trim() || "Player").slice(0, 16), profileKey: props.profileKey,
-      cosmetics: { ...colors, avatar: props.avatar.slice(0, 12), effect: props.effectId },
+      cosmetics: { ...colors, flag: props.flag, avatar: props.avatar.slice(0, 12), effect: props.effectId },
       onStatus: value => {
         if (!alive) return;
         statusRef.current = value; setStatus(value);
@@ -82,7 +82,7 @@ export default function LiveArena(props: Props) {
     });
     connection.current = client; client.connect();
     return () => { alive = false; clearFallbackTimer(); client.close(); connection.current = undefined; };
-  }, [url, props.profileKey, props.nickname, props.color, props.glow, props.avatar, props.effectId, props.soundVol]);
+  }, [url, props.profileKey, props.nickname, props.color, props.glow, props.flag, props.avatar, props.effectId, props.soundVol]);
 
   useEffect(() => {
     const particles: Particle[] = [];
@@ -159,7 +159,7 @@ export default function LiveArena(props: Props) {
           });
           drawSnakeModel(ctx, {
             id: `${s.id}:${s.generation}`, points, radius, angle, color: s.color, glow: s.glow,
-            name: `${s.name}${s.bot ? " · BOT" : ""}`, isSelf: s.id === own.id, avatar: s.avatar,
+            name: `${s.name}${s.bot ? " · BOT" : ""}`, isSelf: s.id === own.id, flag: s.flag, avatar: s.avatar,
             shield: s.shield > 0 || s.powers.shield > 0,
           }, width, height, now);
           emitEffect(particles, s.effect, { segments: points, angle, size: radius, glow: s.glow }, 16);
