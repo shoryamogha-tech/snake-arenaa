@@ -3,7 +3,8 @@ import LiveArena from "@/components/LiveArena";
 import { CosmeticPreview } from "@/components/CosmeticPreview";
 import { Button } from "@/components/ui/button";
 import { liveServerUrl, shouldStartPractice } from "@/lib/game/liveConnection";
-import { drawSkinSegment } from "@/lib/game/skinTexture";
+import { drawSnakeModel } from "@/lib/game/renderSnake";
+import { drawParticles, emitEffect as emitParticles, type Particle } from "@/lib/game/effects";
 import { drawAvatarCharm } from "@/lib/game/avatarCharm";
 import { SpatialGrid } from "@/lib/game/spatialGrid";
 import { createTouchStick } from "@/lib/game/touchStick";
@@ -18,7 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import { Settings, Coins } from "lucide-react";
 import { playSfx as playLibSfx, duckFor, type SfxKind } from "@/lib/sfx";
 import { getRankedLeaderboard, getRankedProfile, submitRankedResult, syncRankedCoins } from "@/lib/ranked.functions";
-import { createRandomFoodSpawner, drawArenaFood, foodMouthPosition, foodEatingSound, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
+import { createRandomFoodSpawner, drawArenaFood, pickupRadius, foodEatingSound, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
 import {
   COINS_PER_KILL,
   COIN_EVENT,
@@ -259,11 +260,6 @@ const EFFECTS: { id: EffectId; label: string; icon: string }[] = [
 ];
 
 // Effect particle
-type Particle = {
-  x: number; y: number; vx: number; vy: number;
-  life: number; maxLife: number; size: number; color: string;
-  shape?: "circle" | "star" | "spark";
-};
 
 
 
@@ -738,91 +734,13 @@ function Game() {
 
     // ---- Effect particle system (high-graphics trails/auras) ----
     const particles: Particle[] = [];
-    const MAX_PARTICLES = 260;
-    const RAINBOW = ["#ef4444","#f97316","#fde047","#22c55e","#06b6d4","#6366f1","#a855f7"];
     const emitEffect = (s: Snake, dt: number) => {
       if (!s.alive || effectId === "none") return;
-      if (particles.length > MAX_PARTICLES) return;
-      const h = s.segments[0];
-      const tail = s.segments[s.segments.length - 1];
-      const boostMul = s.boosting ? 1.4 : 1;
-      // clamp dt so a long frame doesn't spawn a burst that snowballs the slowdown
-      const step = Math.min(dt, 40);
-      const count = Math.max(1, Math.round((step / 32) * boostMul));
-      for (let i = 0; i < count; i++) {
-        const seg = Math.random() < 0.35 ? tail : s.segments[Math.min(s.segments.length - 1, Math.floor(Math.random() * s.segments.length))];
-        const ang = Math.random() * Math.PI * 2;
-        const sp = 0.4 + Math.random() * 1.6;
-        let color = s.glow, size = 2 + Math.random() * 2, life = 500 + Math.random() * 400, shape: Particle["shape"] = "circle";
-        if (effectId === "fire") { color = ["#fde047","#f97316","#dc2626","#7f1d1d"][Math.floor(Math.random()*4)]; size = 3 + Math.random()*3; life = 400+Math.random()*300; }
-        else if (effectId === "electric") { color = Math.random()<0.5?"#67e8f9":"#e0f2fe"; size = 1 + Math.random()*2; life = 200+Math.random()*200; shape = "spark"; }
-        else if (effectId === "rainbow") { color = RAINBOW[Math.floor(Math.random()*RAINBOW.length)]; size = 3+Math.random()*2; life = 700+Math.random()*400; }
-        else if (effectId === "toxic") { color = ["#84cc16","#22c55e","#a3e635"][Math.floor(Math.random()*3)]; size = 3+Math.random()*3; life = 900+Math.random()*400; }
-        else if (effectId === "frost") { color = ["#e0f2fe","#67e8f9","#bae6fd"][Math.floor(Math.random()*3)]; size = 2+Math.random()*2; life = 700+Math.random()*400; shape = "star"; }
-        else if (effectId === "shadow") { color = ["#111827","#1f2937","#4c1d95"][Math.floor(Math.random()*3)]; size = 4+Math.random()*4; life = 900+Math.random()*400; }
-        else if (effectId === "cosmic") { color = ["#a855f7","#22d3ee","#f472b6","#fde047"][Math.floor(Math.random()*4)]; size = 2+Math.random()*2; life = 900+Math.random()*500; shape = "star"; }
-        else if (effectId === "sparkle") { color = ["#fde047","#ffffff","#fef3c7"][Math.floor(Math.random()*3)]; size = 2+Math.random()*2; life = 600+Math.random()*300; shape = "star"; }
-        else if (effectId === "bloodmoon") { color = ["#dc2626","#991b1b","#7f1d1d","#450a0a"][Math.floor(Math.random()*4)]; size = 3+Math.random()*3; life = 800+Math.random()*400; }
-        particles.push({
-          x: seg.x + Math.cos(ang)*4, y: seg.y + Math.sin(ang)*4,
-          vx: Math.cos(ang)*sp - (effectId === "shadow" ? 0 : Math.cos(s.angle)*0.5),
-          vy: Math.sin(ang)*sp - (effectId === "shadow" ? 0 : Math.sin(s.angle)*0.5),
-          life, maxLife: life, size, color, shape,
-        });
-        if (particles.length > MAX_PARTICLES) break;
-      }
-      // Aura ring around head for certain effects (thinned to 1 particle)
-      if ((effectId === "fire" || effectId === "electric" || effectId === "cosmic" || effectId === "bloodmoon") && particles.length < MAX_PARTICLES) {
-        const a = Math.random() * Math.PI * 2;
-        const r = s.size * (1.2 + Math.random() * 0.8);
-        particles.push({
-          x: h.x + Math.cos(a)*r, y: h.y + Math.sin(a)*r,
-          vx: Math.cos(a)*0.3, vy: Math.sin(a)*0.3,
-          life: 300, maxLife: 300, size: 2 + Math.random()*2,
-          color: s.glow, shape: "circle",
-        });
-      }
+      emitParticles(particles, effectId, s, dt);
     };
 
-    const updateAndDrawParticles = (dt: number, cam: Vec) => {
-      const offX = viewWidth / 2 - cam.x;
-      const offY = viewHeight / 2 - cam.y;
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.life -= dt;
-        if (p.life <= 0) { particles.splice(i, 1); continue; }
-        p.x += p.vx * (dt / 16);
-        p.y += p.vy * (dt / 16);
-        p.vx *= 0.96; p.vy *= 0.96;
-        const alpha = Math.max(0, p.life / p.maxLife);
-        const px = p.x + offX, py = p.y + offY;
-        if (px < -20 || py < -20 || px > viewWidth + 20 || py > viewHeight + 20) continue;
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = p.color;
-
-        if (p.shape === "star") {
-          ctx.beginPath();
-          for (let k = 0; k < 5; k++) {
-            const a = (k / 5) * Math.PI * 2 - Math.PI/2;
-            const r = k % 2 === 0 ? p.size * 1.6 : p.size * 0.7;
-            const x = px + Math.cos(a) * r; const y = py + Math.sin(a) * r;
-            if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          }
-          ctx.closePath(); ctx.fill();
-        } else if (p.shape === "spark") {
-          ctx.strokeStyle = p.color; ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.moveTo(px - p.vx*2, py - p.vy*2);
-          ctx.lineTo(px + p.vx*2, py + p.vy*2);
-          ctx.stroke();
-        } else {
-          ctx.beginPath();
-          ctx.arc(px, py, p.size * alpha, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.globalAlpha = 1; ctx.shadowBlur = 0;
-    };
+    const updateAndDrawParticles = (dt: number, cam: Vec) =>
+      drawParticles(ctx, particles, dt, viewWidth / 2 - cam.x, viewHeight / 2 - cam.y, viewWidth, viewHeight);
 
 
     stateRef.current = {
@@ -1051,14 +969,14 @@ function Game() {
       if (!s.alive) return;
       const head = s.segments[0];
       const magnetR = s.powers.magnet ? MAGNET_RADIUS : 0;
-      const range = s.size + 11;
+      const range = pickupRadius(s.size, 11);
       for (const hit of foodIndex.nearby(head.x, head.y, Math.max(range, magnetR))) {
         const f = hit.value;
         if (!activeFood.has(f)) continue;
         const dx = f.x - head.x;
         const dy = f.y - head.y;
         const d2 = dx * dx + dy * dy;
-        if (d2 < Math.max(s.size + f.r, magnetR) ** 2) {
+        if (d2 < Math.max(pickupRadius(s.size, f.r), magnetR) ** 2) {
           s.length += f.value;
           s.size = Math.min(28, START_SNAKE_SIZE + s.length / 48);
           if (s.isPlayer) playSfxRef.current(foodEatingSound(f.kind));
@@ -1129,93 +1047,17 @@ function Game() {
       if (!s.alive) return;
       const offX = viewWidth / 2 - cam.x;
       const offY = viewHeight / 2 - cam.y;
-
-      if (s.powers.shield) {
-        const h = between(s.segments, 0);
-        ctx.strokeStyle = "rgba(56,189,248,0.7)";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(h.x + offX, h.y + offY, s.size + 10, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      if (s.isPlayer) {
-        // One wide translucent stroke replaces a costly shadow on every segment.
-        ctx.strokeStyle = s.glow;
-        ctx.globalAlpha = s.boosting || s.powers.speed ? 0.35 : 0.18;
-        ctx.lineWidth = s.size * 2.6;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.beginPath();
-        for (let i = 0; i < s.segments.length; i += 3) {
-          const point = between(s.segments, i);
-          if (i === 0) ctx.moveTo(point.x + offX, point.y + offY);
-          else ctx.lineTo(point.x + offX, point.y + offY);
-        }
-        ctx.stroke();
-        ctx.globalAlpha = 1;
-      }
-
-      for (let i = s.segments.length - 1; i >= 0; i--) {
-        const seg = between(s.segments, i);
-        const sx = seg.x + offX;
-        const sy = seg.y + offY;
-        if (sx < -s.size || sy < -s.size || sx > viewWidth + s.size || sy > viewHeight + s.size) continue;
-        const t = 1 - i / s.segments.length;
-        drawSkinSegment(ctx, sx, sy, s.size * (0.85 + t * 0.15), s.color, s.glow, i);
-      }
-      const head = between(s.segments, 0);
-      const hx = head.x + offX;
-      const hy = head.y + offY;
-      if (hx < -160 || hy < -160 || hx > viewWidth + 160 || hy > viewHeight + 160) return;
-
-      // Human names stay distinct from clearly labeled local AI opponents.
-      if (s.name) {
-        const label = s.isPlayer ? `${s.flag ?? ""} ${s.name}`.trim() : `🤖 ${s.name}`;
-        ctx.font = "bold 12px sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        const w = ctx.measureText(label).width + 12;
-        const ly = s.avatar ? hy + s.size + 18 : hy - s.size - 14;
-        ctx.fillStyle = "rgba(0,0,0,0.45)";
-        ctx.beginPath();
-        (ctx as CanvasRenderingContext2D).roundRect?.(hx - w / 2, ly - 9, w, 18, 9);
-        ctx.fill();
-        ctx.fillStyle = s.isPlayer ? "#fde047" : "#ffffff";
-        ctx.fillText(label, hx, ly);
-      }
-
-      // flag keychain on tail
-      if (s.flag && s.segments.length > 4) {
-        const tail = between(s.segments, s.segments.length - 1);
-        ctx.font = `${Math.round(s.size * 1.8)}px sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(s.flag, tail.x + offX, tail.y + offY);
-      }
-
-      const ex = Math.cos(s.angle + Math.PI / 2) * s.size * 0.5;
-      const ey = Math.sin(s.angle + Math.PI / 2) * s.size * 0.5;
-      const fx = Math.cos(s.angle) * s.size * 0.4;
-      const fy = Math.sin(s.angle) * s.size * 0.4;
-      for (const sign of [1, -1]) {
-        ctx.fillStyle = "#fff";
-        ctx.beginPath();
-        ctx.arc(hx + ex * sign + fx, hy + ey * sign + fy, s.size * 0.35, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#000";
-        ctx.beginPath();
-        ctx.arc(
-          hx + ex * sign + fx + Math.cos(s.angle) * 1.5,
-          hy + ey * sign + fy + Math.sin(s.angle) * 1.5,
-          s.size * 0.18,
-          0,
-          Math.PI * 2,
-        );
-        ctx.fill();
-      }
-
-      drawAvatarCharm(ctx, s.isPlayer ? "local-player" : s.name ?? "bot", s.avatar ?? "", hx, hy, s.size, s.angle, time, s.glow);
+      drawSnakeModel(ctx, {
+        id: s.isPlayer ? "local-player" : s.name ?? "bot",
+        points: s.segments.map((_, i) => {
+          const p = between(s.segments, i);
+          return { x: p.x + offX, y: p.y + offY };
+        }),
+        radius: s.size, angle: s.angle, color: s.color, glow: s.glow,
+        name: s.name && !s.isPlayer ? `🤖 ${s.name}` : s.name,
+        isSelf: s.isPlayer, flag: s.flag, avatar: s.avatar,
+        shield: Boolean(s.powers.shield), boosting: Boolean(s.boosting || s.powers.speed),
+      }, viewWidth, viewHeight, time);
     };
 
     const MINIMAP_BOX = 204;
@@ -1342,12 +1184,10 @@ function Game() {
       }
 
       // food
-      const foodTarget = { ...head, angle: st.player.angle, alive: st.player.alive };
       for (const f of food) {
         if (f.x + offX < -120 || f.y + offY < -120 || f.x + offX > viewWidth + 120 || f.y + offY > viewHeight + 120) continue;
-        const at = foodMouthPosition(f, foodTarget);
-        const fx = at.x + offX;
-        const fy = at.y + offY;
+        const fx = f.x + offX;
+        const fy = f.y + offY;
         if (fx < -20 || fy < -20 || fx > viewWidth + 20 || fy > viewHeight + 20) continue;
         drawArenaFood(ctx, f, fx, fy);
       }
@@ -2389,6 +2229,7 @@ function Game() {
           glow={resolveColors(themeId, skinId)[1]}
           avatar={AVATARS.find((a) => a.id === avatarId)?.emoji || ""}
           effectId={effectId}
+          flag={themeId === "skin" ? SKINS.find((s) => s.id === skinId)?.flag ?? "" : ""}
           soundVol={soundVol}
           musicVol={musicVol}
           inviteCode={inviteCode}

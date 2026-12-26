@@ -3,9 +3,9 @@ import { ArrowLeft, RotateCcw, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LiveConnection, liveServerUrl, shouldFallbackToPractice, type LiveConnectionStatus } from "@/lib/game/liveConnection";
 import { LIVE_RULES, turnTowards, type LiveResult, type LiveSnapshot, type LiveSnake } from "@/lib/game/liveProtocol";
-import { drawArenaFood, foodMouthPosition, FOOD_RULES } from "@/lib/game/food";
-import { drawSkinSegment } from "@/lib/game/skinTexture";
-import { drawAvatarCharm } from "@/lib/game/avatarCharm";
+import { drawArenaFood, FOOD_RULES } from "@/lib/game/food";
+import { drawSnakeModel, snakeRadius } from "@/lib/game/renderSnake";
+import { drawParticles, emitEffect, type Particle } from "@/lib/game/effects";
 import { playSfx } from "@/lib/sfx";
 
 type Props = { nickname: string; profileKey: string; color: string; glow: string; avatar: string; effectId: string; soundVol: number; onExit: () => void; onPractice: () => void };
@@ -85,6 +85,7 @@ export default function LiveArena(props: Props) {
   }, [url, props.profileKey, props.nickname, props.color, props.glow, props.avatar, props.effectId, props.soundVol]);
 
   useEffect(() => {
+    const particles: Particle[] = [];
     const el = canvas.current, ctx = el?.getContext("2d"); if (!el || !ctx) return;
     const tokens = getComputedStyle(document.documentElement);
     const palette = Object.fromEntries(["grass", "grass-light", "boundary", "pupil", "hud", "hud-border"].map(k => [k, tokens.getPropertyValue(`--arena-${k}`).trim()]));
@@ -126,19 +127,18 @@ export default function LiveArena(props: Props) {
         const cell = 100 * scale, sx = ((center.x % cell) + cell) % cell - cell, sy = ((center.y % cell) + cell) % cell - cell;
         ctx.fillStyle = palette["grass-light"];
         for (let x = sx, i = Math.floor(-camera.current.x / 100); x < width; x += cell, i++) for (let y = sy, j = Math.floor(-camera.current.y / 100); y < height; y += cell, j++) if ((i + j) % 2 === 0) ctx.fillRect(x, y, cell, cell);
-        const foodTarget = { ...p, alive: own.alive };
         for (const f of state.food) {
           const original = toScreen(f.x, f.y);
           if (original.x < -120 || original.x > width + 120 || original.y < -120 || original.y > height + 120) continue;
           const rule = FOOD_RULES[f.kind];
-          const visual = foodMouthPosition({ ...f, r: rule.radius }, foodTarget);
-          const at = toScreen(visual.x, visual.y); if (at.x < -20 || at.x > width + 20 || at.y < -20 || at.y > height + 20) continue;
+          const at = toScreen(f.x, f.y); if (at.x < -20 || at.x > width + 20 || at.y < -20 || at.y > height + 20) continue;
           drawArenaFood(ctx, { ...f, r: rule.radius, color: f.kind === "iceCream" ? colors.foodIce : f.kind === "burger" ? colors.foodBurger : colors.foodPizza }, at.x, at.y);
         }
         for (const power of state.powers) {
           const at = toScreen(power.x, power.y); if (at.x < -30 || at.x > width + 30 || at.y < -30 || at.y > height + 30) continue;
           ctx.font = "20px sans-serif"; ctx.textAlign = "center"; ctx.fillText(power.kind === "speed" ? "⚡" : power.kind === "magnet" ? "🧲" : "🛡️", at.x, at.y);
         }
+        drawParticles(ctx, particles, 16, 0, 0, width, height);
         const oldById = new Map(before?.snakes.map(s => [s.id, s]));
         for (const s of state.snakes) {
           if (!s.alive) continue;
@@ -147,31 +147,22 @@ export default function LiveArena(props: Props) {
           if (s.id === own.id) { hx = p.x; hy = p.y; }
           else if (old?.generation === s.generation) { hx = old.x + (s.x - old.x) * delay; hy = old.y + (s.y - old.y) * delay; }
           const head = toScreen(hx, hy);
-          const radius = Math.min(22, 11 + s.score / 400) * scale;
-          for (let i = s.segments.length - 1; i >= 0; i -= 2) {
-            const seg = s.segments[i];
-            const older = old?.generation === s.generation ? old.segments[i] : undefined;
-            const blendX = older ? older[0] + (seg[0] - older[0]) * delay : seg[0];
-            const blendY = older ? older[1] + (seg[1] - older[1]) * delay : seg[1];
-            const at = toScreen(i === 0 ? hx : blendX, i === 0 ? hy : blendY);
-            if (at.x < -30 || at.x > width + 30 || at.y < -30 || at.y > height + 30) continue;
-            drawSkinSegment(ctx, at.x, at.y, radius, s.color, s.glow, i);
-          }
+          const radius = snakeRadius(s.score) * scale;
           const angle = s.id === own.id ? p.angle : s.angle;
-          for (const side of [-1, 1]) {
-            const eye = { x: head.x + Math.cos(angle) * radius * .6 + Math.cos(angle + Math.PI / 2) * side * radius * .45,
-              y: head.y + Math.sin(angle) * radius * .6 + Math.sin(angle + Math.PI / 2) * side * radius * .45 };
-            ctx.fillStyle = textColor; ctx.beginPath(); ctx.arc(eye.x, eye.y, radius * .36, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = palette.pupil; ctx.beginPath(); ctx.arc(eye.x + Math.cos(angle), eye.y + Math.sin(angle), radius * .17, 0, Math.PI * 2); ctx.fill();
-          }
-          if (s.shield > 0 || s.powers.shield > 0) { ctx.strokeStyle = textColor; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(head.x, head.y, radius + 5, 0, Math.PI * 2); ctx.stroke(); }
-          if (s.effect !== "none") {
-            ctx.strokeStyle = s.glow; ctx.globalAlpha = .25 + .15 * Math.sin(now / 160); ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.arc(head.x, head.y, radius + 8, now / 300, now / 300 + Math.PI); ctx.stroke(); ctx.globalAlpha = 1;
-          }
-          ctx.fillStyle = textColor; ctx.textAlign = "center"; ctx.font = "bold 10px sans-serif";
-          ctx.fillText(`${s.name}${s.bot ? " · BOT" : ""}`, head.x, head.y + (s.avatar ? radius + 18 : -radius - 12));
-          drawAvatarCharm(ctx, `${s.id}:${s.generation}`, s.avatar, head.x, head.y, radius, angle, now, s.glow);
+          const points = s.segments.map((seg, i) => {
+            const older = old?.generation === s.generation ? old.segments[i] : undefined;
+            if (i === 0) return head;
+            return toScreen(
+              older ? older[0] + (seg[0] - older[0]) * delay : seg[0],
+              older ? older[1] + (seg[1] - older[1]) * delay : seg[1],
+            );
+          });
+          drawSnakeModel(ctx, {
+            id: `${s.id}:${s.generation}`, points, radius, angle, color: s.color, glow: s.glow,
+            name: `${s.name}${s.bot ? " · BOT" : ""}`, isSelf: s.id === own.id, avatar: s.avatar,
+            shield: s.shield > 0 || s.powers.shield > 0,
+          }, width, height, now);
+          emitEffect(particles, s.effect, { segments: points, angle, size: radius, glow: s.glow }, 16);
         }
         ctx.restore();
         ctx.strokeStyle = palette.boundary; ctx.globalAlpha = .65 + Math.sin(now / 350) * .2; ctx.lineWidth = 7;
