@@ -17,9 +17,10 @@ import { playSfx, duckFor } from "@/lib/sfx";
 import { showRewardedAd, isTestAdMode, canShowRewardedAd, preloadRewardedAd } from "@/lib/adBridge";
 import { adjustCoins, COINS_PER_KILL, remainingScorePayout } from "@/lib/economy";
 import { Button } from "@/components/ui/button";
-import { drawSkinSegment } from "@/lib/game/skinTexture";
-import { drawAvatarCharm } from "@/lib/game/avatarCharm";
-import { createRandomFoodSpawner, drawArenaFood, foodMouthPosition, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
+import { drawSnakeModel, snakeRadius } from "@/lib/game/renderSnake";
+import { drawParticles, emitEffect, type Particle } from "@/lib/game/effects";
+import { createSharedFood, type FoodClaim } from "@/lib/game/sharedFood";
+import { drawArenaFood, pickupRadius, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
 import { advanceFixedSteps, SIMULATION_STEP_MS } from "@/lib/game/fixedStep";
 import { botTraits, largerArenaSize, type BotTraits } from "@/lib/game/arenaRules";
 import { scoreFromLength } from "@/lib/game/matchScore";
@@ -27,17 +28,6 @@ import { createTouchStick } from "@/lib/game/touchStick";
 import { createRenderQuality } from "@/lib/game/renderQuality";
 
 // particle palettes mirroring the main game's EFFECTS list
-const EFFECT_COLORS: Record<string, string[]> = {
-  fire: ["#f97316", "#ef4444", "#fbbf24"],
-  electric: ["#22d3ee", "#a5f3fc", "#3b82f6"],
-  rainbow: ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7"],
-  frost: ["#e0f2fe", "#7dd3fc", "#ffffff"],
-  bloodmoon: ["#991b1b", "#ef4444", "#450a0a"],
-  toxic: ["#84cc16", "#22c55e", "#bef264"],
-  cosmic: ["#a855f7", "#6366f1", "#f0abfc"],
-  sparkle: ["#fbbf24", "#fde68a", "#f59e0b"],
-  shadow: ["#111827", "#4b5563", "#9ca3af"],
-};
 
 
 type Room = {
@@ -68,7 +58,7 @@ type RoomEvent = { id: number; kind: string; message: string; created_at: string
 
 type Vec = { x: number; y: number };
 type Seg = Vec;
-type Remote = {
+type Remote = { glow?: string; flag?: string; avatar?: string; effect?: string;
   id: string;
   name: string;
   color: string;
@@ -105,9 +95,7 @@ const BOOST_SPEED = 5.4;
 const TURN_RATE = 0.12;
 const SEG_SPACING = 6;
 const START_LEN = 30;
-const BOT_COUNT = 6;
 const GAME_VIEW_SCALE = 1.3;
-const BOT_NAMES = ["Viper", "Kobra", "Rex", "Nyx", "Zulu", "Bolt", "Echo", "Onyx"];
 
 function rand(a: number, b: number) {
   return a + Math.random() * (b - a);
@@ -161,6 +149,7 @@ export default function CustomRoom({
   glow,
   avatar = "",
   effectId = "none",
+  flag = "",
   soundVol = 0.7,
   musicVol = 0.4,
   inviteCode = "",
@@ -171,6 +160,7 @@ export default function CustomRoom({
   glow: string;
   avatar?: string;
   effectId?: string;
+  flag?: string;
   soundVol?: number;
   musicVol?: number;
   inviteCode?: string;
@@ -250,7 +240,6 @@ export default function CustomRoom({
   const remotesRef = useRef<Map<string, Remote>>(new Map());
   const stateRef = useRef<{
     player: Snake;
-    bots: Snake[];
     food: Food[];
     magnets: Vec[];
     cam: Vec;
@@ -278,13 +267,50 @@ export default function CustomRoom({
       ),
     [],
   );
-  const particlesRef = useRef<{ x: number; y: number; vx: number; vy: number; life: number; c: string }[]>([]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
   }, []);
 
+
+  // ---------- shared food ----------
+  const foodRef = useRef<ReturnType<typeof createSharedFood> | null>(null);
+  const presentRef = useRef(new Map<string, number>());
+  /** The host decides who ate what; if the host is away, the lowest present id does. */
+  const arbiter = useCallback(() => {
+    const here = [playerId, ...[...presentRef.current].filter(([, at]) => Date.now() - at < 3500).map(([id]) => id)];
+    const host = roomRef.current?.host_id;
+    return host && here.includes(host) ? host : here.sort()[0];
+  }, [playerId]);
+  const award = useCallback((by: string, items: FoodClaim[]) => {
+    const food = foodRef.current;
+    if (!food) return;
+    for (const [index, generation] of items) {
+      const eaten = food.itemAt(index, generation - 1);
+      food.advance(index, generation);
+      const st = stateRef.current;
+      if (by !== playerId || !st) continue;
+      st.player.length += eaten.value;
+      scoreRef.current = scoreFromLength(st.player.length, START_LEN);
+      setScore(scoreRef.current);
+      sfx(eaten.value >= 5 ? "bigEat" : "eat");
+    }
+  }, [playerId, sfx]);
+  const grant = useCallback((by: string, items: FoodClaim[]) => {
+    const food = foodRef.current;
+    const taken: FoodClaim[] = [];
+    for (const [index, generation] of items) {
+      if (food?.claim(index, generation)) taken.push([index, generation + 1]);
+    }
+    if (!taken.length) return;
+    void channelRef.current?.send({ type: "broadcast", event: "taken", payload: { by, items: taken } });
+    award(by, taken);
+  }, [award]);
+  const claimFood = useCallback((items: FoodClaim[]) => {
+    if (arbiter() === playerId) grant(playerId, items);
+    else void channelRef.current?.send({ type: "broadcast", event: "claim", payload: { by: playerId, items } });
+  }, [arbiter, grant, playerId]);
 
   // ---------- room realtime ----------
   const refreshRoom = useCallback(async (roomId: string) => {
@@ -329,23 +355,47 @@ export default function CustomRoom({
         if (p.id === playerId) return;
         remotesRef.current.set(p.id, { ...p, t: Date.now() });
       })
+      .on("broadcast", { event: "here" }, ({ payload }) => {
+        presentRef.current.set((payload as { id: string }).id, Date.now());
+      })
+      .on("broadcast", { event: "claim" }, ({ payload }) => {
+        const { by, items } = payload as { by: string; items: FoodClaim[] };
+        if (arbiter() !== playerId) return;
+        grant(by, items);
+      })
+      .on("broadcast", { event: "taken" }, ({ payload }) => {
+        const { by, items } = payload as { by: string; items: FoodClaim[] };
+        award(by, items);
+      })
+      .on("broadcast", { event: "food" }, ({ payload }) => {
+        for (const [i, g] of (payload as { items: FoodClaim[] }).items) foodRef.current?.advance(i, g);
+      })
       .on("broadcast", { event: "kill" }, ({ payload }) => {
         const p = payload as { killerId: string; killerName: string; victimName: string };
         if (p.killerId === playerId) {
           killsRef.current += 1;
           setKills(killsRef.current);
+          adjustCoins(COINS_PER_KILL);
+          playSfx("kill", soundRef.current);
         }
       })
       .subscribe((status) => setConnected(status === "SUBSCRIBED"));
     channelRef.current = ch;
+    // Presence continues while dead, so the arbiter stays known to everyone.
+    const presence = window.setInterval(() => {
+      void ch.send({ type: "broadcast", event: "here", payload: { id: playerId } });
+      const changed = foodRef.current?.changed();
+      if (changed?.length && arbiter() === playerId) void ch.send({ type: "broadcast", event: "food", payload: { items: changed } });
+    }, 1000);
     refreshRoom(roomId);
     const poll = window.setInterval(() => refreshRoom(roomId), 1500);
     return () => {
       window.clearInterval(poll);
+      window.clearInterval(presence);
       supabase.removeChannel(ch);
       channelRef.current = null;
     };
-  }, [room?.id, refreshRoom, playerId]);
+  }, [room?.id, refreshRoom, playerId, arbiter, grant, award]);
 
   // heartbeat + drive view from authoritative room status
   useEffect(() => {
@@ -530,20 +580,15 @@ export default function CustomRoom({
     window.addEventListener("resize", resize);
 
     const player = makeSnake(color, glow, name, false);
-    const bots: Snake[] = Array.from({ length: BOT_COUNT }, (_, i) =>
-      makeSnake(
-        ["#f87171", "#60a5fa", "#facc15", "#a78bfa", "#34d399", "#fb923c"][i % 6],
-        "#ffffff",
-        BOT_NAMES[i % BOT_NAMES.length],
-        true,
-        i,
-      ),
-    );
-    const makeFood = createRandomFoodSpawner(() => randInArena(110));
-    const food: Food[] = Array.from({ length: 900 }, () => makeFood());
+    const match = roomRef.current;
+    const shared = createSharedFood(`${match?.id}:${match?.started_at}`, 900, CX, ARENA_R - 110);
+    foodRef.current = shared;
+    const food: Food[] = shared.items;
+    const particles: Particle[] = [];
+    const pending = new Map<number, number>(); // slot -> time the claim was sent
     const magnets = Array.from({ length: 8 }, () => randInArena(110));
     setMagnetSeconds(0);
-    stateRef.current = { player, bots, food, magnets, cam: { x: player.x, y: player.y }, mouse: null, steer: null, boost: false };
+    stateRef.current = { player, food, magnets, cam: { x: player.x, y: player.y }, mouse: null, steer: null, boost: false };
     deadRef.current = false;
     const releaseControls = () => {
       stickRef.current?.reset();
@@ -622,36 +667,7 @@ export default function CustomRoom({
         else if (st.mouse) target = Math.atan2(st.mouse.y - viewHeight / 2, st.mouse.x - viewWidth / 2);
         stepSnake(p, target, st.boost);
 
-        // ---- bots ----
-        for (const b of bots) {
-          if (!b.alive) {
-            Object.assign(b, makeSnake(b.color, b.glow, b.name, true, b.botIndex));
-            continue;
-          }
-          b.thinkIn--;
-          if (b.traits.veryEasy && b.thinkIn > 0) {
-            stepSnake(b, b.targetAngle, false);
-            continue;
-          }
-          let tgt = b.angle + rand(b.traits.veryEasy ? -0.9 : -0.15, b.traits.veryEasy ? 0.9 : 0.15);
-          let bestD = 1e9;
-          const sight = b.traits.veryEasy ? 140 : 400;
-          for (const f of food) {
-            const d = (f.x - b.x) ** 2 + (f.y - b.y) ** 2;
-            if (d < bestD && d < sight * sight) {
-              bestD = d;
-              tgt = Math.atan2(f.y - b.y, f.x - b.x);
-            }
-          }
-          if (b.traits.veryEasy) tgt += rand(-0.6, 0.6);
-          if (!inArena(b.x, b.y, b.traits.veryEasy ? 80 : 260)) tgt = Math.atan2(CY - b.y, CX - b.x);
-          b.targetAngle = tgt;
-          b.thinkIn = b.traits.veryEasy ? rand(40, 70) : 0;
-          stepSnake(b, tgt, false);
-        }
-
-        // ---- collectible magnets ----
-        for (const s of [p, ...bots]) {
+        for (const s of [p]) {
           if (!s.alive) continue;
           for (let i = 0; i < magnets.length; i++) {
             const pickup = magnets[i];
@@ -662,49 +678,19 @@ export default function CustomRoom({
           }
         }
         setMagnetSeconds(Math.ceil(p.magnetMs / 1000));
-        // ---- food ----
-        const all = [p, ...bots];
-        for (const s of all) {
-          if (!s.alive) continue;
-          for (let i = food.length - 1; i >= 0; i--) {
-            const f = food[i];
-            if ((f.x - s.x) ** 2 + (f.y - s.y) ** 2 < (s.magnetMs > 0 ? MAGNET_RADIUS : f.r + 12) ** 2) {
-              s.length += f.value;
-              food[i] = makeFood();
-              if (s === p) {
-                scoreRef.current = scoreFromLength(p.length, START_LEN);
-                setScore(scoreRef.current);
-                sfx(f.value >= 5 ? "bigEat" : "eat");
-              }
-
-            }
+        // ---- shared food ----
+        const reach = p.magnetMs > 0 ? MAGNET_RADIUS : 0;
+        const claims: FoodClaim[] = [];
+        for (let i = 0; p.alive && i < food.length; i++) {
+          const f = food[i]!;
+          if (pending.has(i)) continue;
+          if ((f.x - p.x) ** 2 + (f.y - p.y) ** 2 < Math.max(reach, pickupRadius(snakeRadius(scoreRef.current), f.r)) ** 2) {
+            claims.push([i, shared.generations[i]!]);
+            pending.set(i, Date.now());
           }
         }
-
-        // ---- collisions vs bots ----
-        for (const b of bots) {
-          if (!b.alive) continue;
-          for (let i = 8; i < b.segments.length; i += 3) {
-            const sg = b.segments[i];
-            if ((sg.x - p.x) ** 2 + (sg.y - p.y) ** 2 < 100) {
-              p.alive = false;
-              killerRef.current = b.name;
-            }
-          }
-          for (let i = 8; i < p.segments.length; i += 3) {
-            const sg = p.segments[i];
-            if ((sg.x - b.x) ** 2 + (sg.y - b.y) ** 2 < 100) {
-              b.alive = false;
-              killsRef.current += 1;
-              setKills(killsRef.current);
-              adjustCoins(COINS_PER_KILL);
-              sfx("kill");
-              logEvent("kill", `${name} eliminated ${b.name}`);
-              break;
-            }
-          }
-
-        }
+        if (claims.length) claimFood(claims);
+        for (const [i, at] of pending) if (Date.now() - at > 1500) pending.delete(i);
 
         // ---- collisions vs remote players ----
         const nowMs = Date.now();
@@ -749,7 +735,7 @@ export default function CustomRoom({
           channelRef.current?.send({
             type: "broadcast",
             event: "snake",
-            payload: { id: playerId, name, color, segs, score: scoreRef.current, alive: p.alive },
+            payload: { id: playerId, name, color, glow, flag, avatar, effect: effectId, segs, score: scoreRef.current, alive: p.alive },
           });
         }
       }
@@ -792,9 +778,10 @@ export default function CustomRoom({
           if (((gx / grid) | 0) % 2 === ((gy / grid) | 0) % 2) ctx.fillRect(gx + ox, gy + oy, grid, grid);
         }
       }
-      for (const f of st.food) {
+      for (const [index, f] of food.entries()) {
+        if (pending.has(index)) continue;
         if (f.x + ox < -120 || f.y + oy < -120 || f.x + ox > w + 120 || f.y + oy > h + 120) continue;
-        const at = foodMouthPosition(f, p);
+        const at = f;
         const sx = at.x + ox;
         const sy = at.y + oy;
         if (sx < -20 || sy < -20 || sx > w + 20 || sy > h + 20) continue;
@@ -808,82 +795,30 @@ export default function CustomRoom({
         if (x >= -30 && y >= -30 && x <= w + 30 && y <= h + 30) ctx.fillText("🧲", x, y);
       }
 
-      // ---- cosmetic particle trail (matches the main game's effects) ----
-      const parts = particlesRef.current;
-      if (effectId !== "none" && !deadRef.current) {
-        const head = st.player.segments[0];
-        if (head && parts.length < 220) {
-          const palette = EFFECT_COLORS[effectId] ?? [glow, color];
-          for (let i = 0; i < 2; i++) {
-            parts.push({
-              x: head.x,
-              y: head.y,
-              vx: (Math.random() - 0.5) * 1.6,
-              vy: (Math.random() - 0.5) * 1.6,
-              life: 1,
-              c: palette[Math.floor(Math.random() * palette.length)],
-            });
-          }
-        }
-      }
-      for (let i = parts.length - 1; i >= 0; i--) {
-        const pt = parts[i];
-        pt.x += pt.vx;
-        pt.y += pt.vy;
-        pt.life -= 0.03;
-        if (pt.life <= 0) {
-          parts.splice(i, 1);
-          continue;
-        }
-        ctx.globalAlpha = Math.max(0, pt.life);
-        ctx.beginPath();
-        ctx.arc(pt.x + ox, pt.y + oy, 3.5 * pt.life + 1, 0, Math.PI * 2);
-        ctx.fillStyle = pt.c;
-        ctx.fill();
-      }
       ctx.globalAlpha = 1;
 
-      const drawSegs = (
-        segs: Seg[],
-        col: string,
-        label: string,
-        width: number,
-        opts?: { glow?: string; face?: string; blend?: number },
-      ) => {
-        ctx.shadowBlur = 0;
-        // Local snakes blend between physics steps; remote ones have no blend value.
-        const blend = opts?.blend ?? 1;
-        const lagX = segs.length > 1 ? (segs[1]!.x - segs[0]!.x) * (1 - blend) : 0;
-        const lagY = segs.length > 1 ? (segs[1]!.y - segs[0]!.y) * (1 - blend) : 0;
-        for (let i = segs.length - 1; i >= 0; i--) {
-          const to = segs[i]!, from = segs[i + 1] ?? to;
-          const sx = from.x + (to.x - from.x) * blend + ox;
-          const sy = from.y + (to.y - from.y) * blend + oy;
-          if (sx < -40 || sy < -40 || sx > w + 40 || sy > h + 40) continue;
-          drawSkinSegment(ctx, sx, sy, width, col, opts?.glow ?? col, i);
-        }
-        ctx.shadowBlur = 0;
-        if (segs.length) {
-          if (opts?.face) {
-            const next = segs[1];
-            const angle = next ? Math.atan2(segs[0].y - next.y, segs[0].x - next.x) : st.player.angle;
-            drawAvatarCharm(ctx, "private-player", opts.face, segs[0].x + lagX + ox, segs[0].y + lagY + oy, width, angle, ts, opts.glow ?? col);
-          }
-          ctx.fillStyle = "rgba(255,255,255,0.95)";
-          ctx.font = "bold 13px system-ui";
-          ctx.textAlign = "center";
-          ctx.fillText(label, segs[0].x + lagX + ox, segs[0].y + lagY + oy + (opts?.face ? 28 : -22));
-        }
+      const toView = (segs: Seg[], blend: number) => segs.map((to, i) => {
+        const from = segs[i + 1] ?? to;
+        return { x: from.x + (to.x - from.x) * blend + ox, y: from.y + (to.y - from.y) * blend + oy };
+      });
+      const show = (id: string, points: Seg[], who: { color: string; glow?: string; name: string; flag?: string; avatar?: string; effect?: string; score: number }, self: boolean) => {
+        const next = points[1] ?? points[0]!;
+        const angle = Math.atan2(points[0]!.y - next.y, points[0]!.x - next.x);
+        const radius = snakeRadius(who.score);
+        const glowColor = who.glow ?? who.color;
+        drawSnakeModel(ctx, {
+          id, points, radius, angle, color: who.color, glow: glowColor, name: who.name,
+          flag: who.flag, avatar: who.avatar, isSelf: self,
+        }, w, h, ts);
+        emitEffect(particles, who.effect ?? "none", { segments: points.map((pt) => ({ x: pt.x - ox, y: pt.y - oy })), angle, size: radius, glow: glowColor }, elapsed);
       };
-
-      for (const b of st.bots) drawSegs(b.segments, b.color, b.name, 8, { blend: alpha });
-      const nowMs2 = Date.now();
-      for (const [, rp] of remotesRef.current) {
-        if (nowMs2 - rp.t > 4000) continue;
-        drawSegs(rp.segs, rp.color, rp.name, 9);
+      drawParticles(ctx, particles, elapsed, ox, oy, w, h);
+      for (const [id, rp] of remotesRef.current) {
+        if (Date.now() - rp.t > 4000 || !rp.alive || !rp.segs.length) continue;
+        show(id, toView(rp.segs, 1), rp, false);
       }
       if (!deadRef.current)
-        drawSegs(st.player.segments, st.player.color, name, 9, { glow, face: avatar, blend: alpha });
+        show("private-player", toView(st.player.segments, alpha), { color, glow, name, flag, avatar, effect: effectId, score: scoreRef.current }, true);
       ctx.restore();
 
 

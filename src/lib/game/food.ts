@@ -18,20 +18,8 @@ export const FOOD_RULES = {
 export const MAGNET_DURATION_MS = 10_000;
 export const MAGNET_RADIUS = 180;
 
-/** Render-only attraction: never changes food positions, pickup ranges or rewards. */
-export function foodMouthPosition(
-  food: { x: number; y: number; r: number },
-  snake: { x: number; y: number; angle: number; alive: boolean },
-) {
-  const dx = food.x - snake.x, dy = food.y - snake.y;
-  if (!snake.alive || dx * dx + dy * dy >= 10_000) return { x: food.x, y: food.y };
-  const distance = Math.hypot(dx, dy);
-  const progress = Math.max(0, Math.min(1, (100 - distance) / (100 - food.r - 12)));
-  const blend = progress * progress * (3 - 2 * progress);
-  const mouthX = snake.x + Math.cos(snake.angle) * 12;
-  const mouthY = snake.y + Math.sin(snake.angle) * 12;
-  return { x: food.x + (mouthX - food.x) * blend, y: food.y + (mouthY - food.y) * blend };
-}
+/** How close a head must be to eat, so food is taken when the drawn head touches it. */
+export const pickupRadius = (headRadius: number, foodRadius: number) => headRadius + foodRadius + 8;
 
 export function foodEatingSound(kind: FoodKind): "eat" | "bigEat" {
   return kind === "iceCream" ? "eat" : "bigEat";
