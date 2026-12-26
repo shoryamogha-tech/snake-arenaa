@@ -12,6 +12,8 @@ export const difficultySchema = z.enum(["EASY", "NORMAL", "HARD"]);
 export type Difficulty = z.infer<typeof difficultySchema>;
 export const cosmeticsSchema = z.object({
   color: z.string().regex(/^#[\da-f]{6}$/i), glow: z.string().regex(/^#[\da-f]{6}$/i),
+  // A country flag (or the default skin's snake); anything else is dropped, not rejected.
+  flag: z.string().regex(/^(?:\p{Regional_Indicator}{2}|🐍)?$/u).default("").catch(""),
   avatar: z.string().max(12).default(""), effect: z.string().max(40).default("none"),
 });
 export const clientMessageSchema = z.discriminatedUnion("type", [
@@ -29,7 +31,7 @@ export type LiveFood = { id: string; x: number; y: number; kind: "iceCream" | "b
 export type LivePower = { id: string; x: number; y: number; kind: "speed" | "magnet" | "shield" };
 export type LivePose = {
   id: string; name: string; bot: boolean; difficulty?: Difficulty; connected: boolean;
-  color: string; glow: string; avatar: string; effect: string;
+  color: string; glow: string; flag?: string; avatar: string; effect: string;
   alive: boolean; x: number; y: number; angle: number; boosting: boolean;
   score: number; kills: number; length: number; shield: number; generation: number;
   powers: { speed: number; magnet: number; shield: number }; ack: number;

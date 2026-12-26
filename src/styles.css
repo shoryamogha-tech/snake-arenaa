@@ -494,6 +494,14 @@
 
 .cosmetic-shop { background: var(--cosmetic-surface); color: var(--cosmetic-text); }
 .cosmetic-section { padding: 16px 0; }
+.cosmetic-charm-showcase { max-width: 420px; margin: 0 auto 12px; text-align: center; font-size: 12px; }
+.cosmetic-avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.cosmetic-avatar-item { height: auto; min-height: 92px; min-width: 0; flex-direction: column; justify-content: flex-start; gap: 3px; padding: 8px 4px; border: 1px solid var(--cosmetic-border); border-radius: 8px; background: var(--cosmetic-item); color: var(--cosmetic-text); }
+.cosmetic-avatar-item:hover { background: var(--cosmetic-item); border-color: var(--cosmetic-accent); }
+.cosmetic-avatar-item[aria-pressed="true"] { border: 2px solid var(--cosmetic-selected); }
+.cosmetic-avatar-icon { font-size: 30px; line-height: 36px; }
+.cosmetic-avatar-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 10px; font-weight: 700; }
+.cosmetic-avatar-badge { color: var(--cosmetic-selected); font-size: 8px; font-weight: 900; }
 .cosmetic-tab { height: 64px; border-radius: 8px; border: 1px solid var(--cosmetic-border); background: var(--cosmetic-item); color: var(--cosmetic-text); flex-direction: column; gap: 0; }
 .cosmetic-tab:hover, .cosmetic-tab[aria-pressed="true"] { background: var(--cosmetic-item); border-color: var(--cosmetic-accent); }
 .cosmetic-skin-item, .cosmetic-theme-item { height: auto; min-height: 86px; width: 100%; border: 1px solid var(--cosmetic-border); border-radius: 8px; color: var(--cosmetic-text); background: var(--cosmetic-item); white-space: normal; text-align: left; justify-content: flex-start; padding: 8px 12px; gap: 12px; transition: border-color 180ms, transform 180ms; }
