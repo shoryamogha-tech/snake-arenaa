@@ -5,6 +5,7 @@ import { LiveConnection, liveServerUrl, shouldFallbackToPractice, type LiveConne
 import { LIVE_RULES, turnTowards, type LiveResult, type LiveSnapshot, type LiveSnake } from "@/lib/game/liveProtocol";
 import { drawArenaFood, FOOD_RULES } from "@/lib/game/food";
 import { drawSnakeModel, snakeRadius } from "@/lib/game/renderSnake";
+import { createArenaFx } from "@/lib/game/arenaFx";
 import { drawParticles, emitEffect, type Particle } from "@/lib/game/effects";
 import { playSfx } from "@/lib/sfx";
 
@@ -86,6 +87,7 @@ export default function LiveArena(props: Props) {
 
   useEffect(() => {
     const particles: Particle[] = [];
+    const fx = createArenaFx(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     const el = canvas.current, ctx = el?.getContext("2d"); if (!el || !ctx) return;
     const tokens = getComputedStyle(document.documentElement);
     const palette = Object.fromEntries(["grass", "grass-light", "boundary", "pupil", "hud", "hud-border"].map(k => [k, tokens.getPropertyValue(`--arena-${k}`).trim()]));
@@ -141,12 +143,13 @@ export default function LiveArena(props: Props) {
         drawParticles(ctx, particles, 16, 0, 0, width, height);
         const oldById = new Map(before?.snakes.map(s => [s.id, s]));
         for (const s of state.snakes) {
-          if (!s.alive) continue;
+          if (!s.alive) { fx.track(s.id, { x: s.x, y: s.y }, s.score, false, s.color, false, now); continue; }
           const old = oldById.get(s.id);
           let hx = s.x, hy = s.y;
           if (s.id === own.id) { hx = p.x; hy = p.y; }
           else if (old?.generation === s.generation) { hx = old.x + (s.x - old.x) * delay; hy = old.y + (s.y - old.y) * delay; }
           const head = toScreen(hx, hy);
+          fx.track(s.id, { x: hx, y: hy }, s.score, true, s.color, s.id === own.id, now);
           const radius = snakeRadius(s.score) * scale;
           const angle = s.id === own.id ? p.angle : s.angle;
           const points = s.segments.map((seg, i) => {
@@ -160,10 +163,11 @@ export default function LiveArena(props: Props) {
           drawSnakeModel(ctx, {
             id: `${s.id}:${s.generation}`, points, radius, angle, color: s.color, glow: s.glow,
             name: `${s.name}${s.bot ? " · BOT" : ""}`, isSelf: s.id === own.id, flag: s.flag, avatar: s.avatar,
-            shield: s.shield > 0 || s.powers.shield > 0,
+            shield: s.shield > 0 || s.powers.shield > 0, boosting: s.boosting,
           }, width, height, now);
           emitEffect(particles, s.effect, { segments: points, angle, size: radius, glow: s.glow }, 16);
         }
+        fx.draw(ctx, toScreen, now);
         ctx.restore();
         ctx.strokeStyle = palette.boundary; ctx.globalAlpha = .65 + Math.sin(now / 350) * .2; ctx.lineWidth = 7;
         ctx.beginPath(); ctx.arc(center.x, center.y, LIVE_RULES.radius * scale, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
