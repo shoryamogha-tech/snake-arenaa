@@ -18,6 +18,8 @@ import { showRewardedAd, isTestAdMode, canShowRewardedAd, preloadRewardedAd } fr
 import { adjustCoins, COINS_PER_KILL, remainingScorePayout } from "@/lib/economy";
 import { Button } from "@/components/ui/button";
 import { drawSnakeModel, snakeRadius } from "@/lib/game/renderSnake";
+import { createArenaFx } from "@/lib/game/arenaFx";
+import { easeBody } from "@/lib/game/bodyShape";
 import { drawParticles, emitEffect, type Particle } from "@/lib/game/effects";
 import { createSharedFood, type FoodClaim } from "@/lib/game/sharedFood";
 import { drawArenaFood, pickupRadius, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
@@ -585,6 +587,8 @@ export default function CustomRoom({
     foodRef.current = shared;
     const food: Food[] = shared.items;
     const particles: Particle[] = [];
+    const fx = createArenaFx(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const shownBodies = new Map<string, Seg[]>();
     const pending = new Map<number, number>(); // slot -> time the claim was sent
     const magnets = Array.from({ length: 8 }, () => randInArena(110));
     setMagnetSeconds(0);
@@ -808,17 +812,22 @@ export default function CustomRoom({
         const glowColor = who.glow ?? who.color;
         drawSnakeModel(ctx, {
           id, points, radius, angle, color: who.color, glow: glowColor, name: who.name,
-          flag: who.flag, avatar: who.avatar, isSelf: self,
+          flag: who.flag, avatar: who.avatar, isSelf: self, boosting: self && stateRef.current?.boost,
         }, w, h, ts);
         emitEffect(particles, who.effect ?? "none", { segments: points.map((pt) => ({ x: pt.x - ox, y: pt.y - oy })), angle, size: radius, glow: glowColor }, elapsed);
       };
       drawParticles(ctx, particles, elapsed, ox, oy, w, h);
       for (const [id, rp] of remotesRef.current) {
-        if (Date.now() - rp.t > 4000 || !rp.alive || !rp.segs.length) continue;
-        show(id, toView(rp.segs, 1), rp, false);
+        if (Date.now() - rp.t > 4000 || !rp.segs.length) continue;
+        const body = easeBody(shownBodies.get(id), rp.segs, elapsed);
+        shownBodies.set(id, body);
+        fx.track(id, body[0]!, rp.score, rp.alive, rp.color, false, ts);
+        if (rp.alive) show(id, toView(body, 1), rp, false);
       }
+      fx.track("private-player", st.player.segments[0]!, scoreRef.current, !deadRef.current, color, true, ts);
       if (!deadRef.current)
         show("private-player", toView(st.player.segments, alpha), { color, glow, name, flag, avatar, effect: effectId, score: scoreRef.current }, true);
+      fx.draw(ctx, (x, y) => ({ x: x + ox, y: y + oy }), ts);
       ctx.restore();
 
 

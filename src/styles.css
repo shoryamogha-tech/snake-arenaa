@@ -581,3 +581,18 @@
     color: var(--color-foreground);
   }
 }
+
+/* Visual polish: states, press feedback and short transitions. No layout or logic changes. */
+.cosmetic-shop, .online-overlay { animation: screen-in 180ms ease-out; }
+@keyframes screen-in { from { opacity: 0; } }
+.cosmetic-tab[aria-pressed="true"] { border-width: 2px; box-shadow: 0 0 14px color-mix(in oklch, var(--cosmetic-accent) 35%, transparent); }
+.cosmetic-skin-item, .cosmetic-theme-item, .effects-item, .cosmetic-avatar-item { position: relative; border-radius: 14px; }
+.cosmetic-skin-item[aria-pressed="true"], .cosmetic-theme-item[aria-pressed="true"], .effects-item[aria-pressed="true"], .cosmetic-avatar-item[aria-pressed="true"] { background: color-mix(in oklch, var(--cosmetic-selected) 14%, var(--cosmetic-item)); box-shadow: 0 0 16px color-mix(in oklch, var(--cosmetic-selected) 30%, transparent); }
+.cosmetic-skin-item[aria-pressed="true"]::after, .cosmetic-theme-item[aria-pressed="true"]::after, .effects-item[aria-pressed="true"]::after { content: "✓ EQUIPPED"; position: absolute; top: 4px; right: 6px; font-size: 9px; font-weight: 900; color: var(--cosmetic-selected); }
+.cosmetic-avatar-item[aria-label*="coins"] { border-style: dashed; }
+button { -webkit-tap-highlight-color: transparent; }
+.portrait-play-button, .portrait-side-button, .cosmetic-tab, .cosmetic-avatar-item, .effects-item, .cosmetic-confirm { transition: transform 120ms ease, filter 120ms ease; }
+.portrait-play-button:active, .portrait-side-button:active, .cosmetic-tab:active, .cosmetic-avatar-item:active, .effects-item:active, .cosmetic-confirm:active { transform: scale(0.96); }
+@media (hover: hover) { .portrait-play-button:hover, .portrait-side-button:hover { filter: brightness(1.08); } }
+.cosmetic-confirm { position: sticky; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 2; border-radius: 999px; }
+@media (prefers-reduced-motion: reduce) { .cosmetic-shop, .online-overlay { animation: none; } }
