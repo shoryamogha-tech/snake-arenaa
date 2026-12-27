@@ -7,7 +7,7 @@ export function HudStats({ length, kills }: { length: number; kills: number }) {
           <span className="text-lg sm:text-2xl">{icon}</span>
           <div>
             <div className="text-base font-black leading-none sm:text-xl">{value}</div>
-            <div className="text-[9px] tracking-widest text-white/70 sm:text-[10px]">{label}</div>
+            <div className="text-[11px] tracking-widest text-white/90 sm:text-[12px]">{label}</div>
           </div>
         </div>
       ))}

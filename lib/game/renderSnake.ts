@@ -75,12 +75,12 @@ export function drawSnakeModel(
   if (head.x < -160 || head.y < -160 || head.x > width + 160 || head.y > height + 160) return;
   if (s.name) {
     const label = `${s.flag ?? ""} ${s.name}`.trim();
-    ctx.font = "bold 12px sans-serif";
+    ctx.font = "bold 14px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const w = ctx.measureText(label).width + 12;
     const y = s.avatar ? head.y + r + 18 : head.y - r - 14;
-    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.fillStyle = "rgba(0,0,0,0.75)";
     ctx.beginPath();
     ctx.roundRect?.(head.x - w / 2, y - 9, w, 18, 9);
     ctx.fill();
@@ -88,7 +88,7 @@ export function drawSnakeModel(
     ctx.fillText(label, head.x, y);
   }
   if (s.level) {
-    ctx.font = "bold 9px sans-serif";
+    ctx.font = "bold 12px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineWidth = 3;
@@ -132,5 +132,5 @@ export function drawSnakeModel(
       ctx.fill();
     }
   }
-  drawAvatarCharm(ctx, s.id, s.avatar ?? "", head.x, head.y, r, s.angle, time, s.glow);
+  drawAvatarCharm(ctx, s.id, s.avatar ?? "", head.x, head.y, r, s.angle, time, s.glow, s.boosting);
 }

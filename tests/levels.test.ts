@@ -33,3 +33,12 @@ test("mouth opens toward food and bites when the score rises", () => {
   m = updateMouth(m, false, 5, 116);
   expect(mouthSize(m, 116)).toBe(1);
 });
+
+test("avatar swings while turning and settles when straight", async () => {
+  const { turnSwing } = await import("../src/lib/game/avatarCharm");
+  let s = turnSwing(undefined, 0, 0);
+  for (let i = 1; i <= 10; i++) s = turnSwing(s, i * 0.1, i * 16);
+  expect(s.swing).toBeGreaterThan(0.5);
+  for (let i = 11; i <= 80; i++) s = turnSwing(s, 1, i * 16);
+  expect(Math.abs(s.swing)).toBeLessThan(0.05);
+});
