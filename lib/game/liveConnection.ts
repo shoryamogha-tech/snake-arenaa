@@ -17,6 +17,13 @@ type Options = {
 };
 export type LiveConnectionStatus = "CONNECTING" | "MATCHMAKING" | "LIVE" | "RECONNECTING" | "UNAVAILABLE" | "EXPIRED";
 export function shouldStartPractice(serverUrl: string | undefined) { return !serverUrl; }
+/** Free hosts sleep when idle, so ask the server to wake as soon as the app opens. */
+export function wakeLiveServer(serverUrl: string | undefined) {
+  if (!serverUrl) return;
+  const health = serverUrl.replace(/^ws/, "http").replace(/\/play$/, "/health");
+  void fetch(health, { mode: "no-cors", cache: "no-store" }).catch(() => undefined);
+}
+
 export function shouldFallbackToPractice(status: LiveConnectionStatus) { return status === "UNAVAILABLE" || status === "EXPIRED"; }
 export class LiveConnection {
   private ws?: WebSocket;

@@ -72,7 +72,9 @@ const http = createServer((req, res) => {
 const wss = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false });
 http.on("upgrade", (req, socket, head) => {
   const origin = req.headers.origin;
-  const ip = req.socket.remoteAddress ?? "unknown";
+  // Behind a host's proxy every socket has the proxy's address, so read the forwarded one.
+  const forwarded = process.env.TRUST_PROXY === "1" ? String(req.headers["x-forwarded-for"] ?? "").split(",")[0]!.trim() : "";
+  const ip = forwarded || req.socket.remoteAddress || "unknown";
   if (draining || req.url !== "/play" || !origin || !origins.has(origin) || (ipCounts.get(ip) ?? 0) >= 20 || sessions.size >= maxRooms * LIVE_RULES.capacity + 24) {
     socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n"); socket.destroy(); return;
   }

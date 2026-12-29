@@ -2,7 +2,7 @@ import CustomRoom from "@/components/CustomRoom";
 import LiveArena from "@/components/LiveArena";
 import { CosmeticPreview } from "@/components/CosmeticPreview";
 import { Button } from "@/components/ui/button";
-import { liveServerUrl, shouldStartPractice } from "@/lib/game/liveConnection";
+import { liveServerUrl, shouldStartPractice, wakeLiveServer } from "@/lib/game/liveConnection";
 import { drawSnakeModel } from "@/lib/game/renderSnake";
 import { createArenaFx } from "@/lib/game/arenaFx";
 import { foodAhead } from "@/lib/game/eating";
@@ -483,6 +483,7 @@ function Game() {
   const [showServers, setShowServers] = useState(false);
   const [showCustom, setShowCustom] = useState(false);
   const [inviteCode, setInviteCode] = useState("");
+  useEffect(() => wakeLiveServer(liveServerUrl()), []);
   // An invitation link (?room=CODE) opens the join screen with the code filled in.
   useEffect(() => {
     const url = new URL(window.location.href);
