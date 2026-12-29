@@ -1083,7 +1083,7 @@ export default function CustomRoom({
           </div>
         )}
 
-        {magnetSeconds > 0 && !death && <div role="status" className="pointer-events-none absolute left-16 top-16 rounded-full bg-black/60 px-3 py-1 text-sm font-bold text-white">🧲 MAGNET {magnetSeconds}s</div>}
+        {magnetSeconds > 0 && !death && <div role="status" className="pointer-events-none absolute left-1/2 top-24 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/60 px-3 py-1 text-sm font-bold text-white">🧲 MAGNET {magnetSeconds}s</div>}
         {invulnLeft > 0 && !death && (
           <div className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full bg-cyan-400/20 px-4 py-1 text-xs font-black text-cyan-100 ring-1 ring-cyan-300/50">
             SHIELDED {invulnLeft}s

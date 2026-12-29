@@ -8,6 +8,7 @@ import { drawSnakeModel, snakeRadius } from "@/lib/game/renderSnake";
 import { createArenaFx } from "@/lib/game/arenaFx";
 import { foodAhead } from "@/lib/game/eating";
 import { addLocalXp, matchXp } from "@/lib/levels";
+import { HudStats } from "@/components/ArenaHud";
 import { drawParticles, emitEffect, type Particle } from "@/lib/game/effects";
 import { playSfx } from "@/lib/sfx";
 
@@ -176,7 +177,7 @@ export default function LiveArena(props: Props) {
         ctx.strokeStyle = palette.boundary; ctx.globalAlpha = .65 + Math.sin(now / 350) * .2; ctx.lineWidth = 7;
         ctx.beginPath(); ctx.arc(center.x, center.y, LIVE_RULES.radius * scale, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
         // Lightweight tactical radar, with honest human/bot marker shapes.
-        const radarX = width - 56, radarY = height - 154, radarR = 40;
+        const radarX = 56, radarY = height - 154, radarR = 40;
         ctx.fillStyle = palette.hud; ctx.beginPath(); ctx.arc(radarX, radarY, radarR, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = palette["hud-border"]; ctx.stroke();
         for (const s of state.snakes) if (s.alive) {
           ctx.fillStyle = s.id === own.id ? textColor : s.color;
@@ -205,7 +206,8 @@ export default function LiveArena(props: Props) {
     <canvas ref={canvas} className="online-canvas" onPointerMove={e => { if (e.pointerType === "mouse") steer(e.clientX, e.clientY); }} onPointerDown={e => { if (e.pointerType !== "mouse") steer(e.clientX, e.clientY); }} />
     <div className="online-toolbar"><Button size="icon" variant="ghost" aria-label="Exit public match" title="Exit public match" onClick={props.onExit}><ArrowLeft size={18} /></Button><div><strong>SNAKE ARENA</strong><span aria-live="polite">{status}</span></div></div>
     <aside className="online-ranking"><h2>TOP 3</h2><ol>{rankings.map((s, i) => <li key={s.id} data-self={s.id === own?.id}><b>{i + 1}</b><span>{s.name}<small>{s.bot ? `BOT · ${s.difficulty}` : "PLAYER"}</small></span><b>{s.score}</b></li>)}</ol>{own && <div className="online-ranking-self"><span>YOU</span><b>{own.score}</b></div>}</aside>
-    <div className="online-score"><strong>{own?.score ?? 0}</strong><span>SCORE · {own?.kills ?? 0} KILLS</span>{own && own.powers.magnet > 0 && <span role="status">🧲 MAGNET {Math.ceil(own.powers.magnet)}s</span>}</div>
+    <HudStats length={own?.score ?? 0} kills={own?.kills ?? 0} />
+    <div className="arena-magnet">{own && own.powers.magnet > 0 && <span role="status">🧲 MAGNET {Math.ceil(own.powers.magnet)}s</span>}</div>
     <div className="online-joystick" role="slider" tabIndex={0} aria-label="Steering joystick" aria-valuemin={-180} aria-valuemax={180} aria-valuenow={Math.round(input.current.heading * 180 / Math.PI)}
       onKeyDown={e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); input.current.heading = Math.atan2(Math.sin(input.current.heading + (e.key === "ArrowLeft" ? -.15 : .15)), Math.cos(input.current.heading + (e.key === "ArrowLeft" ? -.15 : .15))); } }}
       onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); const r = e.currentTarget.getBoundingClientRect(); joystick.current = { id: e.pointerId, x: r.left + r.width / 2, y: r.top + r.height / 2 }; }}
