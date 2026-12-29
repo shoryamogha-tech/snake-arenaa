@@ -1094,7 +1094,7 @@ function Game() {
         level: s.isPlayer ? levelRef.current : 0,
         hungry: Boolean(s.isPlayer)
           && foodAhead(foodIndex.nearby(at.x, at.y, s.size + 60), at, s.angle, s.size + 60), color: s.color, glow: s.glow,
-        name: s.name && !s.isPlayer ? `🤖 ${s.name}` : s.name,
+        name: s.name,
         isSelf: s.isPlayer, flag: s.flag, avatar: s.avatar,
         shield: Boolean(s.powers.shield), boosting: Boolean(s.boosting || s.powers.speed),
       }, viewWidth, viewHeight, time);
