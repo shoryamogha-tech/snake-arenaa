@@ -1,5 +1,7 @@
 import { drawAvatarCharm } from "./avatarCharm";
 import { evenPoints } from "./bodyShape";
+import { mouthSize, updateMouth, type Mouth } from "./eating";
+import { levelName } from "../levels";
 import { drawSkinSegment } from "./skinTexture";
 
 /** Everything needed to draw one snake. Points are in screen space, head first. */
@@ -7,7 +9,10 @@ export type SnakeLook = {
   id: string; points: { x: number; y: number }[]; radius: number; angle: number;
   color: string; glow: string; name?: string; isSelf?: boolean; flag?: string;
   avatar?: string; shield?: boolean; boosting?: boolean;
+  level?: number; score?: number; hungry?: boolean;
 };
+
+const mouths = new WeakMap<CanvasRenderingContext2D, Map<string, Mouth>>();
 
 /** Head radius for arenas that size snakes by score (Online and Custom). */
 export const snakeRadius = (score: number) => Math.min(22, 11 + score / 400);
@@ -70,17 +75,28 @@ export function drawSnakeModel(
   if (head.x < -160 || head.y < -160 || head.x > width + 160 || head.y > height + 160) return;
   if (s.name) {
     const label = `${s.flag ?? ""} ${s.name}`.trim();
-    ctx.font = "bold 12px sans-serif";
+    ctx.font = "bold 14px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const w = ctx.measureText(label).width + 12;
     const y = s.avatar ? head.y + r + 18 : head.y - r - 14;
-    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.fillStyle = "rgba(0,0,0,0.75)";
     ctx.beginPath();
     ctx.roundRect?.(head.x - w / 2, y - 9, w, 18, 9);
     ctx.fill();
     ctx.fillStyle = s.isSelf ? "#fde047" : "#ffffff";
     ctx.fillText(label, head.x, y);
+  }
+  if (s.level) {
+    ctx.font = "bold 12px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(0,0,0,0.65)";
+    const y = s.avatar ? head.y + r + 32 : head.y - r - 28;
+    ctx.strokeText(levelName(s.level), head.x, y);
+    ctx.fillStyle = "#a7f3d0";
+    ctx.fillText(levelName(s.level), head.x, y);
   }
   const tail = s.points[s.points.length - 1]!;
   if (s.flag && s.points.length > 4) {
@@ -90,6 +106,18 @@ export function drawSnakeModel(
     ctx.fillText(s.flag, tail.x, tail.y);
   }
   const cos = Math.cos(s.angle), sin = Math.sin(s.angle);
+  let states = mouths.get(ctx);
+  if (!states) mouths.set(ctx, (states = new Map()));
+  const mouth = updateMouth(states.get(s.id), Boolean(s.hungry), s.score ?? 0, time);
+  states.set(s.id, mouth);
+  const open = mouthSize(mouth, time);
+  if (open > 0.05) {
+    ctx.fillStyle = "#3f0d12";
+    ctx.beginPath();
+    ctx.moveTo(head.x + cos * r * 0.25, head.y + sin * r * 0.25);
+    ctx.arc(head.x + cos * r * 0.25, head.y + sin * r * 0.25, r * 0.95, s.angle - open * 0.75, s.angle + open * 0.75);
+    ctx.fill();
+  }
   for (const side of [1, -1]) {
     const x = head.x - sin * r * 0.5 * side + cos * r * 0.4;
     const y = head.y + cos * r * 0.5 * side + sin * r * 0.4;
@@ -104,5 +132,5 @@ export function drawSnakeModel(
       ctx.fill();
     }
   }
-  drawAvatarCharm(ctx, s.id, s.avatar ?? "", head.x, head.y, r, s.angle, time, s.glow);
+  drawAvatarCharm(ctx, s.id, s.avatar ?? "", head.x, head.y, r, s.angle, time, s.glow, s.boosting);
 }

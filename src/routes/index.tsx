@@ -2,9 +2,13 @@ import CustomRoom from "@/components/CustomRoom";
 import LiveArena from "@/components/LiveArena";
 import { CosmeticPreview } from "@/components/CosmeticPreview";
 import { Button } from "@/components/ui/button";
-import { liveServerUrl, shouldStartPractice } from "@/lib/game/liveConnection";
+import { liveServerUrl, shouldStartPractice, wakeLiveServer } from "@/lib/game/liveConnection";
 import { drawSnakeModel } from "@/lib/game/renderSnake";
 import { createArenaFx } from "@/lib/game/arenaFx";
+import { foodAhead } from "@/lib/game/eating";
+import { addLocalXp, matchXp, setServerXp } from "@/lib/levels";
+import { LevelBar, LevelUp, usePlayerLevel } from "@/components/PlayerLevel";
+import { BoostButton, HudStats } from "@/components/ArenaHud";
 import { drawParticles, emitEffect as emitParticles, type Particle } from "@/lib/game/effects";
 import { drawAvatarCharm } from "@/lib/game/avatarCharm";
 import { SpatialGrid } from "@/lib/game/spatialGrid";
@@ -347,7 +351,7 @@ function makeSnake(mapSize: number, isPlayer: boolean, colors?: [string, string]
     isPlayer,
     ai: isPlayer ? undefined : { changeIn: 0, boostCd: 0, traits },
     powers: {},
-    flag: isPlayer ? flag : "🤖",
+    flag: isPlayer ? flag : "",
   };
 }
 
@@ -451,10 +455,16 @@ function Game() {
   const [lastPayout, setLastPayout] = useState(0);
   const [shopMsg, setShopMsg] = useState("");
   const [showLeaderboard, setShowLeaderboard] = useState(false);
-  const [lbTab, setLbTab] = useState<"GLOBAL" | "WEEKLY" | "FRIENDS">("GLOBAL");
+  const [myRanked, setMyRanked] = useState<{ name: string; best: number } | null>(null);
+  const [matchBoard, setMatchBoard] = useState<{ name: string; score: number; you: boolean; rank: number }[]>([]);
   const [showStatsPanel, setShowStatsPanel] = useState(false);
   const [rankStatus, setRankStatus] = useState("RANKED READY");
   const [xp, setXp] = useState(0);
+  const playerLevel = usePlayerLevel().level;
+  const levelRef = useRef(playerLevel);
+  levelRef.current = playerLevel;
+  const [eatSound, setEatSound] = useState(true);
+  useEffect(() => { setEatSound(localStorage.getItem("slitherEatSound") !== "off"); }, []);
   const playerKeyRef = useRef("");
   const matchStartRef = useRef(0);
   const [matchTime, setMatchTime] = useState(0);
@@ -473,6 +483,7 @@ function Game() {
   const [showServers, setShowServers] = useState(false);
   const [showCustom, setShowCustom] = useState(false);
   const [inviteCode, setInviteCode] = useState("");
+  useEffect(() => wakeLiveServer(liveServerUrl()), []);
   // An invitation link (?room=CODE) opens the join screen with the code filled in.
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -551,6 +562,8 @@ function Game() {
           };
           setStats(synced);
           setXp(profile.xp);
+          setServerXp(profile.xp, false);
+          setMyRanked({ name: profile.display_name, best: profile.best_score });
           writeServerCoins(profile.coins);
         } else if (localStorage.getItem(PENDING_KEY) === null) {
           // Keep coins earned before the first ranked profile exists.
@@ -590,6 +603,26 @@ function Game() {
       refreshRankings().catch(() => undefined);
     }, 12000);
     return () => clearInterval(t);
+  }, [started, dead]);
+
+  // Standings of the match on screen, read from the snakes themselves.
+  useEffect(() => {
+    if (!started || dead) return;
+    const update = () => {
+      const st = stateRef.current;
+      if (!st) return;
+      const all = [st.player, ...st.enemies].filter((s) => s.alive).map((s) => ({
+        name: s.isPlayer ? "You" : s.name ?? "Bot",
+        score: Math.floor(Math.max(0, s.length - START_LEN)),
+        you: Boolean(s.isPlayer),
+      })).sort((a, b) => b.score - a.score).map((row, i) => ({ ...row, rank: i + 1 }));
+      const top = all.slice(0, 5);
+      const you = all.find((row) => row.you);
+      setMatchBoard(you && you.rank > 5 ? [...top, you] : top);
+    };
+    update();
+    const timer = setInterval(update, 500);
+    return () => clearInterval(timer);
   }, [started, dead]);
 
   const stateRef = useRef<{
@@ -1057,8 +1090,11 @@ function Game() {
           const p = between(s.segments, i);
           return { x: p.x + offX, y: p.y + offY };
         }),
-        radius: s.size, angle: s.angle, color: s.color, glow: s.glow,
-        name: s.name && !s.isPlayer ? `🤖 ${s.name}` : s.name,
+        radius: s.size, angle: s.angle, score: s.length - START_LEN,
+        level: s.isPlayer ? levelRef.current : 0,
+        hungry: Boolean(s.isPlayer)
+          && foodAhead(foodIndex.nearby(at.x, at.y, s.size + 60), at, s.angle, s.size + 60), color: s.color, glow: s.glow,
+        name: s.name,
         isSelf: s.isPlayer, flag: s.flag, avatar: s.avatar,
         shield: Boolean(s.powers.shield), boosting: Boolean(s.boosting || s.powers.speed),
       }, viewWidth, viewHeight, time);
@@ -1427,11 +1463,14 @@ function Game() {
           })).then((result) => {
             if (!result.ok) {
               addPending(matchReward(s, defeatsRef.current));
+              addLocalXp(matchXp(s, defeatsRef.current));
               setRankStatus("SAVE FAILED");
               return;
             }
             setRankStatus("RANKED SAVED");
             setXp(result.profile.xp);
+            setServerXp(result.profile.xp, true);
+            setMyRanked({ name: result.profile.display_name, best: result.profile.best_score });
             writeServerCoins(result.profile.coins);
             setStats({
               best: result.profile.best_score,
@@ -1442,6 +1481,7 @@ function Game() {
             refreshRankings().catch(() => undefined);
           }).catch(() => {
             addPending(matchReward(s, defeatsRef.current));
+              addLocalXp(matchXp(s, defeatsRef.current));
             setRankStatus("OFFLINE PROGRESS");
           });
         }
@@ -1563,40 +1603,21 @@ function Game() {
 
       {started && !dead && (
         <>
-          {/* Global rankings remain distinct from the local practice match. */}
-          <div className="pointer-events-none absolute right-2 top-2 min-w-[148px] max-w-[52vw] overflow-hidden rounded-xl bg-black/45 text-[9px] shadow-xl ring-1 ring-emerald-300/20 sm:right-3 sm:top-3 sm:min-w-[180px] sm:max-w-none sm:text-[10px]">
-            <div className="flex items-center justify-between bg-emerald-950/55 px-2 py-1.5 sm:px-3">
-              <span className="font-black tracking-wider text-white">GLOBAL TOP</span>
-              <span className="text-green-300">AI PRACTICE</span>
-            </div>
-            <div className="flex items-center px-2 py-1 text-[7px] font-bold tracking-widest text-white/45 sm:px-3 sm:text-[8px]">
-              <span className="w-5">#</span><span className="flex-1">PLAYER</span><span>SCORE</span>
-            </div>
-            <div className="space-y-0.5 px-2 font-mono sm:px-3">
-              {topPlayers.slice(0, 8).map((p, i) => (
-                <div
-                  key={p.name + i}
-                  className={`items-center gap-1.5 ${i >= 5 ? "hidden sm:flex" : "flex"}`}
-                >
-                  <span className="w-4 text-yellow-300/90">{i < 3 ? ["①", "②", "③"][i] : i + 1}</span>
-                  <span>{p.flag}</span>
-                  <span className="w-12 truncate font-bold sm:w-16" style={{ color: p.color }}>{p.name}</span>
-                  <span className="ml-auto tabular-nums text-white/85">{p.score}</span>
-                </div>
-              ))}
-            </div>
-            <div className="mt-1 border-t border-emerald-300/15 bg-emerald-400/10 px-2 py-1.5 font-mono sm:px-3">
-              <div className="flex items-center gap-2">
-                <span className="text-emerald-200">YOU · LOCAL AI</span>
-                <span className="ml-auto tabular-nums font-black text-yellow-300">{score.toLocaleString()}</span>
+          <div className="pointer-events-none absolute right-2 top-2 w-[188px] rounded-xl bg-black/75 px-2.5 py-2 text-[13px] font-bold text-white shadow-xl">
+            <div className="mb-1 flex justify-between text-[11px] font-black tracking-widest"><span>THIS MATCH</span><span className="text-green-300">AI PRACTICE</span></div>
+            {matchBoard.map((row) => (
+              <div key={row.rank} className={`flex gap-2 ${row.you ? "text-yellow-300" : ""}`}>
+                <span className="w-5">{row.rank}</span>
+                <span className="flex-1 truncate">{row.name}</span>
+                <span className="tabular-nums">{row.score}</span>
               </div>
-            </div>
+            ))}
           </div>
 
           {/* Live join feed — persistent world feel */}
           <div className="pointer-events-none absolute right-2 top-28 flex max-w-[60vw] flex-col items-end gap-1 sm:right-3 sm:top-40 sm:max-w-none">
             {joinFeed.map((j) => (
-              <div key={j.id} className="truncate rounded-full bg-black/40 px-2.5 py-1 text-[9px] font-bold text-white/90 ring-1 ring-white/10 animate-in fade-in slide-in-from-right sm:px-3 sm:text-[10px]">
+              <div key={j.id} className="truncate rounded-full bg-black/40 px-2.5 py-1 text-[11px] font-bold text-white/90 ring-1 ring-white/10 animate-in fade-in slide-in-from-right sm:px-3 sm:text-[12px]">
                 {j.text}
               </div>
             ))}
@@ -1607,11 +1628,11 @@ function Game() {
             {(Object.keys(activePowers) as PowerType[]).map((k) => (
               <div
                 key={k}
-                className="flex items-center gap-1.5 rounded-full bg-black/40 px-2 py-1 text-[10px]"
+                className="flex items-center gap-1.5 rounded-full bg-black/40 px-2 py-1 text-[12px]"
                 style={{ boxShadow: `0 0 10px ${POWER_COLORS[k]}` }}
               >
                 <span>{POWER_LABEL[k]}</span>
-                <span className="text-white/60">
+                <span className="text-white/90">
                   {Math.max(0, Math.ceil((activePowers[k] ?? 0) / 1000))}s
                 </span>
               </div>
@@ -1627,24 +1648,8 @@ function Game() {
             <Settings aria-hidden="true" />
           </button>
 
-          {/* Bottom stats: LENGTH & KILLS — kept clear of the minimap on phones */}
-          <div className="pointer-events-none absolute bottom-3 right-2 flex gap-2 sm:bottom-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:gap-3">
-            <div className="flex items-center gap-2 rounded-2xl bg-[#0d3b1c]/90 px-3 py-2 shadow-lg ring-2 ring-black/30 sm:gap-3 sm:px-5 sm:py-3">
-              <span className="text-lg sm:text-2xl">📏</span>
-              <div>
-                <div className="text-base font-black leading-none sm:text-xl">{score}</div>
-                <div className="text-[9px] tracking-widest text-white/70 sm:text-[10px]">LENGTH</div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 rounded-2xl bg-[#0d3b1c]/90 px-3 py-2 shadow-lg ring-2 ring-black/30 sm:gap-3 sm:px-5 sm:py-3">
-              <span className="text-lg sm:text-2xl">💀</span>
-              <div>
-                <div className="text-base font-black leading-none sm:text-xl">{defeats}</div>
-                <div className="text-[9px] tracking-widest text-white/70 sm:text-[10px]">KILLS</div>
-              </div>
-            </div>
-          </div>
-
+          <HudStats length={score} kills={defeats} />
+          <BoostButton onBoost={(on) => { if (stateRef.current) stateRef.current.boost = on; }} />
 
           {/* touch surface: first finger steers (joystick), any extra finger = boost */}
           <div
@@ -1657,7 +1662,7 @@ function Game() {
           />
           <div ref={stickBaseRef} className="pointer-events-none absolute left-0 top-0 z-20 -ml-[60px] -mt-[60px] h-[120px] w-[120px] rounded-full border-2 border-white/40 bg-white/10" style={{ display: "none" }} />
           <div ref={stickKnobRef} className="pointer-events-none absolute left-0 top-0 z-20 -ml-[25px] -mt-[25px] h-[50px] w-[50px] rounded-full bg-yellow-300/80" style={{ display: "none" }} />
-          <div ref={stickHintRef} className="pointer-events-none absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-[10px] font-bold text-white/80" style={{ display: "none" }}>
+          <div ref={stickHintRef} className="pointer-events-none absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-[12px] font-bold text-white/80" style={{ display: "none" }}>
             tap with a 2nd finger to BOOST
           </div>
 
@@ -1723,6 +1728,14 @@ function Game() {
                   className="w-full accent-yellow-400"
                 />
               </div>
+              <label className="flex items-center justify-between text-sm font-bold text-white">
+                <span>🍔 Food sounds</span>
+                <input type="checkbox" className="h-5 w-5 accent-yellow-400" checked={eatSound}
+                  onChange={(e) => {
+                    setEatSound(e.target.checked);
+                    try { localStorage.setItem("slitherEatSound", e.target.checked ? "on" : "off"); } catch { /* ignore */ }
+                  }} />
+              </label>
               <div>
                 <div className="mb-1 flex justify-between text-sm font-bold text-white">
                   <span>🎵 Music</span><span>{musicVol}%</span>
@@ -1793,7 +1806,7 @@ function Game() {
                   className="cosmetic-tab" aria-pressed={active}
                 >
                   <div className="text-2xl">{tab.icon}</div>
-                  <div className="text-[10px] font-black text-white">{tab.label}</div>
+                  <div className="text-[12px] font-black text-white">{tab.label}</div>
                 </Button>
               );
             })}
@@ -1838,7 +1851,7 @@ function Game() {
                       </div>
                       <div className="flex flex-col items-end">
                         <span className="text-sm font-bold text-white">{s.name}</span>
-                        <span className="text-[8px] font-black tracking-wider" style={{ color: tier.color }}>
+                        <span className="text-[11px] font-black tracking-wider" style={{ color: tier.color }}>
                           {tier.label}
                         </span>
                       </div>
@@ -1852,7 +1865,7 @@ function Game() {
                         </div>
                       ) : (
                         <span
-                          className="rounded-full bg-black/40 px-2 py-1 text-[10px] font-black"
+                          className="rounded-full bg-black/40 px-2 py-1 text-[12px] font-black"
                           style={{ color: tier.color, boxShadow: `0 0 0 2px ${tier.ring}` }}
                         >
                           🔒 {cost}🪙
@@ -1897,13 +1910,13 @@ function Game() {
                       title={a.label}
                     >
                       <span className={unlocked ? "cosmetic-avatar-icon" : "cosmetic-avatar-icon opacity-70"}>
-                        {a.emoji || <span className="text-[10px] font-black text-white">NONE</span>}
+                        {a.emoji || <span className="text-[12px] font-black text-white">NONE</span>}
                       </span>
                       <span className="cosmetic-avatar-name">{a.label}</span>
                       {selected && <span className="cosmetic-avatar-badge">✓ EQUIPPED</span>}
                       {!unlocked && (
                         <span
-                          className="rounded-full bg-black/70 px-1.5 text-[9px] font-black"
+                          className="rounded-full bg-black/70 px-1.5 text-[11px] font-black"
                           style={{ color: tier.color }}
                         >
                           {cost}🪙
@@ -1946,7 +1959,7 @@ function Game() {
                       <CosmeticPreview colors={t.colors} label={t.name} selected={selected} />
                       <div className="min-w-0">
                         <div className="truncate text-xs font-black text-white">{t.name}</div>
-                        <div className="text-[8px] font-black tracking-wider" style={{ color: tier.color }}>
+                        <div className="text-[11px] font-black tracking-wider" style={{ color: tier.color }}>
                           {tier.label}
                         </div>
                       </div>
@@ -1954,7 +1967,7 @@ function Game() {
                         selected && <span className="ml-auto text-yellow-200">✓</span>
                       ) : (
                         <span
-                          className="ml-auto rounded-full bg-black/40 px-1.5 py-0.5 text-[9px] font-black"
+                          className="ml-auto rounded-full bg-black/40 px-1.5 py-0.5 text-[11px] font-black"
                           style={{ color: tier.color }}
                         >
                           🔒{cost}
@@ -2084,6 +2097,7 @@ function Game() {
               <button className="portrait-best" onClick={() => setShowLeaderboard(true)} aria-label={`Best score ${stats.best}. Open leaderboard`}>
                 BEST: {stats.best.toLocaleString()}
               </button>
+            <LevelBar />
               <div className="portrait-profile">
                 <button className="portrait-avatar" onClick={() => { setSkinsTab("AVATARS"); setShowSkins(true); }} aria-label="Choose avatar">
                   {AVATARS.find((a) => a.id === avatarId)?.emoji || "🐍"}
@@ -2129,7 +2143,7 @@ function Game() {
                 { l: "Games", v: stats.games, c: "text-cyan-300" },
               ].map((s) => (
                 <div key={s.l} className="rounded-xl bg-white/5 px-3 py-2 ring-1 ring-white/10">
-                  <div className="text-[9px] uppercase text-white/50">{s.l}</div>
+                  <div className="text-[11px] uppercase text-white/90">{s.l}</div>
                   <div className={`text-lg font-black ${s.c}`}>{s.v}</div>
                 </div>
               ))}
@@ -2159,35 +2173,21 @@ function Game() {
               <div className="h-9 w-9" />
             </div>
 
-            <div className="mt-4 flex rounded-xl bg-white/5 p-1 ring-1 ring-white/10">
-              {(["GLOBAL", "WEEKLY", "FRIENDS"] as const).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setLbTab(t)}
-                  className={`flex-1 rounded-lg py-2 text-[11px] font-black tracking-wide ${
-                    lbTab === t ? "bg-violet-600 text-white" : "text-white/60"
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
+            <div className="mt-4 text-center text-sm font-bold text-white">
+              All-time best scores · Your best on this device: <span className="text-yellow-300">{Math.floor(stats.best).toLocaleString()}</span>
             </div>
 
             <div className="mt-3 rounded-2xl bg-white/5 p-2 ring-1 ring-white/10">
-              <div className="flex px-2 pb-1 text-[9px] font-black tracking-widest text-white/40">
+              <div className="flex px-2 pb-1 text-[11px] font-black tracking-widest text-white/90">
                 <span className="w-10">RANK</span>
                 <span className="flex-1">PLAYER</span>
                 <span>SCORE</span>
               </div>
               {(() => {
-                const div = lbTab === "GLOBAL" ? 1 : lbTab === "WEEKLY" ? 3 : 9;
-                const rows = topPlayers
-                  .map((p) => ({ ...p, score: Math.round(p.score / div) }))
-                  .concat([{ name: nickname || "You", flag: "🎮", color: "#4ade80", score: stats.best }])
-                  .sort((a, b) => b.score - a.score)
-                  .slice(0, 10);
+                const rows = topPlayers.slice(0, 10);
+                if (!rows.length) return <div className="px-2 py-4 text-center text-sm font-bold text-white">No ranked scores to show yet.</div>;
                 return rows.map((p, i) => {
-                  const you = p.name === (nickname || "You");
+                  const you = p.name === myRanked?.name && p.score === myRanked.best;
                   return (
                     <div
                       key={`${p.name}-${i}`}
@@ -2195,7 +2195,7 @@ function Game() {
                         you ? "bg-emerald-500/15 ring-1 ring-emerald-400/40" : i % 2 ? "bg-white/[0.03]" : ""
                       }`}
                     >
-                      <span className="w-10 text-center text-sm font-black text-white/70">
+                      <span className="w-10 text-center text-sm font-black text-white/90">
                         {i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1}
                       </span>
                       <span
@@ -2228,6 +2228,7 @@ function Game() {
       )}
 
 
+      <LevelUp />
       {showCustom && (
         <CustomRoom
           nickname={nickname}
@@ -2235,6 +2236,7 @@ function Game() {
           glow={resolveColors(themeId, skinId)[1]}
           avatar={AVATARS.find((a) => a.id === avatarId)?.emoji || ""}
           effectId={effectId}
+          level={playerLevel}
           flag={SKINS.find((s) => s.id === skinId)?.flag ?? ""}
           soundVol={soundVol}
           musicVol={musicVol}
@@ -2252,6 +2254,7 @@ function Game() {
           profileKey={playerKeyRef.current}
           color={resolveColors(themeId, skinId)[0]}
           glow={resolveColors(themeId, skinId)[1]}
+          level={playerLevel}
           flag={SKINS.find((s) => s.id === skinId)?.flag ?? ""}
           avatar={AVATARS.find((a) => a.id === avatarId)?.emoji || ""}
           effectId={effectId}
@@ -2276,16 +2279,16 @@ function Game() {
             </h2>
 
             <div className="mt-3 text-center">
-              <div className="text-[10px] font-black tracking-widest text-white/50">SCORE</div>
+              <div className="text-[12px] font-black tracking-widest text-white/90">SCORE</div>
               <div className="text-4xl font-black tabular-nums text-white">{score.toLocaleString()}</div>
-              <div className="mt-1 text-[10px] font-black tracking-widest text-yellow-300/90">BEST SCORE</div>
+              <div className="mt-1 text-[12px] font-black tracking-widest text-yellow-300/90">BEST SCORE</div>
               <div className="text-lg font-black tabular-nums text-yellow-300">{stats.best.toLocaleString()}</div>
             </div>
 
             <div className="mx-auto mt-3 flex w-fit items-center gap-2 rounded-full bg-yellow-400/10 px-4 py-1.5 ring-1 ring-yellow-300/40">
               <span className="text-lg">🪙</span>
               <span className="text-lg font-black text-yellow-300">+{lastPayout}</span>
-              <span className="text-[10px] font-black tracking-wide text-yellow-200">5× SCORE BONUS</span>
+              <span className="text-[12px] font-black tracking-wide text-yellow-200">5× SCORE BONUS</span>
             </div>
 
             <div className="mt-4 divide-y divide-white/10 rounded-2xl bg-white/5 px-3 ring-1 ring-white/10">

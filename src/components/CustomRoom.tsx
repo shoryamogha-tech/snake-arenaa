@@ -19,6 +19,9 @@ import { adjustCoins, COINS_PER_KILL, remainingScorePayout } from "@/lib/economy
 import { Button } from "@/components/ui/button";
 import { drawSnakeModel, snakeRadius } from "@/lib/game/renderSnake";
 import { createArenaFx } from "@/lib/game/arenaFx";
+import { foodAhead } from "@/lib/game/eating";
+import { addLocalXp, matchXp } from "@/lib/levels";
+import { BoostButton, HudStats } from "@/components/ArenaHud";
 import { easeBody } from "@/lib/game/bodyShape";
 import { drawParticles, emitEffect, type Particle } from "@/lib/game/effects";
 import { createSharedFood, type FoodClaim } from "@/lib/game/sharedFood";
@@ -60,7 +63,7 @@ type RoomEvent = { id: number; kind: string; message: string; created_at: string
 
 type Vec = { x: number; y: number };
 type Seg = Vec;
-type Remote = { glow?: string; flag?: string; avatar?: string; effect?: string;
+type Remote = { level?: number; glow?: string; flag?: string; avatar?: string; effect?: string;
   id: string;
   name: string;
   color: string;
@@ -152,6 +155,7 @@ export default function CustomRoom({
   avatar = "",
   effectId = "none",
   flag = "",
+  level = 0,
   soundVol = 0.7,
   musicVol = 0.4,
   inviteCode = "",
@@ -163,6 +167,7 @@ export default function CustomRoom({
   avatar?: string;
   effectId?: string;
   flag?: string;
+  level?: number;
   soundVol?: number;
   musicVol?: number;
   inviteCode?: string;
@@ -420,6 +425,7 @@ export default function CustomRoom({
     }
     if (room.status === "ended" && view !== "results") {
       settleScoreCoins();
+      addLocalXp(matchXp(scoreRef.current, killsRef.current), `${room.id}:${room.started_at}`);
       // Send the final score; the last timed update may be two seconds old.
       void updatePlayerStats({ data: {
         roomId: room.id, playerId, accessToken, score: scoreRef.current,
@@ -739,7 +745,7 @@ export default function CustomRoom({
           channelRef.current?.send({
             type: "broadcast",
             event: "snake",
-            payload: { id: playerId, name, color, glow, flag, avatar, effect: effectId, segs, score: scoreRef.current, alive: p.alive },
+            payload: { id: playerId, name, color, glow, flag, level, avatar, effect: effectId, segs, score: scoreRef.current, alive: p.alive },
           });
         }
       }
@@ -805,14 +811,15 @@ export default function CustomRoom({
         const from = segs[i + 1] ?? to;
         return { x: from.x + (to.x - from.x) * blend + ox, y: from.y + (to.y - from.y) * blend + oy };
       });
-      const show = (id: string, points: Seg[], who: { color: string; glow?: string; name: string; flag?: string; avatar?: string; effect?: string; score: number }, self: boolean) => {
+      const show = (id: string, points: Seg[], who: { color: string; glow?: string; name: string; flag?: string; level?: number; avatar?: string; effect?: string; score: number }, self: boolean) => {
         const next = points[1] ?? points[0]!;
         const angle = Math.atan2(points[0]!.y - next.y, points[0]!.x - next.x);
         const radius = snakeRadius(who.score);
         const glowColor = who.glow ?? who.color;
         drawSnakeModel(ctx, {
           id, points, radius, angle, color: who.color, glow: glowColor, name: who.name,
-          flag: who.flag, avatar: who.avatar, isSelf: self, boosting: self && stateRef.current?.boost,
+          flag: who.flag, level: who.level, avatar: who.avatar, isSelf: self, score: who.score,
+          hungry: foodAhead(food, { x: points[0]!.x - ox, y: points[0]!.y - oy }, angle, radius + 60), boosting: self && stateRef.current?.boost,
         }, w, h, ts);
         emitEffect(particles, who.effect ?? "none", { segments: points.map((pt) => ({ x: pt.x - ox, y: pt.y - oy })), angle, size: radius, glow: glowColor }, elapsed);
       };
@@ -826,7 +833,21 @@ export default function CustomRoom({
       }
       fx.track("private-player", st.player.segments[0]!, scoreRef.current, !deadRef.current, color, true, ts);
       if (!deadRef.current)
-        show("private-player", toView(st.player.segments, alpha), { color, glow, name, flag, avatar, effect: effectId, score: scoreRef.current }, true);
+        show("private-player", toView(st.player.segments, alpha), { color, glow, name, flag, level, avatar, effect: effectId, score: scoreRef.current }, true);
+      // Same minimap position as Offline: bottom left.
+      const mapR = 44, mapX = mapR + 10, mapY = h - mapR - 10;
+      ctx.fillStyle = "rgba(10,35,20,0.8)";
+      ctx.beginPath();
+      ctx.arc(mapX, mapY, mapR, 0, Math.PI * 2);
+      ctx.fill();
+      const dot = (x: number, y: number, fill: string, size: number) => {
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.arc(mapX + ((x - CX) / ARENA_R) * mapR, mapY + ((y - CX) / ARENA_R) * mapR, size, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      for (const rp of remotesRef.current.values()) if (rp.alive && rp.segs[0] && Date.now() - rp.t < 4000) dot(rp.segs[0].x, rp.segs[0].y, rp.color, 2.5);
+      if (!deadRef.current) dot(p.x, p.y, "#ffffff", 3.5);
       fx.draw(ctx, (x, y) => ({ x: x + ox, y: y + oy }), ts);
       ctx.restore();
 
@@ -946,7 +967,9 @@ export default function CustomRoom({
   const onTouchMove = (e: React.TouchEvent) => stickRef.current?.move(Array.from(e.changedTouches));
   const onTouchEnd = (e: React.TouchEvent) => stickRef.current?.end(Array.from(e.changedTouches));
 
-  const ranked = [...players].sort((a, b) => b.score - a.score || b.kills - a.kills);
+  const ranked = players
+    // Your own row follows the live counters instead of the last server update.
+    .map((p) => (view === "playing" && p.player_id === playerId ? { ...p, score, kills } : p)).sort((a, b) => b.score - a.score || b.kills - a.kills);
   const shell = "absolute inset-0 z-50 overflow-y-auto";
 
   // ---------------- gameplay view ----------------
@@ -965,11 +988,11 @@ export default function CustomRoom({
 
         {/* live event feed — top-left, under the settings button */}
         <div className="pointer-events-none absolute left-2 top-12 z-20 w-40 space-y-1 sm:left-3 sm:top-14 sm:w-52">
-          <div className="rounded-lg bg-black/40 px-2 py-1 text-[9px] font-black tracking-widest text-white/80 sm:text-[10px]">
+          <div className="rounded-lg bg-black/40 px-2 py-1 text-[11px] font-black tracking-widest text-white/80 sm:text-[12px]">
             📡 LIVE FEED {connected ? "●" : "○"}
           </div>
           {events.slice(0, 5).map((ev) => (
-            <div key={ev.id} className="truncate rounded-lg bg-black/30 px-2 py-1 text-[9px] text-white/90 sm:text-[10px]">
+            <div key={ev.id} className="truncate rounded-lg bg-black/30 px-2 py-1 text-[11px] text-white/90 sm:text-[12px]">
               {ev.kind === "kill" ? "💀" : ev.kind === "respawn" ? "✨" : "👋"} {ev.message}
             </div>
           ))}
@@ -1023,13 +1046,13 @@ export default function CustomRoom({
 
 
         {reconnecting && (
-          <div className="pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 rounded-full bg-red-600/90 px-3 py-1 text-[10px] font-black text-white">
+          <div className="pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 rounded-full bg-red-600/90 px-3 py-1 text-[12px] font-black text-white">
             RECONNECTING…
           </div>
         )}
         {/* scoreboard — top-right */}
-        <div className="pointer-events-none absolute right-2 top-2 z-20 max-w-[52vw] rounded-xl bg-black/35 px-2 py-1.5 text-[9px] ring-1 ring-white/10 sm:right-3 sm:top-3 sm:max-w-none sm:px-3 sm:py-2 sm:text-[11px]">
-          <div className="mb-1 flex items-center justify-between gap-2 text-[8px] font-black tracking-widest text-white/70 sm:gap-4 sm:text-[9px]">
+        <div className="pointer-events-none absolute right-2 top-2 z-20 max-w-[52vw] rounded-xl bg-black/35 px-2 py-1.5 text-[11px] ring-1 ring-white/10 sm:right-3 sm:top-3 sm:max-w-none sm:px-3 sm:py-2 sm:text-[11px]">
+          <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-black tracking-widest text-white/90 sm:gap-4 sm:text-[11px]">
             <span>ROOM {room?.code}</span>
             <span className="text-yellow-300">{fmtClock(timeLeft)}</span>
           </div>
@@ -1045,16 +1068,8 @@ export default function CustomRoom({
           </div>
         </div>
 
-        <div className="pointer-events-none absolute bottom-3 right-2 z-20 flex gap-2 sm:bottom-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:gap-3">
-          <div className="rounded-2xl bg-black/50 px-3 py-2 text-center sm:px-5">
-            <div className="text-base font-black leading-none text-white sm:text-xl">{score}</div>
-            <div className="text-[9px] tracking-widest text-white/70 sm:text-[10px]">SCORE</div>
-          </div>
-          <div className="rounded-2xl bg-black/50 px-3 py-2 text-center sm:px-5">
-            <div className="text-base font-black leading-none text-red-300 sm:text-xl">{kills}</div>
-            <div className="text-[9px] tracking-widest text-white/70 sm:text-[10px]">KILLS</div>
-          </div>
-        </div>
+        <HudStats length={score} kills={kills} />
+        <BoostButton onBoost={(on) => { if (stateRef.current) stateRef.current.boost = on; }} />
 
 
           <div ref={stickBaseRef} className="pointer-events-none absolute left-0 top-0 z-20 -ml-[60px] -mt-[60px] h-[120px] w-[120px] rounded-full border-2 border-white/40 bg-white/10" style={{ display: "none" }} />
@@ -1062,13 +1077,13 @@ export default function CustomRoom({
 
         {inCountdown && (
           <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/70 backdrop-blur">
-            <div className="text-sm font-black tracking-[0.3em] text-white/70">MATCH STARTS IN</div>
+            <div className="text-sm font-black tracking-[0.3em] text-white/90">MATCH STARTS IN</div>
             <div className="text-8xl font-black text-yellow-300 drop-shadow">{Math.ceil(countdownLeft / 1000)}</div>
-            <div className="mt-2 text-xs text-white/60">{players.length} players • {room ? room.duration_seconds / 60 : 0} min</div>
+            <div className="mt-2 text-xs text-white/90">{players.length} players • {room ? room.duration_seconds / 60 : 0} min</div>
           </div>
         )}
 
-        {magnetSeconds > 0 && !death && <div role="status" className="pointer-events-none absolute left-16 top-16 rounded-full bg-black/60 px-3 py-1 text-sm font-bold text-white">🧲 MAGNET {magnetSeconds}s</div>}
+        {magnetSeconds > 0 && !death && <div role="status" className="pointer-events-none absolute left-1/2 top-24 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/60 px-3 py-1 text-sm font-bold text-white">🧲 MAGNET {magnetSeconds}s</div>}
         {invulnLeft > 0 && !death && (
           <div className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full bg-cyan-400/20 px-4 py-1 text-xs font-black text-cyan-100 ring-1 ring-cyan-300/50">
             SHIELDED {invulnLeft}s
@@ -1095,11 +1110,11 @@ export default function CustomRoom({
             <p className="text-white/80">Killed by <span className="font-black text-white">{death.killer}</span></p>
             <div className="flex gap-3">
               <div className="rounded-xl bg-white/10 px-5 py-2 text-center">
-                <div className="text-[10px] uppercase text-white/60">Score</div>
+                <div className="text-[12px] uppercase text-white/90">Score</div>
                 <div className="text-xl font-black text-yellow-300">{death.score}</div>
               </div>
               <div className="rounded-xl bg-white/10 px-5 py-2 text-center">
-                <div className="text-[10px] uppercase text-white/60">Kills</div>
+                <div className="text-[12px] uppercase text-white/90">Kills</div>
                 <div className="text-xl font-black text-red-300">{death.kills}</div>
               </div>
             </div>
@@ -1108,7 +1123,7 @@ export default function CustomRoom({
                 <div className="text-lg font-black text-white/85">
                   {adSeconds > 0 ? `Ad playing… ${adSeconds}s` : "Ad playing…"}
                 </div>
-                <div className="text-[11px] text-white/50">You resume only after the ad rewards you</div>
+                <div className="text-[11px] text-white/90">You resume only after the ad rewards you</div>
               </div>
             ) : respawning > 0 ? (
               <div className="mt-2 text-lg font-black text-white/80">Respawning in {respawning}…</div>
@@ -1140,7 +1155,7 @@ export default function CustomRoom({
               </div>
             )}
             {adNote && <p className="text-[11px] text-yellow-200/80">{adNote}</p>}
-            <p className="text-[11px] text-white/50">
+            <p className="text-[11px] text-white/90">
               Ad respawn keeps your score, kills and room • Play again resets your score to 0
             </p>
           </div>
@@ -1208,7 +1223,7 @@ export default function CustomRoom({
           >
             🔑 JOIN ROOM
           </button>
-          <p className="text-center text-xs text-white/70">
+          <p className="text-center text-xs text-white/90">
             Play a private match with friends. The host controls the room.
           </p>
         </div>
@@ -1216,7 +1231,7 @@ export default function CustomRoom({
 
       {view === "create" && (
         <div className="mt-8 w-full max-w-xs rounded-3xl bg-black/35 p-5 ring-2 ring-white/15">
-          <div className="text-center text-xs font-black tracking-widest text-white/70">MATCH DURATION</div>
+          <div className="text-center text-xs font-black tracking-widest text-white/90">MATCH DURATION</div>
           <div className="mt-3 grid grid-cols-3 gap-2">
             {([180, 300, 600] as const).map((d) => (
               <button
@@ -1242,13 +1257,13 @@ export default function CustomRoom({
 
       {view === "join" && (
         <div className="mt-8 w-full max-w-xs rounded-3xl bg-black/35 p-5 ring-2 ring-white/15">
-          <div className="text-center text-xs font-black tracking-widest text-white/70">ENTER ROOM CODE</div>
+          <div className="text-center text-xs font-black tracking-widest text-white/90">ENTER ROOM CODE</div>
           <input
             value={codeInput}
             onChange={(e) => setCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
             placeholder="ABC123"
             maxLength={6}
-            className="mt-3 w-full rounded-xl bg-black/40 px-4 py-3 text-center text-2xl font-black tracking-[0.4em] text-white outline-none ring-2 ring-white/20 placeholder:text-white/30"
+            className="mt-3 w-full rounded-xl bg-black/40 px-4 py-3 text-center text-2xl font-black tracking-[0.4em] text-white outline-none ring-2 ring-white/20 placeholder:text-white/90"
           />
           <button
             disabled={busy}
@@ -1263,7 +1278,7 @@ export default function CustomRoom({
       {view === "lobby" && room && (
         <div className="mt-6 w-full max-w-sm">
           <div className="rounded-3xl bg-black/35 p-5 text-center ring-2 ring-white/15">
-            <div className="text-[10px] font-black tracking-widest text-white/60">ROOM CODE</div>
+            <div className="text-[12px] font-black tracking-widest text-white/90">ROOM CODE</div>
             <div className="mt-1 text-4xl font-black tracking-[0.35em] text-yellow-300">{room.code}</div>
             <div className="mt-3 flex justify-center gap-2">
               <button
@@ -1305,13 +1320,13 @@ export default function CustomRoom({
                 🔗 SHARE
               </button>
             </div>
-            <div className="mt-3 text-xs font-bold text-white/70">
+            <div className="mt-3 text-xs font-bold text-white/90">
               ⏱ {room.duration_seconds / 60} minute match • {reconnecting ? "reconnecting…" : connected ? "connected" : "connecting…"}
             </div>
           </div>
 
           <div className="mt-4 rounded-3xl bg-black/35 p-4 ring-2 ring-white/15">
-            <div className="mb-2 text-[10px] font-black tracking-widest text-white/60">
+            <div className="mb-2 text-[12px] font-black tracking-widest text-white/90">
               PLAYERS ({players.length}/12)
             </div>
             <div className="space-y-1">
@@ -1324,8 +1339,8 @@ export default function CustomRoom({
                 >
                   <span className="h-3 w-3 rounded-full" style={{ background: p.color }} />
                   <span className="text-white">{p.name}</span>
-                  {p.player_id === playerId && <span className="text-[10px] text-white/60">(you)</span>}
-                  {p.is_host && <span className="ml-auto text-[10px] font-black text-yellow-300">👑 HOST</span>}
+                  {p.player_id === playerId && <span className="text-[12px] text-white/90">(you)</span>}
+                  {p.is_host && <span className="ml-auto text-[12px] font-black text-yellow-300">👑 HOST</span>}
                 </div>
               ))}
             </div>
@@ -1340,7 +1355,7 @@ export default function CustomRoom({
               ▶ START MATCH
             </button>
           ) : (
-            <div className="mt-4 rounded-full bg-black/40 px-6 py-4 text-center text-sm font-bold text-white/70">
+            <div className="mt-4 rounded-full bg-black/40 px-6 py-4 text-center text-sm font-bold text-white/90">
               Waiting for {room.host_name} to start…
             </div>
           )}
@@ -1365,7 +1380,7 @@ export default function CustomRoom({
                 <span className="w-6 text-lg font-black text-white/80">{i + 1}</span>
                 <span className="h-3 w-3 rounded-full" style={{ background: p.color }} />
                 <span className="font-black text-white">{p.name}</span>
-                {p.player_id === playerId && <span className="text-[10px] text-white/60">(you)</span>}
+                {p.player_id === playerId && <span className="text-[12px] text-white/90">(you)</span>}
                 <span className="ml-auto font-mono font-black text-yellow-200">{p.score}</span>
                 <span className="w-10 text-right font-mono text-red-300">💀{p.kills}</span>
               </div>
@@ -1385,7 +1400,7 @@ export default function CustomRoom({
               EXIT
             </button>
           </div>
-          {!isHost && <p className="mt-3 text-center text-xs text-white/60">Waiting for the host to start a rematch…</p>}
+          {!isHost && <p className="mt-3 text-center text-xs text-white/90">Waiting for the host to start a rematch…</p>}
         </div>
       )}
     </div>

@@ -4,6 +4,7 @@ export type SfxKind = "eat" | "bigEat" | "kill" | "death" | "click" | "respawn";
 let ctxRef: AudioContext | null = null;
 let adAudioMuted = false;
 let lastEatingTone = -Infinity;
+export const EAT_SOUND_KEY = "slitherEatSound";
 
 /** Silence procedural game audio while the native rewarded video is visible. */
 export function setAdAudioMuted(muted: boolean) {
@@ -26,8 +27,8 @@ type Tone = {
 // Each effect is one or more layered tones, so death/respawn read as events
 // rather than plain beeps.
 const CFG: Record<SfxKind, Tone[]> = {
-  eat: [{ f1: 660, f2: 990, dur: 0.09, type: "square", g: 0.14 }],
-  bigEat: [{ f1: 440, f2: 1320, dur: 0.22, type: "square", g: 0.22 }],
+  eat: [{ f1: 520, f2: 880, dur: 0.07, type: "sine", g: 0.14 }],
+  bigEat: [{ f1: 340, f2: 700, dur: 0.12, type: "triangle", g: 0.18 }],
   kill: [{ f1: 220, f2: 880, dur: 0.32, type: "sawtooth", g: 0.26 }],
   click: [{ f1: 900, f2: 1500, dur: 0.06, type: "triangle", g: 0.12 }],
   // Death: a heavy descending swell plus a low sub-thud underneath.
@@ -70,17 +71,19 @@ export function playSfx(kind: SfxKind, volPct: number) {
     const now = ctx.currentTime;
     // Cluster/magnet collection keeps audible feedback without hundreds of voices.
     if (kind === "eat" || kind === "bigEat") {
-      if (now - lastEatingTone < 0.055) return;
+      if (localStorage.getItem(EAT_SOUND_KEY) === "off" || now - lastEatingTone < 0.09) return;
       lastEatingTone = now;
     }
+    // A small random pitch change keeps repeated bites from grating.
+    const pitch = kind === "eat" || kind === "bigEat" ? 0.92 + Math.random() * 0.16 : 1;
     for (const t of CFG[kind]) {
       const start = now + (t.delay ?? 0);
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.connect(gain).connect(ctx.destination);
       osc.type = t.type;
-      osc.frequency.setValueAtTime(t.f1, start);
-      osc.frequency.exponentialRampToValueAtTime(Math.max(30, t.f2), start + t.dur);
+      osc.frequency.setValueAtTime(t.f1 * pitch, start);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(30, t.f2 * pitch), start + t.dur);
       gain.gain.setValueAtTime(0.0001, start);
       gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, t.g * vol), start + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + t.dur);

@@ -5,7 +5,7 @@ import { SpatialGrid } from "./spatialGrid";
 import { botTraits } from "./arenaRules";
 
 type Brain = { nextThink: number; heading: number; boost: boolean; difficulty: Difficulty; smart: boolean; veryEasy: boolean; startLength: number };
-type SpawnPose = Pick<LivePose, "id" | "name" | "bot" | "color" | "glow" | "flag" | "avatar" | "effect" | "difficulty"> & { startLength?: number; smart?: boolean; veryEasy?: boolean };
+type SpawnPose = Pick<LivePose, "id" | "name" | "bot" | "color" | "glow" | "flag" | "level" | "avatar" | "effect" | "difficulty"> & { startLength?: number; smart?: boolean; veryEasy?: boolean };
 type Input = { heading: number; boost: boolean; seq: number; at: number };
 const BOT_TUNING = {
   EASY: { reaction: .55, sight: 350, turn: 2.5, error: .28, aggression: .05 },
@@ -161,7 +161,7 @@ export class LiveWorld {
       if (!s.alive) {
         const brain = this.brains.get(s.id);
         if (s.bot && brain && this.time > brain.nextThink) this.spawn({ id: s.id, name: s.name, bot: true,
-          difficulty: brain.difficulty, color: s.color, glow: s.glow, flag: s.flag, avatar: s.avatar, effect: s.effect,
+          difficulty: brain.difficulty, color: s.color, glow: s.glow, flag: s.flag, level: s.level, avatar: s.avatar, effect: s.effect,
           smart: brain.smart, veryEasy: brain.veryEasy, startLength: brain.startLength });
         continue;
       }

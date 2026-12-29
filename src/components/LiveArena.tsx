@@ -6,10 +6,13 @@ import { LIVE_RULES, turnTowards, type LiveResult, type LiveSnapshot, type LiveS
 import { drawArenaFood, FOOD_RULES } from "@/lib/game/food";
 import { drawSnakeModel, snakeRadius } from "@/lib/game/renderSnake";
 import { createArenaFx } from "@/lib/game/arenaFx";
+import { foodAhead } from "@/lib/game/eating";
+import { addLocalXp, matchXp } from "@/lib/levels";
+import { HudStats } from "@/components/ArenaHud";
 import { drawParticles, emitEffect, type Particle } from "@/lib/game/effects";
 import { playSfx } from "@/lib/sfx";
 
-type Props = { nickname: string; profileKey: string; color: string; glow: string; flag: string; avatar: string; effectId: string; soundVol: number; onExit: () => void; onPractice: () => void };
+type Props = { nickname: string; profileKey: string; color: string; glow: string; flag: string; level: number; avatar: string; effectId: string; soundVol: number; onExit: () => void; onPractice: () => void };
 type Predicted = { x: number; y: number; angle: number; generation: number };
 export default function LiveArena(props: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -49,7 +52,7 @@ export default function LiveArena(props: Props) {
     };
     const colors = { color: /^#[\da-f]{6}$/i.test(props.color) ? props.color : "#22c55e", glow: /^#[\da-f]{6}$/i.test(props.glow) ? props.glow : "#a3e635" };
     const client = new LiveConnection({ url, name: (props.nickname.trim() || "Player").slice(0, 16), profileKey: props.profileKey,
-      cosmetics: { ...colors, flag: props.flag, avatar: props.avatar.slice(0, 12), effect: props.effectId },
+      cosmetics: { ...colors, flag: props.flag, level: props.level, avatar: props.avatar.slice(0, 12), effect: props.effectId },
       onStatus: value => {
         if (!alive) return;
         statusRef.current = value; setStatus(value);
@@ -74,6 +77,7 @@ export default function LiveArena(props: Props) {
       },
       onResult: value => {
         if (!alive) return; setResult(value);
+        addLocalXp(matchXp(value.score, value.kills), `live:${value.id}`);
         // Retain signed receipts, never award unverified wallet balance from JS.
         try {
           const pending: LiveResult[] = JSON.parse(localStorage.getItem("snakearenaPendingLiveResults") ?? "[]");
@@ -162,7 +166,8 @@ export default function LiveArena(props: Props) {
           });
           drawSnakeModel(ctx, {
             id: `${s.id}:${s.generation}`, points, radius, angle, color: s.color, glow: s.glow,
-            name: `${s.name}${s.bot ? " · BOT" : ""}`, isSelf: s.id === own.id, flag: s.flag, avatar: s.avatar,
+            name: `${s.name}${s.bot ? " · BOT" : ""}`, isSelf: s.id === own.id, flag: s.flag, level: s.bot ? 0 : s.level, score: s.score,
+            hungry: head.x > 0 && head.y > 0 && head.x < width && head.y < height && foodAhead(state.food, { x: hx, y: hy }, angle, 85), avatar: s.avatar,
             shield: s.shield > 0 || s.powers.shield > 0, boosting: s.boosting,
           }, width, height, now);
           emitEffect(particles, s.effect, { segments: points, angle, size: radius, glow: s.glow }, 16);
@@ -172,7 +177,7 @@ export default function LiveArena(props: Props) {
         ctx.strokeStyle = palette.boundary; ctx.globalAlpha = .65 + Math.sin(now / 350) * .2; ctx.lineWidth = 7;
         ctx.beginPath(); ctx.arc(center.x, center.y, LIVE_RULES.radius * scale, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
         // Lightweight tactical radar, with honest human/bot marker shapes.
-        const radarX = width - 56, radarY = height - 154, radarR = 40;
+        const radarX = 56, radarY = height - 154, radarR = 40;
         ctx.fillStyle = palette.hud; ctx.beginPath(); ctx.arc(radarX, radarY, radarR, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = palette["hud-border"]; ctx.stroke();
         for (const s of state.snakes) if (s.alive) {
           ctx.fillStyle = s.id === own.id ? textColor : s.color;
@@ -201,7 +206,8 @@ export default function LiveArena(props: Props) {
     <canvas ref={canvas} className="online-canvas" onPointerMove={e => { if (e.pointerType === "mouse") steer(e.clientX, e.clientY); }} onPointerDown={e => { if (e.pointerType !== "mouse") steer(e.clientX, e.clientY); }} />
     <div className="online-toolbar"><Button size="icon" variant="ghost" aria-label="Exit public match" title="Exit public match" onClick={props.onExit}><ArrowLeft size={18} /></Button><div><strong>SNAKE ARENA</strong><span aria-live="polite">{status}</span></div></div>
     <aside className="online-ranking"><h2>TOP 3</h2><ol>{rankings.map((s, i) => <li key={s.id} data-self={s.id === own?.id}><b>{i + 1}</b><span>{s.name}<small>{s.bot ? `BOT · ${s.difficulty}` : "PLAYER"}</small></span><b>{s.score}</b></li>)}</ol>{own && <div className="online-ranking-self"><span>YOU</span><b>{own.score}</b></div>}</aside>
-    <div className="online-score"><strong>{own?.score ?? 0}</strong><span>SCORE · {own?.kills ?? 0} KILLS</span>{own && own.powers.magnet > 0 && <span role="status">🧲 MAGNET {Math.ceil(own.powers.magnet)}s</span>}</div>
+    <HudStats length={own?.score ?? 0} kills={own?.kills ?? 0} />
+    <div className="arena-magnet">{own && own.powers.magnet > 0 && <span role="status">🧲 MAGNET {Math.ceil(own.powers.magnet)}s</span>}</div>
     <div className="online-joystick" role="slider" tabIndex={0} aria-label="Steering joystick" aria-valuemin={-180} aria-valuemax={180} aria-valuenow={Math.round(input.current.heading * 180 / Math.PI)}
       onKeyDown={e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); input.current.heading = Math.atan2(Math.sin(input.current.heading + (e.key === "ArrowLeft" ? -.15 : .15)), Math.cos(input.current.heading + (e.key === "ArrowLeft" ? -.15 : .15))); } }}
       onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); const r = e.currentTarget.getBoundingClientRect(); joystick.current = { id: e.pointerId, x: r.left + r.width / 2, y: r.top + r.height / 2 }; }}
