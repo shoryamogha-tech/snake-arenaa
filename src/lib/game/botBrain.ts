@@ -9,7 +9,7 @@ export type BotView = {
   prey: Iterable<Prey>;
 };
 
-export const isSkilledBot = (index: number) => index % 5 === 2;
+export { isSkilledBot } from "./arenaRules";
 const TURNS = [0, 0.3, -0.3, 0.6, -0.6, 1, -1, 1.5, -1.5, 2.2, -2.2, 3.1];
 
 export function smartSteer(view: BotView) {

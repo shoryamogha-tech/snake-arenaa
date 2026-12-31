@@ -19,4 +19,3 @@ export function botName(taken: Set<string>, random: () => number = Math.random):
 }
 
 export const botLevel = (random: () => number = Math.random) => 1 + Math.floor(random() * random() * 30);
-export const BOT_SIZE = 1.2;

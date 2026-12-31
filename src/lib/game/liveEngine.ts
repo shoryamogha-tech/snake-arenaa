@@ -2,9 +2,9 @@ import { createArenaFood, createRandomFoodSpawner, FOOD_RULES, MAGNET_DURATION_M
 import { snakeRadius } from "./renderSnake";
 import { LIVE_RULES, liveBotCount, liveBotIsSmart, liveBotStartLength, normalizeAngle, turnTowards, type Difficulty, type LiveFood, type LivePose, type LivePower, type LiveSnake, type LiveSnapshot, type Point } from "./liveProtocol";
 import { SpatialGrid } from "./spatialGrid";
-import { botTraits } from "./arenaRules";
+import { botScale, botTraits } from "./arenaRules";
 import { isSkilledBot, smartSteer } from "./botBrain";
-import { BOT_SIZE, botLevel, botName } from "./botNames";
+import { botLevel, botName } from "./botNames";
 import { isSafeSpawn } from "./spawnSafety";
 
 type Brain = { nextThink: number; heading: number; boost: boolean; difficulty: Difficulty; smart: boolean; skilled: boolean; veryEasy: boolean; startLength: number };
@@ -209,9 +209,9 @@ export class LiveWorld {
       s.segments.length = Math.min(s.segments.length, Math.floor(s.length));
       this.trails.get(s.id)?.push(head); s.ack = command?.seq ?? 0;
       const headRadius = snakeRadius(Math.max(0, s.length - 150));
-      const eatRadius = s.powers.magnet > 0 ? MAGNET_RADIUS : pickupRadius(headRadius * (s.bot ? BOT_SIZE : 1), 11);
+      const eatRadius = s.powers.magnet > 0 ? MAGNET_RADIUS : pickupRadius(headRadius * (s.bot ? botScale(s.length) : 1), 11);
       for (const item of foodGrid.nearby(head[0], head[1], eatRadius)) {
-        const range = s.powers.magnet > 0 ? MAGNET_RADIUS : pickupRadius(headRadius * (s.bot ? BOT_SIZE : 1), FOOD_RULES[item.value.kind].radius);
+        const range = s.powers.magnet > 0 ? MAGNET_RADIUS : pickupRadius(headRadius * (s.bot ? botScale(s.length) : 1), FOOD_RULES[item.value.kind].radius);
         if (distanceSquared(head, [item.x, item.y]) > range ** 2) continue;
         if (!this.food.delete(item.value.id)) continue;
         this.eaten.add(item.value.id); this.added.delete(item.value.id);
@@ -236,7 +236,7 @@ export class LiveWorld {
       for (const item of movedGrid.nearby(head[0], head[1], 40)) {
         const other = this.snakes.get(item.value.id);
         if (!other || other.id === s.id || item.value.index < 4 || other.shield > 0) continue;
-        if (segmentDistanceSquared([item.x, item.y], start, head) < (other.bot ? 19 * (1 + (BOT_SIZE - 1) / 2) : 19) ** 2) { deaths.set(s.id, other.id); break; }
+        if (segmentDistanceSquared([item.x, item.y], start, head) < (other.bot ? 19 * (1 + (botScale(other.length) - 1) / 2) : 19) ** 2) { deaths.set(s.id, other.id); break; }
       }
       if (deaths.has(s.id) && s.powers.shield > 0) { deaths.delete(s.id); s.powers.shield = 0; s.shield = 1; }
     }

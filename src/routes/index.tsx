@@ -7,7 +7,7 @@ import { drawSnakeModel } from "@/lib/game/renderSnake";
 import { createArenaFx } from "@/lib/game/arenaFx";
 import { foodAhead } from "@/lib/game/eating";
 import { isSkilledBot, smartSteer } from "@/lib/game/botBrain";
-import { BOT_SIZE, botLevel, botName } from "@/lib/game/botNames";
+import { botLevel, botName } from "@/lib/game/botNames";
 import { isSafeSpawn } from "@/lib/game/spawnSafety";
 import { MiniBoard, topRows, type BoardRow } from "@/components/MiniBoard";
 import { levelInfo } from "@/lib/levels";
@@ -20,7 +20,7 @@ import { SpatialGrid } from "@/lib/game/spatialGrid";
 import { createTouchStick } from "@/lib/game/touchStick";
 import { createRenderQuality } from "@/lib/game/renderQuality";
 import { advanceFixedSteps, SIMULATION_STEP_MS } from "@/lib/game/fixedStep";
-import { ARENA_SCALE, botTraits, largerArenaSize, type BotTraits } from "@/lib/game/arenaRules";
+import { ARENA_SCALE, botScale, botTraits, largerArenaSize, type BotTraits } from "@/lib/game/arenaRules";
 import portraitArena from "@/assets/portrait-arena-bg.jpg";
 import portraitLogo from "@/assets/snake-arena-portrait-logo.png";
 import { createFileRoute } from "@tanstack/react-router";
@@ -710,9 +710,8 @@ function Game() {
     const setUpBot = (bot: Snake, index: number) => {
       bot.name = botName(takenNames);
       bot.level = botLevel();
-      bot.size *= BOT_SIZE;
+      bot.size *= botScale(bot.length);
       bot.skilled = isSkilledBot(index);
-      if (bot.skilled && bot.ai) bot.ai.traits = { ...bot.ai.traits, veryEasy: false };
       for (let attempt = 0; attempt < 200; attempt++) {
         const at = randInArena(Math.max(200, bot.length * SEG_SPACING));
         for (let k = 0; k < bot.segments.length; k++) bot.segments[k] = { x: at.x - k * SEG_SPACING, y: at.y };

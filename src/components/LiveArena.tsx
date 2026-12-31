@@ -10,7 +10,7 @@ import { foodAhead } from "@/lib/game/eating";
 import { addLocalXp, matchXp } from "@/lib/levels";
 import { HudStats } from "@/components/ArenaHud";
 import { MiniBoard, topRows } from "@/components/MiniBoard";
-import { BOT_SIZE } from "@/lib/game/botNames";
+import { botScale } from "@/lib/game/arenaRules";
 import { drawParticles, emitEffect, type Particle } from "@/lib/game/effects";
 import { playSfx } from "@/lib/sfx";
 
@@ -157,7 +157,7 @@ export default function LiveArena(props: Props) {
           else if (old?.generation === s.generation) { hx = old.x + (s.x - old.x) * delay; hy = old.y + (s.y - old.y) * delay; }
           const head = toScreen(hx, hy);
           fx.track(s.id, { x: hx, y: hy }, s.score, true, s.color, s.id === own.id, now);
-          const radius = snakeRadius(s.score) * scale * (s.bot ? BOT_SIZE : 1);
+          const radius = snakeRadius(s.score) * scale * (s.bot ? botScale(s.length) : 1);
           const angle = s.id === own.id ? p.angle : s.angle;
           const points = s.segments.map((seg, i) => {
             const older = old?.generation === s.generation ? old.segments[i] : undefined;
