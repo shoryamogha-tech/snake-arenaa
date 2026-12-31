@@ -6,6 +6,11 @@ import { liveServerUrl, shouldStartPractice, wakeLiveServer } from "@/lib/game/l
 import { drawSnakeModel } from "@/lib/game/renderSnake";
 import { createArenaFx } from "@/lib/game/arenaFx";
 import { foodAhead } from "@/lib/game/eating";
+import { isSkilledBot, smartSteer } from "@/lib/game/botBrain";
+import { BOT_SIZE, botLevel, botName } from "@/lib/game/botNames";
+import { isSafeSpawn } from "@/lib/game/spawnSafety";
+import { MiniBoard, topRows, type BoardRow } from "@/components/MiniBoard";
+import { levelInfo } from "@/lib/levels";
 import { addLocalXp, matchXp, setServerXp } from "@/lib/levels";
 import { LevelBar, LevelUp, usePlayerLevel } from "@/components/PlayerLevel";
 import { BoostButton, HudStats } from "@/components/ArenaHud";
@@ -15,7 +20,7 @@ import { SpatialGrid } from "@/lib/game/spatialGrid";
 import { createTouchStick } from "@/lib/game/touchStick";
 import { createRenderQuality } from "@/lib/game/renderQuality";
 import { advanceFixedSteps, SIMULATION_STEP_MS } from "@/lib/game/fixedStep";
-import { botTraits, largerArenaSize, type BotTraits } from "@/lib/game/arenaRules";
+import { ARENA_SCALE, botTraits, largerArenaSize, type BotTraits } from "@/lib/game/arenaRules";
 import portraitArena from "@/assets/portrait-arena-bg.jpg";
 import portraitLogo from "@/assets/snake-arena-portrait-logo.png";
 import { createFileRoute } from "@tanstack/react-router";
@@ -74,6 +79,8 @@ export const Route = createFileRoute("/")({
 type Vec = { x: number; y: number };
 type PowerType = "speed" | "magnet" | "shield";
 type Snake = {
+  level: number;
+  skilled: boolean;
   segments: Vec[];
   angle: number;
   targetAngle: number;
@@ -352,6 +359,8 @@ function makeSnake(mapSize: number, isPlayer: boolean, colors?: [string, string]
     ai: isPlayer ? undefined : { changeIn: 0, boostCd: 0, traits },
     powers: {},
     flag: isPlayer ? flag : "",
+    level: 0,
+    skilled: false,
   };
 }
 
@@ -456,7 +465,7 @@ function Game() {
   const [shopMsg, setShopMsg] = useState("");
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [myRanked, setMyRanked] = useState<{ name: string; best: number } | null>(null);
-  const [matchBoard, setMatchBoard] = useState<{ name: string; score: number; you: boolean; rank: number }[]>([]);
+  const [matchBoard, setMatchBoard] = useState<BoardRow[]>([]);
   const [showStatsPanel, setShowStatsPanel] = useState(false);
   const [rankStatus, setRankStatus] = useState("RANKED READY");
   const [xp, setXp] = useState(0);
@@ -464,6 +473,8 @@ function Game() {
   const levelRef = useRef(playerLevel);
   levelRef.current = playerLevel;
   const [eatSound, setEatSound] = useState(true);
+  const [killSound, setKillSound] = useState(true);
+  useEffect(() => { setKillSound(localStorage.getItem("slitherKillSound") !== "off"); }, []);
   useEffect(() => { setEatSound(localStorage.getItem("slitherEatSound") !== "off"); }, []);
   const playerKeyRef = useRef("");
   const matchStartRef = useRef(0);
@@ -532,7 +543,7 @@ function Game() {
 
 
   // Persistent global rankings, backed by online storage.
-  type TopPlayer = { name: string; flag: string; color: string; score: number };
+  type TopPlayer = { level: number; name: string; flag: string; color: string; score: number };
   const [topPlayers, setTopPlayers] = useState<TopPlayer[]>([]);
   const [joinFeed, setJoinFeed] = useState<{ id: number; text: string }[]>([]);
 
@@ -543,6 +554,7 @@ function Game() {
       flag: i < 3 ? ["🥇", "🥈", "🥉"][i] : "🌍",
       color: TOP_PLAYER_COLORS[i % TOP_PLAYER_COLORS.length],
       score: p.best_score,
+      level: levelInfo(p.xp).level,
     })));
   };
 
@@ -575,6 +587,7 @@ function Game() {
           flag: i < 3 ? ["🥇", "🥈", "🥉"][i] : "🌍",
           color: TOP_PLAYER_COLORS[i % TOP_PLAYER_COLORS.length],
           score: p.best_score,
+      level: levelInfo(p.xp).level,
         })));
       })
       .catch(() => setRankStatus("OFFLINE PROGRESS"));
@@ -611,14 +624,10 @@ function Game() {
     const update = () => {
       const st = stateRef.current;
       if (!st) return;
-      const all = [st.player, ...st.enemies].filter((s) => s.alive).map((s) => ({
-        name: s.isPlayer ? "You" : s.name ?? "Bot",
-        score: Math.floor(Math.max(0, s.length - START_LEN)),
-        you: Boolean(s.isPlayer),
-      })).sort((a, b) => b.score - a.score).map((row, i) => ({ ...row, rank: i + 1 }));
-      const top = all.slice(0, 5);
-      const you = all.find((row) => row.you);
-      setMatchBoard(you && you.rank > 5 ? [...top, you] : top);
+      setMatchBoard(topRows([st.player, ...st.enemies].filter((s) => s.alive).map((s, i) => ({
+        key: s.isPlayer ? "you" : `${s.name}-${i}`, name: s.name ?? "Player", you: Boolean(s.isPlayer),
+        level: s.isPlayer ? levelRef.current : s.level, score: Math.max(0, s.length - START_LEN),
+      }))));
     };
     update();
     const timer = setInterval(update, 500);
@@ -664,7 +673,7 @@ function Game() {
 
     const map = MAPS.find((m) => m.id === mapId) ?? MAPS[0];
     const skin = SKINS.find((s) => s.id === skinId) ?? SKINS[0];
-    const mapSize = largerArenaSize(map.size);
+    const mapSize = largerArenaSize(map.size) * ARENA_SCALE;
     const cxWorld = mapSize / 2;
     const cyWorld = mapSize / 2;
     const arenaR = mapSize / 2 - 40;
@@ -696,18 +705,26 @@ function Game() {
     const enemies: Snake[] = [];
     const baseEnemyCount = map.size < 3500 ? 12 : map.size < 5500 ? 24 : 40;
     const enemyCount = Math.round(baseEnemyCount * BOT_COUNT_MULTIPLIER);
-    for (let i = 0; i < enemyCount; i++) {
-      const e = makeSnake(mapSize, false, pickRandomColors(), undefined, i);
-      e.name = `Arena Bot ${i + 1}`;
-      const sp = randInArena(Math.max(200, e.length * SEG_SPACING));
-      for (let k = 0; k < e.segments.length; k++) e.segments[k] = { x: sp.x - k * SEG_SPACING, y: sp.y };
-      enemies.push(e);
-    }
-
+    const takenNames = new Set([player.name]);
+    // Names, levels and size for a bot, placed where it cannot surprise the player.
+    const setUpBot = (bot: Snake, index: number) => {
+      bot.name = botName(takenNames);
+      bot.level = botLevel();
+      bot.size *= BOT_SIZE;
+      bot.skilled = isSkilledBot(index);
+      if (bot.skilled && bot.ai) bot.ai.traits = { ...bot.ai.traits, veryEasy: false };
+      for (let attempt = 0; attempt < 200; attempt++) {
+        const at = randInArena(Math.max(200, bot.length * SEG_SPACING));
+        for (let k = 0; k < bot.segments.length; k++) bot.segments[k] = { x: at.x - k * SEG_SPACING, y: at.y };
+        if (isSafeSpawn(bot.segments, [player])) break;
+      }
+      return bot;
+    };
+    for (let i = 0; i < enemyCount; i++) enemies.push(setUpBot(makeSnake(mapSize, false, pickRandomColors(), undefined, i), i));
 
     const food: Food[] = [];
     // circle area is ~pi/4 of square, so reduce food count proportionally
-    const foodCount = Math.round(((Math.PI * arenaR * arenaR)) / 32000 * FOOD_DENSITY_MULTIPLIER);
+    const foodCount = Math.round(((Math.PI * arenaR * arenaR)) / 32000 * FOOD_DENSITY_MULTIPLIER / ARENA_SCALE);
     const makeFood = createRandomFoodSpawner(() => randInArena(110));
     for (let i = 0; i < foodCount; i++) food.push(makeFood());
     const foodIndex = new SpatialGrid<Food>(128);
@@ -854,7 +871,7 @@ function Game() {
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
       // Bots deliberately turn and react less precisely than the player.
-      const turn = s.isPlayer ? TURN_RATE : TURN_RATE * 0.58 * BOT_SKILL_MULTIPLIER * (s.ai?.traits.veryEasy ? 0.65 : 1);
+      const turn = s.isPlayer ? TURN_RATE : TURN_RATE * 0.58 * BOT_SKILL_MULTIPLIER * (s.ai?.traits.veryEasy ? 0.65 : 1) * (s.skilled ? 1.5 : 1);
       const stepScale = dt / (1000 / 60);
       s.angle += Math.max(-turn * stepScale, Math.min(turn * stepScale, d));
 
@@ -937,6 +954,19 @@ function Game() {
           }
           s.ai.changeIn = rand(7, 15);
         }
+        return;
+      }
+
+      if (s.skilled) {
+        const choice = smartSteer({
+          x: head.x, y: head.y, angle: s.angle, length: s.length, centre: { x: cxWorld, y: cyWorld }, radius: arenaR,
+          food: foodIndex.nearby(head.x, head.y, 700).map((hit) => hit.value),
+          bodies: bodyIndex.nearby(head.x, head.y, 380).filter((hit) => hit.value.snake !== s && hit.value.snake.alive),
+          prey: [player, ...enemies].filter((o) => o !== s && o.alive && !o.powers.shield)
+            .map((o) => ({ ...o.segments[0]!, angle: o.angle, length: o.length })),
+        });
+        s.targetAngle = choice.angle;
+        s.boosting = choice.boost;
         return;
       }
 
@@ -1091,7 +1121,7 @@ function Game() {
           return { x: p.x + offX, y: p.y + offY };
         }),
         radius: s.size, angle: s.angle, score: s.length - START_LEN,
-        level: s.isPlayer ? levelRef.current : 0,
+        level: s.isPlayer ? levelRef.current : s.level,
         hungry: Boolean(s.isPlayer)
           && foodAhead(foodIndex.nearby(at.x, at.y, s.size + 60), at, s.angle, s.size + 60), color: s.color, glow: s.glow,
         name: s.name,
@@ -1141,10 +1171,8 @@ function Game() {
       for (let i = 0; i < st.enemies.length; i++) {
         const enemy = st.enemies[i];
         if (enemy && !enemy.alive) {
-          const replacement = makeSnake(mapSize, false, undefined, undefined, i);
-          replacement.name = `Arena Bot ${i + 1}`;
-          const spawn = randInArena(Math.max(200, replacement.length * SEG_SPACING));
-          for (let k = 0; k < replacement.segments.length; k++) replacement.segments[k] = { x: spawn.x - k * SEG_SPACING, y: spawn.y };
+          const replacement = setUpBot(makeSnake(mapSize, false, undefined, undefined, i), i);
+          takenNames.delete(enemy.name ?? "");
           st.enemies[i] = replacement;
         }
       }
@@ -1603,16 +1631,7 @@ function Game() {
 
       {started && !dead && (
         <>
-          <div className="pointer-events-none absolute right-2 top-2 w-[188px] rounded-xl bg-black/75 px-2.5 py-2 text-[13px] font-bold text-white shadow-xl">
-            <div className="mb-1 flex justify-between text-[11px] font-black tracking-widest"><span>THIS MATCH</span><span className="text-green-300">AI PRACTICE</span></div>
-            {matchBoard.map((row) => (
-              <div key={row.rank} className={`flex gap-2 ${row.you ? "text-yellow-300" : ""}`}>
-                <span className="w-5">{row.rank}</span>
-                <span className="flex-1 truncate">{row.name}</span>
-                <span className="tabular-nums">{row.score}</span>
-              </div>
-            ))}
-          </div>
+          <MiniBoard title="THIS MATCH" note="AI PRACTICE" rows={matchBoard} />
 
           {/* Live join feed — persistent world feel */}
           <div className="pointer-events-none absolute right-2 top-28 flex max-w-[60vw] flex-col items-end gap-1 sm:right-3 sm:top-40 sm:max-w-none">
@@ -1734,6 +1753,14 @@ function Game() {
                   onChange={(e) => {
                     setEatSound(e.target.checked);
                     try { localStorage.setItem("slitherEatSound", e.target.checked ? "on" : "off"); } catch { /* ignore */ }
+                  }} />
+              </label>
+              <label className="flex items-center justify-between text-sm font-bold text-white">
+                <span>💥 Kill sounds</span>
+                <input type="checkbox" className="h-5 w-5 accent-yellow-400" checked={killSound}
+                  onChange={(e) => {
+                    setKillSound(e.target.checked);
+                    try { localStorage.setItem("slitherKillSound", e.target.checked ? "on" : "off"); } catch { /* ignore */ }
                   }} />
               </label>
               <div>
@@ -2205,7 +2232,7 @@ function Game() {
                         {p.flag}
                       </span>
                       <span className={`flex-1 truncate text-sm font-bold ${you ? "text-emerald-300" : "text-white"}`}>
-                        {p.name}
+                        Lv. {p.level} {p.name}
                       </span>
                       <span className={`tabular-nums text-sm font-black ${you ? "text-yellow-300" : "text-white/80"}`}>
                         {p.score.toLocaleString()}

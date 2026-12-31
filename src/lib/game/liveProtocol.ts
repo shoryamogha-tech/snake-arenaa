@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { BOT_BODY_LENGTHS, botTraits, largerArenaSize } from "./arenaRules";
+import { BOT_BODY_LENGTHS, botTraits, largerArenaSize, ARENA_SCALE } from "./arenaRules";
 
 export const LIVE_RULES = {
   capacity: 12, fillTarget: 13, minimumPlayers: 2, queueTimeoutMs: 3000,
   tickMs: 20, snapshotMs: 100, reconnectMs: 15000, idleRoomMs: 30000,
-  radius: largerArenaSize(5000), foodCount: 640, speed: 180, boostSpeed: 336,
+  radius: largerArenaSize(5000) * ARENA_SCALE, foodCount: 1280, speed: 180, boostSpeed: 336,
   turnRate: 7.2, segmentSpacing: 6, startLength: 30, maxLength: 500,
   shieldSeconds: 3, viewScale: 1.82, bigBotLength: BOT_BODY_LENGTHS.big, biggerBotLength: BOT_BODY_LENGTHS.bigger,
 } as const;

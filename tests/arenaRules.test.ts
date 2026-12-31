@@ -3,10 +3,10 @@ import { BOT_BODY_LENGTHS, botTraits, largerArenaSize } from "../src/lib/game/ar
 import { LIVE_RULES } from "../src/lib/game/liveProtocol";
 
 describe("larger arenas and mixed bot difficulty", () => {
-  test("arena dimensions grow by 30 percent without changing the camera scale", () => {
+  test("arena dimensions are doubled without changing the camera scale", () => {
     expect(largerArenaSize(10000)).toBe(13000);
     expect(largerArenaSize(5000)).toBe(6500);
-    expect(LIVE_RULES.radius).toBe(6500);
+    expect(LIVE_RULES.radius).toBe(13000);
     expect(LIVE_RULES.viewScale).toBe(1.82);
   });
   test("one in four bots is very easy and the remaining bots retain their behavior", () => {

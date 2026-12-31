@@ -1,7 +1,6 @@
 import { drawAvatarCharm } from "./avatarCharm";
 import { evenPoints } from "./bodyShape";
 import { mouthSize, updateMouth, type Mouth } from "./eating";
-import { levelName } from "../levels";
 import { drawSkinSegment } from "./skinTexture";
 
 /** Everything needed to draw one snake. Points are in screen space, head first. */
@@ -74,7 +73,7 @@ export function drawSnakeModel(
   }
   if (head.x < -160 || head.y < -160 || head.x > width + 160 || head.y > height + 160) return;
   if (s.name) {
-    const label = `${s.flag ?? ""} ${s.name}`.trim();
+    const label = `${s.flag ?? ""} ${s.level ? `Lv. ${s.level} ` : ""}${s.name}`.trim();
     ctx.font = "bold 14px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -86,17 +85,6 @@ export function drawSnakeModel(
     ctx.fill();
     ctx.fillStyle = s.isSelf ? "#fde047" : "#ffffff";
     ctx.fillText(label, head.x, y);
-  }
-  if (s.level) {
-    ctx.font = "bold 12px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "rgba(0,0,0,0.65)";
-    const y = s.avatar ? head.y + r + 32 : head.y - r - 28;
-    ctx.strokeText(levelName(s.level), head.x, y);
-    ctx.fillStyle = "#a7f3d0";
-    ctx.fillText(levelName(s.level), head.x, y);
   }
   const tail = s.points[s.points.length - 1]!;
   if (s.flag && s.points.length > 4) {

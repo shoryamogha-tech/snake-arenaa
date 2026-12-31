@@ -9,6 +9,8 @@ import { createArenaFx } from "@/lib/game/arenaFx";
 import { foodAhead } from "@/lib/game/eating";
 import { addLocalXp, matchXp } from "@/lib/levels";
 import { HudStats } from "@/components/ArenaHud";
+import { MiniBoard, topRows } from "@/components/MiniBoard";
+import { BOT_SIZE } from "@/lib/game/botNames";
 import { drawParticles, emitEffect, type Particle } from "@/lib/game/effects";
 import { playSfx } from "@/lib/sfx";
 
@@ -73,6 +75,7 @@ export default function LiveArena(props: Props) {
         if (old?.alive && own && !own.alive) { playSfx("death", props.soundVol); input.current.boost = false; setBoost(false); }
         if (old && !old.alive && own?.alive) playSfx("respawn", props.soundVol);
         if (old && own && own.score > old.score) playSfx("eat", props.soundVol);
+        if (old && own && own.kills > old.kills) playSfx("kill", props.soundVol);
         setSnapshot(state);
       },
       onResult: value => {
@@ -154,7 +157,7 @@ export default function LiveArena(props: Props) {
           else if (old?.generation === s.generation) { hx = old.x + (s.x - old.x) * delay; hy = old.y + (s.y - old.y) * delay; }
           const head = toScreen(hx, hy);
           fx.track(s.id, { x: hx, y: hy }, s.score, true, s.color, s.id === own.id, now);
-          const radius = snakeRadius(s.score) * scale;
+          const radius = snakeRadius(s.score) * scale * (s.bot ? BOT_SIZE : 1);
           const angle = s.id === own.id ? p.angle : s.angle;
           const points = s.segments.map((seg, i) => {
             const older = old?.generation === s.generation ? old.segments[i] : undefined;
@@ -166,7 +169,7 @@ export default function LiveArena(props: Props) {
           });
           drawSnakeModel(ctx, {
             id: `${s.id}:${s.generation}`, points, radius, angle, color: s.color, glow: s.glow,
-            name: `${s.name}${s.bot ? " · BOT" : ""}`, isSelf: s.id === own.id, flag: s.flag, level: s.bot ? 0 : s.level, score: s.score,
+            name: s.name, isSelf: s.id === own.id, flag: s.flag, level: s.level || 1, score: s.score,
             hungry: head.x > 0 && head.y > 0 && head.x < width && head.y < height && foodAhead(state.food, { x: hx, y: hy }, angle, 85), avatar: s.avatar,
             shield: s.shield > 0 || s.powers.shield > 0, boosting: s.boosting,
           }, width, height, now);
@@ -200,12 +203,13 @@ export default function LiveArena(props: Props) {
     return () => { cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener("keydown", keydown); window.removeEventListener("keyup", keyup); window.removeEventListener("blur", release); document.removeEventListener("visibilitychange", release); };
   }, []);
   const own = snapshot?.snakes.find(s => s.id === playerId.current);
-  const rankings = [...(snapshot?.snakes ?? [])].sort((a, b) => b.score - a.score || b.kills - a.kills || a.id.localeCompare(b.id)).slice(0, 3);
   const steer = (x: number, y: number) => { const rect = canvas.current?.getBoundingClientRect(); if (rect) input.current.heading = Math.atan2(y - rect.top - rect.height / 2, x - rect.left - rect.width / 2); };
   return <section className="online-arena" aria-label="Public multiplayer arena">
     <canvas ref={canvas} className="online-canvas" onPointerMove={e => { if (e.pointerType === "mouse") steer(e.clientX, e.clientY); }} onPointerDown={e => { if (e.pointerType !== "mouse") steer(e.clientX, e.clientY); }} />
     <div className="online-toolbar"><Button size="icon" variant="ghost" aria-label="Exit public match" title="Exit public match" onClick={props.onExit}><ArrowLeft size={18} /></Button><div><strong>SNAKE ARENA</strong><span aria-live="polite">{status}</span></div></div>
-    <aside className="online-ranking"><h2>TOP 3</h2><ol>{rankings.map((s, i) => <li key={s.id} data-self={s.id === own?.id}><b>{i + 1}</b><span>{s.name}<small>{s.bot ? `BOT · ${s.difficulty}` : "PLAYER"}</small></span><b>{s.score}</b></li>)}</ol>{own && <div className="online-ranking-self"><span>YOU</span><b>{own.score}</b></div>}</aside>
+    <MiniBoard title="LIVE" note="incl. AI players" rows={topRows((snapshot?.snakes ?? []).filter((s) => s.alive).map((s) => ({
+      key: s.id, name: s.name, level: s.level || 1, score: s.score, you: s.id === own?.id,
+    })))} />
     <HudStats length={own?.score ?? 0} kills={own?.kills ?? 0} />
     <div className="arena-magnet">{own && own.powers.magnet > 0 && <span role="status">🧲 MAGNET {Math.ceil(own.powers.magnet)}s</span>}</div>
     <div className="online-joystick" role="slider" tabIndex={0} aria-label="Steering joystick" aria-valuemin={-180} aria-valuemax={180} aria-valuenow={Math.round(input.current.heading * 180 / Math.PI)}

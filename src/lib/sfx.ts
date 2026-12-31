@@ -5,6 +5,8 @@ let ctxRef: AudioContext | null = null;
 let adAudioMuted = false;
 let lastEatingTone = -Infinity;
 export const EAT_SOUND_KEY = "slitherEatSound";
+export const KILL_SOUND_KEY = "slitherKillSound";
+let lastKillTone = -Infinity;
 
 /** Silence procedural game audio while the native rewarded video is visible. */
 export function setAdAudioMuted(muted: boolean) {
@@ -27,9 +29,9 @@ type Tone = {
 // Each effect is one or more layered tones, so death/respawn read as events
 // rather than plain beeps.
 const CFG: Record<SfxKind, Tone[]> = {
-  eat: [{ f1: 520, f2: 880, dur: 0.07, type: "sine", g: 0.14 }],
-  bigEat: [{ f1: 340, f2: 700, dur: 0.12, type: "triangle", g: 0.18 }],
-  kill: [{ f1: 220, f2: 880, dur: 0.32, type: "sawtooth", g: 0.26 }],
+  eat: [{ f1: 420, f2: 900, dur: 0.07, type: "sine", g: 0.16 }, { f1: 1250, f2: 900, dur: 0.035, type: "triangle", g: 0.05 }],
+  bigEat: [{ f1: 300, f2: 760, dur: 0.12, type: "triangle", g: 0.18 }, { f1: 900, f2: 1500, dur: 0.09, type: "sine", g: 0.08 }],
+  kill: [{ f1: 190, f2: 55, dur: 0.16, type: "sine", g: 0.3 }, { f1: 620, f2: 1240, dur: 0.11, type: "triangle", g: 0.12 }],
   click: [{ f1: 900, f2: 1500, dur: 0.06, type: "triangle", g: 0.12 }],
   // Death: a heavy descending swell plus a low sub-thud underneath.
   death: [
@@ -74,8 +76,12 @@ export function playSfx(kind: SfxKind, volPct: number) {
       if (localStorage.getItem(EAT_SOUND_KEY) === "off" || now - lastEatingTone < 0.09) return;
       lastEatingTone = now;
     }
+    if (kind === "kill") {
+      if (localStorage.getItem(KILL_SOUND_KEY) === "off" || now - lastKillTone < 0.2) return;
+      lastKillTone = now;
+    }
     // A small random pitch change keeps repeated bites from grating.
-    const pitch = kind === "eat" || kind === "bigEat" ? 0.92 + Math.random() * 0.16 : 1;
+    const pitch = kind === "eat" || kind === "bigEat" || kind === "kill" ? 0.92 + Math.random() * 0.16 : 1;
     for (const t of CFG[kind]) {
       const start = now + (t.delay ?? 0);
       const osc = ctx.createOscillator();

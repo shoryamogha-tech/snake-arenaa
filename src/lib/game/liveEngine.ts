@@ -3,9 +3,12 @@ import { snakeRadius } from "./renderSnake";
 import { LIVE_RULES, liveBotCount, liveBotIsSmart, liveBotStartLength, normalizeAngle, turnTowards, type Difficulty, type LiveFood, type LivePose, type LivePower, type LiveSnake, type LiveSnapshot, type Point } from "./liveProtocol";
 import { SpatialGrid } from "./spatialGrid";
 import { botTraits } from "./arenaRules";
+import { isSkilledBot, smartSteer } from "./botBrain";
+import { BOT_SIZE, botLevel, botName } from "./botNames";
+import { isSafeSpawn } from "./spawnSafety";
 
-type Brain = { nextThink: number; heading: number; boost: boolean; difficulty: Difficulty; smart: boolean; veryEasy: boolean; startLength: number };
-type SpawnPose = Pick<LivePose, "id" | "name" | "bot" | "color" | "glow" | "flag" | "level" | "avatar" | "effect" | "difficulty"> & { startLength?: number; smart?: boolean; veryEasy?: boolean };
+type Brain = { nextThink: number; heading: number; boost: boolean; difficulty: Difficulty; smart: boolean; skilled: boolean; veryEasy: boolean; startLength: number };
+type SpawnPose = Pick<LivePose, "id" | "name" | "bot" | "color" | "glow" | "flag" | "level" | "avatar" | "effect" | "difficulty"> & { startLength?: number; smart?: boolean; skilled?: boolean; veryEasy?: boolean };
 type Input = { heading: number; boost: boolean; seq: number; at: number };
 const BOT_TUNING = {
   EASY: { reaction: .55, sight: 350, turn: 2.5, error: .28, aggression: .05 },
@@ -64,16 +67,27 @@ export class LiveWorld {
     return { id: `p${++this.serial}`, x: p[0], y: p[1], kind: (["speed", "magnet", "shield"] as const)[Math.floor(this.random() * 3)] };
   }
   spawn(pose: SpawnPose) {
-    const { startLength: requestedStartLength, smart, veryEasy, ...livePose } = pose;
+    const { startLength: requestedStartLength, smart, skilled, veryEasy, ...livePose } = pose;
     const candidateLength = Number.isFinite(requestedStartLength) ? requestedStartLength ?? LIVE_RULES.startLength : LIVE_RULES.startLength;
     const startLength = pose.bot ? Math.round(Math.max(LIVE_RULES.startLength, Math.min(LIVE_RULES.maxLength, candidateLength))) : LIVE_RULES.startLength;
     let point: Point = [0, 0]; let safest = -1;
-    for (let attempt = 0; attempt < 40; attempt++) {
+    for (let attempt = 0; attempt < 200; attempt++) {
       const candidate = this.point(LIVE_RULES.radius - Math.max(600, startLength * LIVE_RULES.segmentSpacing + 40));
       let clearance = Infinity;
       for (const s of this.snakes.values()) if (s.alive) for (const p of s.segments) clearance = Math.min(clearance, distanceSquared(candidate, p));
+      if (pose.bot) {
+        // Bots never appear near, or in the path of, a real player.
+        const heading = Math.atan2(-candidate[1], -candidate[0]);
+        const body = Array.from({ length: Math.ceil(startLength / 10) + 1 }, (_, i) => ({
+          x: candidate[0] - Math.cos(heading) * i * 10 * LIVE_RULES.segmentSpacing,
+          y: candidate[1] - Math.sin(heading) * i * 10 * LIVE_RULES.segmentSpacing,
+        }));
+        const players = [...this.snakes.values()].filter((s) => s.alive && !s.bot)
+          .map((s) => ({ angle: s.angle, segments: s.segments.map(([x, y]) => ({ x, y })) }));
+        if (!isSafeSpawn(body, players)) { if (safest < 0) point = candidate; continue; }
+      }
       if (clearance > safest) { point = candidate; safest = clearance; }
-      if (clearance > 250 ** 2) break;
+      if (clearance > (pose.bot ? 500 : 250) ** 2) break;
     }
     const angle = Math.atan2(-point[1], -point[0]);
     const old = this.snakes.get(pose.id);
@@ -85,7 +99,7 @@ export class LiveWorld {
     this.snakes.set(snake.id, snake);
     this.inputs.set(snake.id, { heading: angle, boost: false, seq: 0, at: this.time });
     this.trails.set(snake.id, []); this.keyframe = true;
-    if (snake.bot) this.brains.set(snake.id, { nextThink: 0, heading: angle, boost: false, difficulty: snake.difficulty ?? "NORMAL", smart: smart ?? false, veryEasy: veryEasy ?? false, startLength });
+    if (snake.bot) this.brains.set(snake.id, { nextThink: 0, heading: angle, boost: false, difficulty: snake.difficulty ?? "NORMAL", smart: smart ?? false, skilled: skilled ?? false, veryEasy: veryEasy ?? false, startLength });
     return snake;
   }
   remove(id: string) { this.snakes.delete(id); this.inputs.delete(id); this.brains.delete(id); this.trails.delete(id); this.keyframe = true; }
@@ -93,12 +107,13 @@ export class LiveWorld {
     const humans = [...this.snakes.values()].filter(s => !s.bot).length;
     const wanted = liveBotCount(humans), bots = [...this.snakes.values()].filter(s => s.bot);
     for (const bot of bots.slice(wanted)) this.remove(bot.id);
+    const taken = new Set([...this.snakes.values()].map((s) => s.name));
     for (let i = bots.length; i < wanted; i++) {
-      const veryEasy = botTraits(i).veryEasy;
+      const veryEasy = botTraits(i).veryEasy && !isSkilledBot(i);
       const difficulty: Difficulty = veryEasy ? "EASY" : i % 5 === 0 ? "HARD" : i % 3 === 0 ? "NORMAL" : "EASY";
-      this.spawn({ id: `bot-${++this.serial}`, name: `Arena Bot ${i + 1}`, bot: true, difficulty,
+      this.spawn({ id: `bot-${++this.serial}`, name: botName(taken, () => this.random()), level: botLevel(() => this.random()), bot: true, difficulty,
         color: BOT_COLORS[i % BOT_COLORS.length], glow: BOT_COLORS[i % BOT_COLORS.length], avatar: "", effect: "none",
-        smart: liveBotIsSmart(i), veryEasy, startLength: liveBotStartLength(i) });
+        smart: liveBotIsSmart(i), skilled: isSkilledBot(i), veryEasy, startLength: liveBotStartLength(i) });
     }
   }
   setInput(id: string, heading: number, boost: boolean, seq: number) {
@@ -117,6 +132,18 @@ export class LiveWorld {
       if (cost < best) { best = cost; vx = candidate.x - s.x; vy = candidate.y - s.y; }
     }
     const magnitude = Math.hypot(vx, vy) || 1; vx /= magnitude; vy /= magnitude;
+    if (brain.skilled) {
+      const choice = smartSteer({
+        x: s.x, y: s.y, angle: s.angle, length: s.length, centre: { x: 0, y: 0 }, radius: LIVE_RULES.radius,
+        food: foodGrid.nearby(s.x, s.y, 900).map((hit) => hit.value),
+        bodies: bodyGrid.nearby(s.x, s.y, 380).filter((hit) => hit.value.id !== s.id),
+        prey: [...this.snakes.values()].filter((o) => o.alive && o.id !== s.id && o.shield <= 0),
+      });
+      brain.heading = choice.angle;
+      brain.boost = choice.boost;
+      brain.nextThink = Math.min(brain.nextThink, this.time + 0.1);
+      return;
+    }
     if (brain.veryEasy) {
       if (best === Infinity) { vx = Math.cos(s.angle + (this.random() - .5) * 1.5); vy = Math.sin(s.angle + (this.random() - .5) * 1.5); }
       if (Math.hypot(s.x, s.y) > LIVE_RULES.radius - 80) { vx = -s.x; vy = -s.y; }
@@ -162,7 +189,7 @@ export class LiveWorld {
         const brain = this.brains.get(s.id);
         if (s.bot && brain && this.time > brain.nextThink) this.spawn({ id: s.id, name: s.name, bot: true,
           difficulty: brain.difficulty, color: s.color, glow: s.glow, flag: s.flag, level: s.level, avatar: s.avatar, effect: s.effect,
-          smart: brain.smart, veryEasy: brain.veryEasy, startLength: brain.startLength });
+          smart: brain.smart, skilled: brain.skilled, veryEasy: brain.veryEasy, startLength: brain.startLength });
         continue;
       }
       starts.set(s.id, [s.x, s.y]);
@@ -182,9 +209,9 @@ export class LiveWorld {
       s.segments.length = Math.min(s.segments.length, Math.floor(s.length));
       this.trails.get(s.id)?.push(head); s.ack = command?.seq ?? 0;
       const headRadius = snakeRadius(Math.max(0, s.length - 150));
-      const eatRadius = s.powers.magnet > 0 ? MAGNET_RADIUS : pickupRadius(headRadius, 11);
+      const eatRadius = s.powers.magnet > 0 ? MAGNET_RADIUS : pickupRadius(headRadius * (s.bot ? BOT_SIZE : 1), 11);
       for (const item of foodGrid.nearby(head[0], head[1], eatRadius)) {
-        const range = s.powers.magnet > 0 ? MAGNET_RADIUS : pickupRadius(headRadius, FOOD_RULES[item.value.kind].radius);
+        const range = s.powers.magnet > 0 ? MAGNET_RADIUS : pickupRadius(headRadius * (s.bot ? BOT_SIZE : 1), FOOD_RULES[item.value.kind].radius);
         if (distanceSquared(head, [item.x, item.y]) > range ** 2) continue;
         if (!this.food.delete(item.value.id)) continue;
         this.eaten.add(item.value.id); this.added.delete(item.value.id);
@@ -209,7 +236,7 @@ export class LiveWorld {
       for (const item of movedGrid.nearby(head[0], head[1], 40)) {
         const other = this.snakes.get(item.value.id);
         if (!other || other.id === s.id || item.value.index < 4 || other.shield > 0) continue;
-        if (segmentDistanceSquared([item.x, item.y], start, head) < 19 ** 2) { deaths.set(s.id, other.id); break; }
+        if (segmentDistanceSquared([item.x, item.y], start, head) < (other.bot ? 19 * (1 + (BOT_SIZE - 1) / 2) : 19) ** 2) { deaths.set(s.id, other.id); break; }
       }
       if (deaths.has(s.id) && s.powers.shield > 0) { deaths.delete(s.id); s.powers.shield = 0; s.shield = 1; }
     }

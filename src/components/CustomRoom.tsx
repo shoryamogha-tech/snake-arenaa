@@ -22,12 +22,13 @@ import { createArenaFx } from "@/lib/game/arenaFx";
 import { foodAhead } from "@/lib/game/eating";
 import { addLocalXp, matchXp } from "@/lib/levels";
 import { BoostButton, HudStats } from "@/components/ArenaHud";
+import { MiniBoard, topRows } from "@/components/MiniBoard";
 import { easeBody } from "@/lib/game/bodyShape";
 import { drawParticles, emitEffect, type Particle } from "@/lib/game/effects";
 import { createSharedFood, type FoodClaim } from "@/lib/game/sharedFood";
 import { drawArenaFood, pickupRadius, MAGNET_DURATION_MS, MAGNET_RADIUS, type ArenaFood } from "@/lib/game/food";
 import { advanceFixedSteps, SIMULATION_STEP_MS } from "@/lib/game/fixedStep";
-import { botTraits, largerArenaSize, type BotTraits } from "@/lib/game/arenaRules";
+import { botTraits, largerArenaSize, type BotTraits, ARENA_SCALE } from "@/lib/game/arenaRules";
 import { scoreFromLength } from "@/lib/game/matchScore";
 import { createTouchStick } from "@/lib/game/touchStick";
 import { createRenderQuality } from "@/lib/game/renderQuality";
@@ -91,7 +92,7 @@ type Snake = {
 };
 type Food = ArenaFood;
 
-const MAP_SIZE = largerArenaSize(5000);
+const MAP_SIZE = largerArenaSize(5000) * ARENA_SCALE;
 const ARENA_R = MAP_SIZE / 2 - 40;
 const CX = MAP_SIZE / 2;
 const CY = MAP_SIZE / 2;
@@ -589,7 +590,7 @@ export default function CustomRoom({
 
     const player = makeSnake(color, glow, name, false);
     const match = roomRef.current;
-    const shared = createSharedFood(`${match?.id}:${match?.started_at}`, 900, CX, ARENA_R - 110);
+    const shared = createSharedFood(`${match?.id}:${match?.started_at}`, 1800, CX, ARENA_R - 110);
     foodRef.current = shared;
     const food: Food[] = shared.items;
     const particles: Particle[] = [];
@@ -1051,22 +1052,20 @@ export default function CustomRoom({
           </div>
         )}
         {/* scoreboard — top-right */}
-        <div className="pointer-events-none absolute right-2 top-2 z-20 max-w-[52vw] rounded-xl bg-black/35 px-2 py-1.5 text-[11px] ring-1 ring-white/10 sm:right-3 sm:top-3 sm:max-w-none sm:px-3 sm:py-2 sm:text-[11px]">
-          <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-black tracking-widest text-white/90 sm:gap-4 sm:text-[11px]">
-            <span>ROOM {room?.code}</span>
-            <span className="text-yellow-300">{fmtClock(timeLeft)}</span>
-          </div>
-          <div className="space-y-0.5 font-mono">
-            {ranked.map((p, i) => (
-              <div key={p.id} className={`items-center gap-1.5 sm:gap-2 ${i >= 5 ? "hidden sm:flex" : "flex"} ${p.player_id === playerId ? "text-green-300" : "text-white/85"}`}>
-                <span className="w-4 text-yellow-300/80">#{i + 1}</span>
-                <span className="w-14 truncate font-bold sm:w-20">{p.name}</span>
-                <span className="w-8 text-right tabular-nums sm:w-10">{p.score}</span>
-                <span className="w-7 text-right tabular-nums text-red-300 sm:w-8">💀{p.kills}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <MiniBoard
+          title={`ROOM ${room?.code ?? ""}`}
+          note={`${Math.floor(timeLeft / 60000)}:${String(Math.floor((timeLeft % 60000) / 1000)).padStart(2, "0")}`}
+          rows={topRows(players.map((p) => {
+            const mine = p.player_id === playerId;
+            const live = remotesRef.current.get(p.player_id);
+            return {
+              key: p.player_id, name: p.name, you: mine,
+              level: (mine ? level : live?.level) || 1,
+              score: mine ? score : live?.score ?? p.score,
+              extra: ` · 💀${mine ? kills : p.kills}`,
+            };
+          }))}
+        />
 
         <HudStats length={score} kills={kills} />
         <BoostButton onBoost={(on) => { if (stateRef.current) stateRef.current.boost = on; }} />

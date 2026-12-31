@@ -4,6 +4,9 @@ export function largerArenaSize(previousSize: number) {
   return Math.round(previousSize * ARENA_SIZE_MULTIPLIER);
 }
 
+/** Width and height of every playground were doubled again on top of that. */
+export const ARENA_SCALE = 2;
+
 export const BOT_BODY_LENGTHS = { standard: 30, big: 90, bigger: 150 } as const;
 export type BotTraits = { veryEasy: boolean; startLength: number };
 
