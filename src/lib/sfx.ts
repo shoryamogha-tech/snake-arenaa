@@ -4,6 +4,21 @@ export type SfxKind = "eat" | "bigEat" | "kill" | "death" | "click" | "respawn";
 let ctxRef: AudioContext | null = null;
 let adAudioMuted = false;
 let lastEatingTone = -Infinity;
+import bite1 from "@/assets/sounds/bite1.mp3";
+import bite2 from "@/assets/sounds/bite2.mp3";
+
+const bites: AudioBuffer[] = [];
+let bitesRequested = false, nextBite = 0;
+/** The recorded crunch loads once; the synthesised tone covers until it is ready. */
+function loadBites(ctx: AudioContext) {
+  if (bitesRequested || typeof ctx.decodeAudioData !== "function") return;
+  bitesRequested = true;
+  for (const url of [bite1, bite2]) {
+    void fetch(url).then((r) => r.arrayBuffer()).then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => void bites.push(buffer)).catch(() => undefined);
+  }
+}
+
 export const EAT_SOUND_KEY = "slitherEatSound";
 export const KILL_SOUND_KEY = "slitherKillSound";
 let lastKillTone = -Infinity;
@@ -73,8 +88,19 @@ export function playSfx(kind: SfxKind, volPct: number) {
     const now = ctx.currentTime;
     // Cluster/magnet collection keeps audible feedback without hundreds of voices.
     if (kind === "eat" || kind === "bigEat") {
-      if (localStorage.getItem(EAT_SOUND_KEY) === "off" || now - lastEatingTone < 0.09) return;
+      if (localStorage.getItem(EAT_SOUND_KEY) === "off" || now - lastEatingTone < (bites.length ? 0.22 : 0.09)) return;
       lastEatingTone = now;
+      loadBites(ctx);
+      if (bites.length) {
+        const source = ctx.createBufferSource();
+        source.buffer = bites[nextBite++ % bites.length]!;
+        source.playbackRate.value = 0.92 + Math.random() * 0.16;
+        const gain = ctx.createGain();
+        gain.gain.value = vol * (kind === "bigEat" ? 1 : 0.7);
+        source.connect(gain).connect(ctx.destination);
+        source.start();
+        return;
+      }
     }
     if (kind === "kill") {
       if (localStorage.getItem(KILL_SOUND_KEY) === "off" || now - lastKillTone < 0.2) return;

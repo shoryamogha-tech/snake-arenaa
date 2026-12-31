@@ -111,7 +111,7 @@ const START_LEN = 30;
 const POWER_DURATION = 8000;
 const GAME_VIEW_SCALE = 1.82;
 const FOOD_DENSITY_MULTIPLIER = 2;
-const BOT_COUNT_MULTIPLIER = 1.875;
+const BOT_COUNT_MULTIPLIER = 3.75; // doubled: Offline has no real players
 const START_SNAKE_SIZE = 11;
 const BOT_THINK_INTERVAL = 4;
 const BOT_SKILL_MULTIPLIER = 0.7;
@@ -750,10 +750,19 @@ function Game() {
       }
     };
     rebuildFoodIndex();
+    // Far beyond any screen. Twice the bots would otherwise cost twice the work.
+    const DISTANT = 3000;
+    const isDistant = (point: Vec | undefined) => {
+      const head = player.segments[0];
+      return Boolean(point && head) && Math.abs(point!.x - head!.x) + Math.abs(point!.y - head!.y) > DISTANT;
+    };
     const rebuildBodyIndex = () => {
       bodyIndex.clear();
       for (const snake of [player, ...enemies]) {
         if (!snake.alive) continue;
+        // Head, middle and tail must all be distant, so a long body reaching nearby still collides.
+        const parts = snake.segments;
+        if (isDistant(parts[0]) && isDistant(parts[parts.length >> 1]) && isDistant(parts[parts.length - 1])) continue;
         for (let i = 0; i < snake.segments.length; i += 2) {
           const segment = snake.segments[i];
           if (segment) bodyIndex.add(segment.x, segment.y, { snake, index: i });
@@ -960,7 +969,7 @@ function Game() {
       if (s.skilled) {
         const choice = smartSteer({
           x: head.x, y: head.y, angle: s.angle, length: s.length, centre: { x: cxWorld, y: cyWorld }, radius: arenaR,
-          food: foodIndex.nearby(head.x, head.y, 700).map((hit) => hit.value),
+          food: foodIndex.nearby(head.x, head.y, 450).map((hit) => hit.value),
           bodies: bodyIndex.nearby(head.x, head.y, 380).filter((hit) => hit.value.snake !== s && hit.value.snake.alive),
           prey: [player, ...enemies].filter((o) => o !== s && o.alive && !o.powers.shield)
             .map((o) => ({ ...o.segments[0]!, angle: o.angle, length: o.length })),
@@ -1155,7 +1164,10 @@ function Game() {
       st.player.boosting = st.boost;
       frameNumber += 1;
       for (let i = frameNumber % BOT_THINK_INTERVAL; i < st.enemies.length; i += BOT_THINK_INTERVAL) {
-        aiSteer(st.enemies[i], dt * BOT_THINK_INTERVAL);
+        const bot = st.enemies[i]!;
+        const slow = isDistant(bot.segments[0]);
+        if (slow && Math.floor(frameNumber / BOT_THINK_INTERVAL) % 4 !== 0) continue;
+        aiSteer(bot, dt * BOT_THINK_INTERVAL * (slow ? 4 : 1));
       }
       updateSnake(st.player, dt);
       for (const enemy of st.enemies) updateSnake(enemy, dt);

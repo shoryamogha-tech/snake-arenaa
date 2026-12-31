@@ -1153,6 +1153,12 @@ export default function CustomRoom({
                 </div>
               </div>
             )}
+            <button
+              onClick={doLeave}
+              className="rounded-full bg-red-500 px-8 py-2 text-sm font-black text-white shadow-[0_4px_0_#991b1b] active:translate-y-1"
+            >
+              ✕ {isHost ? "EXIT (CLOSES ROOM)" : "EXIT MATCH"}
+            </button>
             {adNote && <p className="text-[11px] text-yellow-200/80">{adNote}</p>}
             <p className="text-[11px] text-white/90">
               Ad respawn keeps your score, kills and room • Play again resets your score to 0

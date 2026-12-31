@@ -3,17 +3,17 @@ import { LiveWorld } from "../src/lib/game/liveEngine";
 import { LIVE_RULES, liveBotCount } from "../src/lib/game/liveProtocol";
 
 describe("public live arena bot fill", () => {
-  test("raises the target population from 10 to 13 and fills twelve bots around one player", () => {
+  test("doubles the bot fill to twenty-four around one player", () => {
     const world = new LiveWorld("bot-fill-test");
     world.spawn({ id: "player-1", name: "Player", bot: false, color: "#22c55e", glow: "#a3e635", avatar: "", effect: "none" });
     world.fillBots();
 
     const bots = [...world.snakes.values()].filter((snake) => snake.bot);
     expect(LIVE_RULES.fillTarget).toBe(13);
-    expect(liveBotCount(1)).toBe(12);
-    expect(world.snakes.size).toBe(13);
-    expect(bots).toHaveLength(12);
-    expect([...world.brains.values()].filter((brain) => brain.smart)).toHaveLength(6);
+    expect(liveBotCount(1)).toBe(24);
+    expect(world.snakes.size).toBe(25);
+    expect(bots).toHaveLength(24);
+    expect([...world.brains.values()].filter((brain) => brain.smart)).toHaveLength(12);
   });
 
   test("mixes regular, big, and bigger bot bodies, then yields space to a real joiner", () => {
@@ -22,14 +22,14 @@ describe("public live arena bot fill", () => {
     world.fillBots();
 
     const bots = [...world.snakes.values()].filter((snake) => snake.bot);
-    expect(bots.filter((bot) => bot.length === LIVE_RULES.startLength)).toHaveLength(8);
-    expect(bots.filter((bot) => bot.length === LIVE_RULES.bigBotLength)).toHaveLength(2);
-    expect(bots.filter((bot) => bot.length === LIVE_RULES.biggerBotLength)).toHaveLength(2);
+    expect(bots.filter((bot) => bot.length === LIVE_RULES.startLength)).toHaveLength(17);
+    expect(bots.filter((bot) => bot.length === LIVE_RULES.bigBotLength)).toHaveLength(4);
+    expect(bots.filter((bot) => bot.length === LIVE_RULES.biggerBotLength)).toHaveLength(3);
 
     world.spawn({ id: "player-2", name: "Player 2", bot: false, color: "#22c55e", glow: "#a3e635", avatar: "", effect: "none" });
     world.fillBots();
-    expect([...world.snakes.values()].filter((snake) => snake.bot)).toHaveLength(11);
-    expect(world.snakes.size).toBe(13);
+    expect([...world.snakes.values()].filter((snake) => snake.bot)).toHaveLength(22);
+    expect(world.snakes.size).toBe(24);
   });
 
   test("runs repeated simulation ticks with finite positions and bounded snake bodies", () => {
@@ -50,9 +50,9 @@ describe("public live arena bot fill", () => {
     world.fillBots();
     world.step();
     const easy = [...world.brains.values()].filter(brain => brain.veryEasy);
-    expect(easy).toHaveLength(3);
+    expect(easy).toHaveLength(5);
     expect(easy.every(brain => !brain.boost && brain.nextThink > world.time + .7)).toBe(true);
-    expect([...world.brains.values()].filter(brain => !brain.veryEasy)).toHaveLength(9);
+    expect([...world.brains.values()].filter(brain => !brain.veryEasy)).toHaveLength(19);
   });
 
   test("respawning bots preserve their easier strategy and large body size", () => {

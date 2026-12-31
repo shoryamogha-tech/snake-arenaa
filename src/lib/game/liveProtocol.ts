@@ -56,7 +56,8 @@ export function turnTowards(angle: number, target: number, dt: number, rate: num
   const difference = normalizeAngle(target - angle);
   return normalizeAngle(angle + Math.max(-rate * dt, Math.min(rate * dt, difference)));
 }
-export function liveBotCount(humans: number) { return Math.max(0, LIVE_RULES.fillTarget - Math.max(0, humans)); }
+export function liveBotCount(humans: number) { // Twice the fill when short of players; every joiner frees two seats until the match is real.
+  return Math.max(0, LIVE_RULES.fillTarget - Math.max(0, humans)) * 2; }
 export function liveBotIsSmart(index: number) { return Number.isInteger(index) && index >= 0 && index % 2 === 0; }
 export function liveBotStartLength(index: number) {
   return botTraits(index).startLength;
