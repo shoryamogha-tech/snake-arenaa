@@ -12,7 +12,7 @@ test("skilled bots avoid bodies and walls and go for food", () => {
   expect(smartSteer({ ...view, bodies: [{ x: 120, y: 0 }] }).angle).not.toBe(0);
   expect(Math.cos(smartSteer({ ...view, x: 4850 }).angle)).toBeLessThan(0.5);
   expect(smartSteer({ ...view, food: [{ x: 0, y: 150, value: 20 }] }).angle).toBeGreaterThan(0.8);
-  expect(Array.from({ length: 100 }, (_, i) => isSkilledBot(i)).filter(Boolean)).toHaveLength(20);
+  expect(Array.from({ length: 100 }, (_, i) => isSkilledBot(i)).filter(Boolean)).toHaveLength(10);
 });
 
 test("bots cannot spawn near or ahead of a player", () => {

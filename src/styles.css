@@ -594,7 +594,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .portrait-play-button, .portrait-side-button, .cosmetic-tab, .cosmetic-avatar-item, .effects-item, .cosmetic-confirm { transition: transform 120ms ease, filter 120ms ease; }
 .portrait-play-button:active, .portrait-side-button:active, .cosmetic-tab:active, .cosmetic-avatar-item:active, .effects-item:active, .cosmetic-confirm:active { transform: scale(0.96); }
 @media (hover: hover) { .portrait-play-button:hover, .portrait-side-button:hover { filter: brightness(1.08); } }
-.cosmetic-confirm { position: sticky; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 2; border-radius: 999px; }
+.cosmetic-confirm { border-radius: 999px; }
 @media (prefers-reduced-motion: reduce) { .cosmetic-shop, .online-overlay { animation: none; } }
 
 .level-bar { width: min(100%, 420px); margin: 0 auto 6px; padding: 5px 10px; border-radius: 12px; background: rgba(5, 20, 45, 0.82); color: #fff; font-size: 11px; position: relative; z-index: 2; }
@@ -619,3 +619,14 @@ button { -webkit-tap-highlight-color: transparent; }
 .mini-board-row { display: flex; gap: 5px; font-variant-numeric: tabular-nums; }
 .mini-board-row.you { color: #fde047; }
 .mini-board-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.skeleton-list { display: grid; gap: 8px; width: 100%; padding: 6px 0; }
+.skeleton { height: 30px; border-radius: 10px; background: linear-gradient(90deg, rgba(255,255,255,0.08) 25%, rgba(255,255,255,0.2) 50%, rgba(255,255,255,0.08) 75%); background-size: 200% 100%; animation: skeleton-slide 1.2s linear infinite; }
+@keyframes skeleton-slide { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
+/* Short landscape screens: lay the player area out in one row so nothing is pushed off. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .portrait-player-area { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; }
+  .portrait-player-area .level-bar { margin: 0; }
+}

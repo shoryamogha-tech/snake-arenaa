@@ -65,8 +65,10 @@ function resultFor(s: Session, death: LiveWorld["deaths"][number]): LiveResult {
   return { id, receipt, score: death.score, kills: death.kills, length: death.length, coins: payload.coins, xp: payload.xp };
 }
 
+/** Identifies which copy answered when several run behind a load balancer. */
+const INSTANCE_ID = process.env.INSTANCE_ID || randomUUID().slice(0, 8);
 const http = createServer((req, res) => {
-  if (req.url === "/health") { res.writeHead(draining ? 503 : 200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify({ ready: !draining })); }
+  if (req.url === "/health") { res.writeHead(draining ? 503 : 200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify({ ready: !draining, instance: INSTANCE_ID })); }
   else { res.writeHead(404); res.end(); }
 });
 const wss = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false });

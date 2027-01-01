@@ -9,6 +9,7 @@ import { createArenaFx } from "@/lib/game/arenaFx";
 import { foodAhead } from "@/lib/game/eating";
 import { addLocalXp, matchXp } from "@/lib/levels";
 import { HudStats } from "@/components/ArenaHud";
+import { SkeletonRows } from "@/components/Skeleton";
 import { MiniBoard, topRows } from "@/components/MiniBoard";
 import { botScale } from "@/lib/game/arenaRules";
 import { drawParticles, emitEffect, type Particle } from "@/lib/game/effects";
@@ -229,6 +230,7 @@ export default function LiveArena(props: Props) {
     <Button className="online-boost" aria-label="Boost" title="Boost" aria-pressed={boost} disabled={!own?.alive || status !== "LIVE"}
       onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); input.current.boost = true; setBoost(true); }} onPointerUp={() => { input.current.boost = false; setBoost(false); }} onPointerCancel={() => { input.current.boost = false; setBoost(false); }}><Zap /></Button>
     {(status === "CONNECTING" || status === "MATCHMAKING" || status === "RECONNECTING" || (own && !own.alive)) && <div className="online-overlay"><div className="online-dialog">
+      {!own && <SkeletonRows rows={3} label="Connecting" />}
       <h2>{own && !own.alive ? "GAME OVER" : status === "MATCHMAKING" ? "FINDING A MATCH" : status === "RECONNECTING" ? "RECONNECTING" : "CONNECTING"}</h2>
       <p>{own && !own.alive ? `Score ${own.score} · ${own.kills} kills${result ? " · Result recorded" : ""}` : status === "RECONNECTING" ? "Restoring your match…" : "Joining the arena…"}</p>
       {own && !own.alive && status === "LIVE" && <Button onClick={() => connection.current?.respawn()}><RotateCcw size={16} /> PLAY AGAIN</Button>}

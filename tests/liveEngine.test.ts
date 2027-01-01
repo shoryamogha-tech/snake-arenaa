@@ -22,9 +22,10 @@ describe("public live arena bot fill", () => {
     world.fillBots();
 
     const bots = [...world.snakes.values()].filter((snake) => snake.bot);
-    expect(bots.filter((bot) => bot.length === LIVE_RULES.startLength)).toHaveLength(17);
-    expect(bots.filter((bot) => bot.length === LIVE_RULES.bigBotLength)).toHaveLength(4);
-    expect(bots.filter((bot) => bot.length === LIVE_RULES.biggerBotLength)).toHaveLength(3);
+    expect(bots.filter((bot) => bot.length === LIVE_RULES.startLength)).toHaveLength(11);
+    expect(bots.filter((bot) => bot.length === LIVE_RULES.bigBotLength)).toHaveLength(6);
+    expect(bots.filter((bot) => bot.length === LIVE_RULES.biggerBotLength)).toHaveLength(4);
+    expect(bots.filter((bot) => bot.length === 260)).toHaveLength(3);
 
     world.spawn({ id: "player-2", name: "Player 2", bot: false, color: "#22c55e", glow: "#a3e635", avatar: "", effect: "none" });
     world.fillBots();
@@ -50,9 +51,9 @@ describe("public live arena bot fill", () => {
     world.fillBots();
     world.step();
     const easy = [...world.brains.values()].filter(brain => brain.veryEasy);
-    expect(easy).toHaveLength(5);
+    expect(easy).toHaveLength(21);
     expect(easy.every(brain => !brain.boost && brain.nextThink > world.time + .7)).toBe(true);
-    expect([...world.brains.values()].filter(brain => !brain.veryEasy)).toHaveLength(19);
+    expect([...world.brains.values()].filter(brain => !brain.veryEasy)).toHaveLength(3);
   });
 
   test("respawning bots preserve their easier strategy and large body size", () => {

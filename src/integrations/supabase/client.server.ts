@@ -3,6 +3,7 @@
 // Use this for admin operations in server functions and server routes only.
 // For user-authenticated queries (with RLS), use the auth middleware instead.
 import { createClient } from '@supabase/supabase-js';
+import { resilientFetch } from '@/lib/resilience';
 import type { Database } from './types';
 
 function isNewSupabaseApiKey(value: string): boolean {
@@ -25,7 +26,8 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
     }
 
     headers.set('apikey', supabaseKey);
-    return fetch(input, { ...init, headers });
+    // Timeout, read retries and circuit breaker (see lib/resilience).
+    return resilientFetch(input, { ...init, headers });
   };
 }
 

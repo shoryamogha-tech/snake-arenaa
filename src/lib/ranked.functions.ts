@@ -1,4 +1,5 @@
 import { createHash } from "crypto";
+import { resilientFetch } from "./resilience";
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -11,7 +12,9 @@ function hashPlayerKey(playerKey: string) {
   return createHash("sha256").update(playerKey).digest("hex");
 }
 
-export const getRankedLeaderboard = createServerFn({ method: "GET" }).handler(async () => {
+const LEADERBOARD_KEY = "snake:leaderboard:v1";
+
+async function loadLeaderboard() {
   const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
   const supabasePublic = createClient<Database>(process.env["SUPABASE_URL"]!, key, {
     auth: { persistSession: false },
@@ -22,7 +25,7 @@ export const getRankedLeaderboard = createServerFn({ method: "GET" }).handler(as
           headers.delete("Authorization");
         }
         headers.set("apikey", key);
-        return fetch(input, { ...init, headers });
+        return resilientFetch(input, { ...init, headers });
       },
     },
   });
@@ -37,8 +40,17 @@ export const getRankedLeaderboard = createServerFn({ method: "GET" }).handler(as
       "display_name" | "best_score" | "most_kills" | "games_played" | "xp" | "updated_at"
     >[]>();
 
-  if (error) return { players: [], error: "Rankings are temporarily unavailable." };
-  return { players: data, error: null };
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export const getRankedLeaderboard = createServerFn({ method: "GET" }).handler(async () => {
+  const { cached } = await import("./cache.server");
+  try {
+    return { players: await cached(LEADERBOARD_KEY, 15, loadLeaderboard), error: null };
+  } catch {
+    return { players: [], error: "Rankings are temporarily unavailable." };
+  }
 });
 
 export const getRankedProfile = createServerFn({ method: "POST" })
@@ -96,6 +108,7 @@ export const submitRankedResult = createServerFn({ method: "POST" })
       .single();
 
     if (error) return { ok: false as const, error: "Could not save this ranked result." };
+    await (await import("./cache.server")).forget(LEADERBOARD_KEY);
     return { ok: true as const, profile };
   });
 

@@ -22,6 +22,7 @@ import { createArenaFx } from "@/lib/game/arenaFx";
 import { foodAhead } from "@/lib/game/eating";
 import { addLocalXp, matchXp } from "@/lib/levels";
 import { BoostButton, HudStats } from "@/components/ArenaHud";
+import { SkeletonRows } from "@/components/Skeleton";
 import { MiniBoard, topRows } from "@/components/MiniBoard";
 import { easeBody } from "@/lib/game/bodyShape";
 import { drawParticles, emitEffect, type Particle } from "@/lib/game/effects";
@@ -1335,7 +1336,8 @@ export default function CustomRoom({
               PLAYERS ({players.length}/12)
             </div>
             <div className="space-y-1">
-              {players.map((p) => (
+              {!players.length && <SkeletonRows rows={3} label="Loading players" />}
+            {players.map((p) => (
                 <div
                   key={p.id}
                   className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold ${

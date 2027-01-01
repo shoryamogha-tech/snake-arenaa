@@ -9,6 +9,8 @@ import { foodAhead } from "@/lib/game/eating";
 import { isSkilledBot, smartSteer } from "@/lib/game/botBrain";
 import { botLevel, botName } from "@/lib/game/botNames";
 import { isSafeSpawn } from "@/lib/game/spawnSafety";
+import { SkeletonRows } from "@/components/Skeleton";
+import { withTimeout } from "@/lib/resilience";
 import { MiniBoard, topRows, type BoardRow } from "@/components/MiniBoard";
 import { levelInfo } from "@/lib/levels";
 import { addLocalXp, matchXp, setServerXp } from "@/lib/levels";
@@ -404,6 +406,7 @@ const TOP_PLAYER_COLORS = ["#fbbf24", "#22d3ee", "#4ade80", "#c084fc", "#f87171"
 
 function Game() {
   const fetchRankings = useServerFn(getRankedLeaderboard);
+  const [rankingsLoading, setRankingsLoading] = useState(true);
   const fetchRankedProfile = useServerFn(getRankedProfile);
   const saveRankedResult = useServerFn(submitRankedResult);
   const syncCoins = useServerFn(syncRankedCoins);
@@ -562,7 +565,7 @@ function Game() {
     const playerKey = getRankedPlayerKey();
     playerKeyRef.current = playerKey;
     if (!playerKey) return;
-    Promise.all([fetchRankedProfile({ data: { playerKey } }), fetchRankings()])
+    withTimeout(Promise.all([fetchRankedProfile({ data: { playerKey } }), fetchRankings()]))
       .then(([profileResult, leaderboardResult]) => {
         const profile = profileResult.profile;
         if (profile) {
@@ -590,7 +593,8 @@ function Game() {
       level: levelInfo(p.xp).level,
         })));
       })
-      .catch(() => setRankStatus("OFFLINE PROGRESS"));
+      .catch(() => setRankStatus("OFFLINE PROGRESS"))
+      .finally(() => setRankingsLoading(false));
   }, []);
 
   // Send purchases and Custom Match earnings to the server while in the menus.
@@ -1742,7 +1746,7 @@ function Game() {
       {/* Settings modal (available always) */}
       {showSettings && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/60 p-4 backdrop-blur">
-          <div className="w-full max-w-sm rounded-3xl bg-gradient-to-b from-[#7fc94a] to-[#4fa347] p-6 shadow-2xl ring-4 ring-[#2b6b23]">
+          <div className="max-h-full w-full max-w-sm overflow-y-auto overscroll-contain rounded-3xl bg-gradient-to-b from-[#7fc94a] to-[#4fa347] p-6 shadow-2xl ring-4 ring-[#2b6b23]">
             <h2 className="mb-4 text-center text-2xl font-black text-white drop-shadow">SETTINGS</h2>
             <div className="space-y-4">
               <div>
@@ -2223,6 +2227,7 @@ function Game() {
               </div>
               {(() => {
                 const rows = topPlayers.slice(0, 10);
+                if (!rows.length && rankingsLoading) return <SkeletonRows rows={6} label="Loading rankings" />;
                 if (!rows.length) return <div className="px-2 py-4 text-center text-sm font-bold text-white">No ranked scores to show yet.</div>;
                 return rows.map((p, i) => {
                   const you = p.name === myRanked?.name && p.score === myRanked.best;
@@ -2306,7 +2311,7 @@ function Game() {
       {dead && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/85 p-4 backdrop-blur">
           <div
-            className="w-full max-w-sm rounded-3xl p-5 ring-1 ring-white/12"
+            className="max-h-full w-full max-w-sm overflow-y-auto overscroll-contain rounded-3xl p-5 ring-1 ring-white/12"
             style={{ background: "radial-gradient(120% 100% at 50% 0%, #2a1030 0%, #120b26 60%, #0a0719 100%)" }}
           >
             <h2
