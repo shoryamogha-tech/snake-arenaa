@@ -608,8 +608,19 @@ function Game() {
   const deathsRef = useRef(0);
   const lastAdRef = useRef(0);
   const adBusyRef = useRef(false);
-  const [bonus, setBonus] = useState<"" | "claimed" | "none">("");
-  useEffect(() => { if (dead) { deathsRef.current++; setBonus(""); } }, [dead]);
+  useEffect(() => { if (dead) deathsRef.current++; }, [dead]);
+  // Resume after death: the result is held back until the player gives up the match,
+  // so a resumed match is saved and rewarded only once.
+  const [reviveOffer, setReviveOffer] = useState(false);
+  const revivedRef = useRef(false);
+  const settleRef = useRef<null | (() => void)>(null);
+  const resumeRef = useRef<() => void>(() => {});
+  const settleHeld = () => { settleRef.current?.(); setReviveOffer(false); };
+  useEffect(() => {
+    const save = () => settleRef.current?.();
+    window.addEventListener("pagehide", save);
+    return () => window.removeEventListener("pagehide", save);
+  }, []);
   const afterAd = async (next: () => void) => {
     if (adBusyRef.current) return;
     adBusyRef.current = true;
@@ -620,13 +631,35 @@ function Game() {
     adBusyRef.current = false;
     next();
   };
-  const doubleCoins = async () => {
-    if (adBusyRef.current || bonus) return;
+  const [adCoinsAt, setAdCoinsAt] = useState(0);
+  const [adNote, setAdNote] = useState("");
+  useEffect(() => { setAdCoinsAt(Number(localStorage.getItem("slitherAdCoinsAt")) || 0); }, []);
+  const watchForCoins = async () => {
+    if (adBusyRef.current) return;
+    if (Date.now() - adCoinsAt < 180_000) { setAdNote("Next reward in a few minutes"); return; }
     adBusyRef.current = true;
     const earned = await showReward();
     adBusyRef.current = false;
-    if (earned) { adjustCoins(lastPayout); lastAdRef.current = Date.now(); }
-    setBonus(earned ? "claimed" : "none");
+    if (!earned) { setAdNote("No ad available right now"); return; }
+    adjustCoins(500);
+    lastAdRef.current = Date.now();
+    setAdCoinsAt(Date.now());
+    localStorage.setItem("slitherAdCoinsAt", String(Date.now()));
+    setAdNote("✓ 500 coins added");
+  };
+  useEffect(() => { setAdNote(""); }, [dead, showSkins]);
+  const watchToResume = async () => {
+    if (adBusyRef.current || !settleRef.current) return;
+    adBusyRef.current = true;
+    const earned = await showReward();
+    adBusyRef.current = false;
+    if (!earned) { setAdNote("No ad available right now"); return; }
+    revivedRef.current = true;
+    settleRef.current = null;
+    lastAdRef.current = Date.now();
+    setReviveOffer(false);
+    setDead(false);
+    resumeRef.current();
   };
 
   // Send purchases and Custom Match earnings to the server while in the menus.
@@ -890,6 +923,7 @@ function Game() {
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     const dropFood = (s: Snake) => {
+      if (s.isPlayer && hasAds() && !revivedRef.current) return;
       for (let i = 0; i < s.segments.length; i += 3) {
         const dropped: Food = {
           x: s.segments[i].x + rand(-8, 8),
@@ -1509,66 +1543,77 @@ function Game() {
       if (!st.player.alive) {
         const s = st.player.length - START_LEN;
         setScore(s);
-        const prev = loadStats();
-        const next: Stats = {
-          best: Math.max(prev.best, s),
-          longest: Math.max(prev.longest, st.player.length),
-          games: prev.games + 1,
-          mostKills: Math.max(prev.mostKills, defeatsRef.current),
-        };
-        try {
-          localStorage.setItem("slitherBest", String(next.best));
-          localStorage.setItem("slitherLongest", String(next.longest));
-          localStorage.setItem("slitherGames", String(next.games));
-          localStorage.setItem("slitherMostKills", String(next.mostKills));
-        } catch {
-          /* ignore */
-        }
-        setStats(next);
+        const kills = defeatsRef.current;
+        const length = st.player.length;
+        const settle = () => {
+          const prev = loadStats();
+          const next: Stats = {
+            best: Math.max(prev.best, s),
+            longest: Math.max(prev.longest, length),
+            games: prev.games + 1,
+            mostKills: Math.max(prev.mostKills, kills),
+          };
+          try {
+            localStorage.setItem("slitherBest", String(next.best));
+            localStorage.setItem("slitherLongest", String(next.longest));
+            localStorage.setItem("slitherGames", String(next.games));
+            localStorage.setItem("slitherMostKills", String(next.mostKills));
+          } catch {
+            /* ignore */
+          }
+          setStats(next);
 
-        const payout = matchPayout(s, defeatsRef.current);
-        addCoins(payout);
-        setLastPayout(payout);
+          const payout = matchPayout(s, kills);
+          addCoins(payout);
+          setLastPayout(payout);
 
-        const playerKey = playerKeyRef.current;
-        if (playerKey) {
-          const totalEarned = payout + defeatsRef.current * COINS_PER_KILL;
-          setRankStatus("SAVING RESULT");
-          inWalletOrder(() => saveRankedResult({
-            data: {
-              playerKey,
-              displayName: nickname.trim() || "Player",
-              // Food is worth fractions of a point; the server takes whole numbers only.
-              score: Math.floor(s),
-              length: Math.floor(st.player.length),
-              kills: defeatsRef.current,
-              coinsEarned: totalEarned,
-            },
-          })).then((result) => {
-            if (!result.ok) {
-              addPending(matchReward(s, defeatsRef.current));
-              addLocalXp(matchXp(s, defeatsRef.current));
-              setRankStatus("SAVE FAILED");
-              return;
-            }
-            setRankStatus("RANKED SAVED");
-            setXp(result.profile.xp);
-            setServerXp(result.profile.xp, true);
-            setMyRanked({ name: result.profile.display_name, best: result.profile.best_score });
-            writeServerCoins(result.profile.coins);
-            setStats({
-              best: result.profile.best_score,
-              longest: result.profile.longest_snake,
-              games: result.profile.games_played,
-              mostKills: result.profile.most_kills,
+          const playerKey = playerKeyRef.current;
+          if (playerKey) {
+            const totalEarned = payout + kills * COINS_PER_KILL;
+            setRankStatus("SAVING RESULT");
+            inWalletOrder(() => saveRankedResult({
+              data: {
+                playerKey,
+                displayName: nickname.trim() || "Player",
+                // Food is worth fractions of a point; the server takes whole numbers only.
+                score: Math.floor(s),
+                length: Math.floor(length),
+                kills: kills,
+                coinsEarned: totalEarned,
+              },
+            })).then((result) => {
+              if (!result.ok) {
+                addPending(matchReward(s, kills));
+                addLocalXp(matchXp(s, kills));
+                setRankStatus("SAVE FAILED");
+                return;
+              }
+              setRankStatus("RANKED SAVED");
+              setXp(result.profile.xp);
+              setServerXp(result.profile.xp, true);
+              setMyRanked({ name: result.profile.display_name, best: result.profile.best_score });
+              writeServerCoins(result.profile.coins);
+              setStats({
+                best: result.profile.best_score,
+                longest: result.profile.longest_snake,
+                games: result.profile.games_played,
+                mostKills: result.profile.most_kills,
+              });
+              refreshRankings().catch(() => undefined);
+            }).catch(() => {
+              addPending(matchReward(s, kills));
+                addLocalXp(matchXp(s, kills));
+              setRankStatus("OFFLINE PROGRESS");
             });
-            refreshRankings().catch(() => undefined);
-          }).catch(() => {
-            addPending(matchReward(s, defeatsRef.current));
-              addLocalXp(matchXp(s, defeatsRef.current));
-            setRankStatus("OFFLINE PROGRESS");
-          });
-        }
+          }
+        };
+        if (hasAds() && !revivedRef.current) {
+          settleRef.current = () => { settleRef.current = null; settle(); };
+          const old = loadStats();
+          setStats({ ...old, best: Math.max(old.best, s) });
+          setLastPayout(matchPayout(s, kills));
+          setReviveOffer(true);
+        } else settle();
 
         // Duck gameplay audio while the death screen is up.
         duckRef.current = 0.25;
@@ -1580,6 +1625,31 @@ function Game() {
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
+    resumeRef.current = () => {
+      const st = stateRef.current;
+      const head = st?.player.segments[0];
+      if (!st || !head) return;
+      const player = st.player;
+      const inward = Math.atan2(cyWorld - head.y, cxWorld - head.x);
+      const over = Math.hypot(head.x - cxWorld, head.y - cyWorld) - (arenaR - 500);
+      if (over > 0) {
+        player.segments = player.segments.map((p) => ({ x: p.x + Math.cos(inward) * over, y: p.y + Math.sin(inward) * over }));
+        player.angle = player.targetAngle = inward;
+      }
+      // Move close rivals away (they respawn elsewhere) and give a short shield.
+      const at = player.segments[0]!;
+      for (const enemy of st.enemies) {
+        if (enemy.segments.some((p) => Math.hypot(p.x - at.x, p.y - at.y) < 700)) enemy.alive = false;
+      }
+      player.alive = true;
+      player.powers = { shield: 5000 };
+      st.mouse = null;
+      stickRef.current?.reset();
+      duckRef.current = 1;
+      accumulator = 0;
+      last = performance.now();
+      raf = requestAnimationFrame(loop);
+    };
 
     return () => {
       cancelAnimationFrame(raf);
@@ -1609,6 +1679,8 @@ function Game() {
 
 
   const restart = () => {
+    settleHeld();
+    revivedRef.current = false;
     setDead(false);
     setStarted(false);
     setActivePowers({});
@@ -1620,6 +1692,8 @@ function Game() {
     setTimeout(() => setStarted(true), 50);
   };
   const startGame = () => {
+    settleHeld();
+    revivedRef.current = false;
     setShowOnline(false);
     setDefeats(0);
     defeatsRef.current = 0;
@@ -1923,6 +1997,11 @@ function Game() {
             </div>
           )}
 
+          {hasAds() && (
+            <button type="button" className="reward-button mb-2" onClick={() => void watchForCoins()}>
+              {adNote || "🎬 Watch ad: +500 coins"}
+            </button>
+          )}
           {/* wallet */}
           <div className="mb-3 flex items-center justify-center gap-2 rounded-full bg-black/35 px-4 py-2 text-sm font-black text-yellow-300 ring-2 ring-white/20">
             🪙 {coins} COINS
@@ -2402,9 +2481,14 @@ function Game() {
               <span className="text-lg font-black text-yellow-300">+{lastPayout}</span>
               <span className="text-[12px] font-black tracking-wide text-yellow-200">5× SCORE BONUS</span>
             </div>
-            {hasAds() && lastPayout > 0 && (
-              <button type="button" className="reward-button" disabled={bonus !== ""} onClick={() => void doubleCoins()}>
-                {bonus === "claimed" ? `✓ +${lastPayout} coins added` : bonus === "none" ? "No ad available right now" : `🎬 Watch an ad: +${lastPayout} coins`}
+            {reviveOffer && (
+              <button type="button" className="reward-button revive" onClick={() => void watchToResume()}>
+                🎬 Watch ad to resume where you died
+              </button>
+            )}
+            {hasAds() && (
+              <button type="button" className="reward-button" onClick={() => void watchForCoins()}>
+                {adNote || "🎬 Watch ad: +500 coins"}
               </button>
             )}
 
@@ -2429,13 +2513,13 @@ function Game() {
               🔄 PLAY AGAIN
             </button>
             <button
-              onClick={() => void afterAd(() => { setDead(false); setStarted(false); })}
+              onClick={() => void afterAd(() => { settleHeld(); setDead(false); setStarted(false); })}
               className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-sky-500 to-blue-700 py-2.5 font-black text-white ring-1 ring-sky-200/40 active:translate-y-0.5"
             >
               🏠 HOME
             </button>
             <button
-              onClick={() => { setDead(false); setStarted(false); setShowLeaderboard(true); }}
+              onClick={() => { settleHeld(); setDead(false); setStarted(false); setShowLeaderboard(true); }}
               className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-white/8 py-2.5 font-black text-white/85 ring-1 ring-white/15 active:translate-y-0.5"
             >
               🏆 LEADERBOARD
