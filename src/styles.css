@@ -651,3 +651,5 @@ button { -webkit-tap-highlight-color: transparent; }
 .cosmetic-theme-item .truncate { white-space: normal; line-height: 1.2; }
 /* The offline portal build has no server, so server-only entries are hidden. */
 .offline-only .portrait-play-button.online, .offline-only .portrait-play-button.custom, .offline-only .portrait-best, .offline-only .portrait-server { display: none !important; }
+.reward-button { display: block; width: 100%; margin-top: 10px; padding: 10px; border-radius: 999px; font-weight: 900; color: #fff; background: linear-gradient(180deg, #34d399, #059669); }
+.reward-button:disabled { opacity: 0.7; }

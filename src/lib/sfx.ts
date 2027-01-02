@@ -27,8 +27,8 @@ let lastKillTone = -Infinity;
 export function setAdAudioMuted(muted: boolean) {
   adAudioMuted = muted;
   if (ctxRef) {
-    if (muted) void ctxRef.suspend().catch(() => undefined);
-    else void ctxRef.resume().catch(() => undefined);
+    if (muted) void ctxRef.suspend?.()?.catch(() => undefined);
+    else void ctxRef.resume?.()?.catch(() => undefined);
   }
 }
 

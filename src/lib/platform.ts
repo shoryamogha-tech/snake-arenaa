@@ -17,6 +17,8 @@ export function detectPlatform(search: string, host: string, referrer: string): 
   return "other";
 }
 
+import { crazyGamesAds, pokiAds, registerAds } from "./ads";
+
 type Hooks = { loaded: () => void; start: () => void; stop: () => void };
 let hooks: Hooks | null = null;
 let playing = false, wanted = false;
@@ -53,11 +55,13 @@ export async function initPlatform() {
     if (platform === "poki") {
       // Poki asks games to continue even if init fails (for example with an ad blocker).
       await w.PokiSDK.init().catch(() => undefined);
+      registerAds(pokiAds(w.PokiSDK));
       hooks = { loaded: () => w.PokiSDK.gameLoadingFinished(), start: () => w.PokiSDK.gameplayStart(), stop: () => w.PokiSDK.gameplayStop() };
     } else {
       const sdk = w.CrazyGames.SDK;
       await sdk.init();
       sdk.game.loadingStart();
+      registerAds(crazyGamesAds(sdk));
       hooks = { loaded: () => sdk.game.loadingStop(), start: () => sdk.game.gameplayStart(), stop: () => sdk.game.gameplayStop() };
     }
     hooks.loaded();

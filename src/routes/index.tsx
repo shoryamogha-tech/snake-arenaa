@@ -7,6 +7,7 @@ import { drawSnakeModel } from "@/lib/game/renderSnake";
 import { createArenaFx } from "@/lib/game/arenaFx";
 import { foodAhead } from "@/lib/game/eating";
 import { botMind, casualSteer, isSkilledBot, smartSteer } from "@/lib/game/botBrain";
+import { hasAds, initOwnAds, showInterstitial, showReward } from "@/lib/ads";
 import { isPortalBuild, setPlaying } from "@/lib/platform";
 import { FirstMatchHint } from "@/components/FirstMatchHint";
 import { botLevel, botName } from "@/lib/game/botNames";
@@ -601,6 +602,32 @@ function Game() {
   }, []);
 
   useEffect(() => setPlaying(started && !dead), [started, dead]);
+  useEffect(() => { void initOwnAds(); }, []);
+
+  // Ads appear only after a match: never during play, and not after the very first one.
+  const deathsRef = useRef(0);
+  const lastAdRef = useRef(0);
+  const adBusyRef = useRef(false);
+  const [bonus, setBonus] = useState<"" | "claimed" | "none">("");
+  useEffect(() => { if (dead) { deathsRef.current++; setBonus(""); } }, [dead]);
+  const afterAd = async (next: () => void) => {
+    if (adBusyRef.current) return;
+    adBusyRef.current = true;
+    if (hasAds() && deathsRef.current > 1 && Date.now() - lastAdRef.current > 90_000) {
+      await showInterstitial();
+      lastAdRef.current = Date.now();
+    }
+    adBusyRef.current = false;
+    next();
+  };
+  const doubleCoins = async () => {
+    if (adBusyRef.current || bonus) return;
+    adBusyRef.current = true;
+    const earned = await showReward();
+    adBusyRef.current = false;
+    if (earned) { adjustCoins(lastPayout); lastAdRef.current = Date.now(); }
+    setBonus(earned ? "claimed" : "none");
+  };
 
   // Send purchases and Custom Match earnings to the server while in the menus.
   useEffect(() => {
@@ -2375,6 +2402,11 @@ function Game() {
               <span className="text-lg font-black text-yellow-300">+{lastPayout}</span>
               <span className="text-[12px] font-black tracking-wide text-yellow-200">5× SCORE BONUS</span>
             </div>
+            {hasAds() && lastPayout > 0 && (
+              <button type="button" className="reward-button" disabled={bonus !== ""} onClick={() => void doubleCoins()}>
+                {bonus === "claimed" ? `✓ +${lastPayout} coins added` : bonus === "none" ? "No ad available right now" : `🎬 Watch an ad: +${lastPayout} coins`}
+              </button>
+            )}
 
             <div className="mt-4 divide-y divide-white/10 rounded-2xl bg-white/5 px-3 ring-1 ring-white/10">
               {[
@@ -2391,13 +2423,13 @@ function Game() {
             </div>
 
             <button
-              onClick={restart}
+              onClick={() => void afterAd(restart)}
               className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-400 to-orange-500 py-2.5 font-black text-white ring-1 ring-amber-200/50 active:translate-y-0.5"
             >
               🔄 PLAY AGAIN
             </button>
             <button
-              onClick={() => { setDead(false); setStarted(false); }}
+              onClick={() => void afterAd(() => { setDead(false); setStarted(false); })}
               className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-sky-500 to-blue-700 py-2.5 font-black text-white ring-1 ring-sky-200/40 active:translate-y-0.5"
             >
               🏠 HOME
