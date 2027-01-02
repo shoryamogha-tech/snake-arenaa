@@ -630,3 +630,24 @@ button { -webkit-tap-highlight-color: transparent; }
   .portrait-player-area { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; }
   .portrait-player-area .level-bar { margin: 0; }
 }
+
+/* Glossy, crisp shop cards. */
+.cosmetic-skin-item, .cosmetic-theme-item, .effects-item, .cosmetic-avatar-item { isolation: isolate; border-width: 2px; border-color: rgba(255,255,255,0.22); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 10px rgba(0,0,0,0.35); }
+.cosmetic-skin-item::before, .cosmetic-theme-item::before, .effects-item::before, .cosmetic-avatar-item::before { content: ""; position: absolute; inset: 0 0 55% 0; border-radius: inherit; background: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0.02)); pointer-events: none; }
+.cosmetic-theme-item::after { text-shadow: 0 1px 2px #000; }
+.cosmetic-theme-item .cosmetic-preview { filter: saturate(1.35) brightness(1.12) drop-shadow(0 3px 4px rgba(0,0,0,0.45)); }
+.cosmetic-theme-item { background-image: linear-gradient(135deg, rgba(255,255,255,0.16) 0%, transparent 40%, transparent 60%, rgba(255,255,255,0.08) 100%); }
+.cosmetic-preview { image-rendering: auto; }
+.buy-overlay { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-start; justify-content: center; padding: max(16px, env(safe-area-inset-top)) 16px 16px; background: rgba(0,0,0,0.75); overflow-y: auto; }
+.buy-card { width: min(100%, 380px); padding: 16px; border-radius: 20px; text-align: center; color: #fff; background: linear-gradient(160deg, #23405c, #0b1726); border: 2px solid #fde047; box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 16px 40px rgba(0,0,0,0.6); }
+.buy-preview canvas { width: 100%; height: auto; }
+.buy-card h3 { font-size: 20px; font-weight: 900; }
+.buy-short { color: #fca5a5; font-weight: 800; }
+.buy-actions { display: flex; gap: 10px; margin-top: 12px; }
+.buy-actions button { flex: 1; padding: 12px; border-radius: 999px; font-weight: 900; background: rgba(255,255,255,0.16); }
+.buy-actions .buy-yes { background: linear-gradient(180deg, #fde047, #f59e0b); color: #1f1300; }
+.buy-actions .buy-yes:disabled { opacity: 0.45; }
+.first-hint { position: absolute; left: 50%; top: 24%; z-index: 25; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 10px 14px; border-radius: 14px; background: rgba(0,0,0,0.7); color: #fff; font-size: 14px; line-height: 1.6; text-align: center; pointer-events: none; }
+.cosmetic-theme-item .truncate { white-space: normal; line-height: 1.2; }
+/* The offline portal build has no server, so server-only entries are hidden. */
+.offline-only .portrait-play-button.online, .offline-only .portrait-play-button.custom, .offline-only .portrait-best, .offline-only .portrait-server { display: none !important; }

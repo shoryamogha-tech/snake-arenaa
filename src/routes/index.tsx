@@ -6,7 +6,9 @@ import { liveServerUrl, shouldStartPractice, wakeLiveServer } from "@/lib/game/l
 import { drawSnakeModel } from "@/lib/game/renderSnake";
 import { createArenaFx } from "@/lib/game/arenaFx";
 import { foodAhead } from "@/lib/game/eating";
-import { isSkilledBot, smartSteer } from "@/lib/game/botBrain";
+import { botMind, casualSteer, isSkilledBot, smartSteer } from "@/lib/game/botBrain";
+import { isPortalBuild, setPlaying } from "@/lib/platform";
+import { FirstMatchHint } from "@/components/FirstMatchHint";
 import { botLevel, botName } from "@/lib/game/botNames";
 import { isSafeSpawn } from "@/lib/game/spawnSafety";
 import { SkeletonRows } from "@/components/Skeleton";
@@ -423,6 +425,7 @@ function Game() {
   const [dead, setDead] = useState(false);
   const [started, setStarted] = useState(false);
   const [showSkins, setShowSkins] = useState(false);
+  const [purchase, setPurchase] = useState<null | { label: string; colors: [string, string]; avatar?: string; effect?: string; cost: number; buy: () => void }>(null);
   const [skinsTab, setSkinsTab] = useState<"THEMES" | "SKINS" | "EFFECTS" | "AVATARS">("SKINS");
   const [showSettings, setShowSettings] = useState(false);
   const [nickname, setNickname] = useState<string>(() => {
@@ -596,6 +599,8 @@ function Game() {
       .catch(() => setRankStatus("OFFLINE PROGRESS"))
       .finally(() => setRankingsLoading(false));
   }, []);
+
+  useEffect(() => setPlaying(started && !dead), [started, dead]);
 
   // Send purchases and Custom Match earnings to the server while in the menus.
   useEffect(() => {
@@ -969,6 +974,15 @@ function Game() {
         return;
       }
 
+      if (!s.skilled) {
+        const heading = casualSteer(
+          { x: head.x, y: head.y, angle: s.angle },
+          bodyIndex.nearby(head.x, head.y, 170).filter((hit) => hit.value.snake !== s && hit.value.snake.alive),
+          player.alive && !player.powers.shield ? { ...player.segments[0]!, angle: player.angle } : null,
+          botMind(s.name ?? "", performance.now()),
+        );
+        if (heading !== null) { s.targetAngle = heading; s.boosting = false; return; }
+      }
       if (s.skilled) {
         const choice = smartSteer({
           x: head.x, y: head.y, angle: s.angle, length: s.length, centre: { x: cxWorld, y: cyWorld }, radius: arenaR,
@@ -1601,7 +1615,10 @@ function Game() {
   });
   const isOwned = (kind: string, id: string, index: number) =>
     index === 0 || owned.includes(itemKey(kind, id));
-  const tryUnlock = (kind: string, id: string, index: number, total: number, select: () => void) => {
+  const tryUnlock = (
+    kind: string, id: string, index: number, total: number, select: () => void,
+    look: { label: string; colors: [string, string]; avatar?: string; effect?: string },
+  ) => {
     // Read storage, not React state, so a fast double tap cannot charge twice.
     const ownedNow = readOwned();
     const balance = readCoins();
@@ -1610,11 +1627,14 @@ function Game() {
       return;
     }
     const cost = priceFor(index, total, itemKey(kind, id));
-    if (balance < cost) {
-      setShopMsg(`Need ${cost - balance} more coins 🪙`);
-      setTimeout(() => setShopMsg(""), 2000);
-      return;
-    }
+    // Nothing is charged until the player confirms.
+    setPurchase({ ...look, cost, buy: () => buyItem(kind, id, cost, select) });
+  };
+
+  const buyItem = (kind: string, id: string, cost: number, select: () => void) => {
+    const ownedNow = readOwned();
+    if (ownedNow.includes(itemKey(kind, id))) { select(); return; }
+    if (readCoins() < cost) return;
     adjustCoins(-cost);
     const next = [...ownedNow, itemKey(kind, id)];
     setOwned(next);
@@ -1646,6 +1666,7 @@ function Game() {
 
       {started && !dead && (
         <>
+          <FirstMatchHint />
           <MiniBoard title="THIS MATCH" note="AI PRACTICE" rows={matchBoard} />
 
           {/* Live join feed — persistent world feel */}
@@ -1778,6 +1799,7 @@ function Game() {
                     try { localStorage.setItem("slitherKillSound", e.target.checked ? "on" : "off"); } catch { /* ignore */ }
                   }} />
               </label>
+              <a className="text-center text-sm font-bold text-white underline" href={isPortalBuild ? "privacy.html" : "/privacy.html"} target="_blank" rel="noreferrer">Privacy policy</a>
               <div>
                 <div className="mb-1 flex justify-between text-sm font-bold text-white">
                   <span>🎵 Music</span><span>{musicVol}%</span>
@@ -1854,6 +1876,26 @@ function Game() {
             })}
           </div>
 
+          {purchase && (
+            <div className="buy-overlay" role="dialog" aria-modal="true" aria-label={`Buy ${purchase.label}`} onClick={() => setPurchase(null)}>
+              <div className="buy-card" onClick={(e) => e.stopPropagation()}>
+                <div className="buy-preview">
+                  <CosmeticPreview colors={purchase.colors} label={purchase.label} selected avatar={purchase.avatar ?? ""} effect={purchase.effect ?? "none"} />
+                </div>
+                <h3>{purchase.label}</h3>
+                <p>Price {purchase.cost} 🪙 · You have {coins} 🪙</p>
+                {coins < purchase.cost && <p className="buy-short">Need {purchase.cost - coins} more coins</p>}
+                <div className="buy-actions">
+                  <button type="button" onClick={() => setPurchase(null)}>Cancel</button>
+                  <button type="button" className="buy-yes" disabled={coins < purchase.cost}
+                    onClick={() => { purchase.buy(); setPurchase(null); }}>
+                    Buy for {purchase.cost}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* wallet */}
           <div className="mb-3 flex items-center justify-center gap-2 rounded-full bg-black/35 px-4 py-2 text-sm font-black text-yellow-300 ring-2 ring-white/20">
             🪙 {coins} COINS
@@ -1883,7 +1925,7 @@ function Game() {
                             localStorage.setItem("slitherSkin", s.id);
                             localStorage.setItem("slitherTheme", "skin");
                           } catch { /* ignore */ }
-                        })
+                        }, { label: s.name, colors: s.colors })
                       }
                       className="cosmetic-skin-item" aria-pressed={selected}
                     >
@@ -1944,7 +1986,7 @@ function Game() {
                         tryUnlock("avatar", a.id, idx, AVATARS.length, () => {
                           setAvatarId(a.id);
                           try { localStorage.setItem("slitherAvatar", a.id); } catch { /* ignore */ }
-                        })
+                        }, { label: a.label, colors: resolveColors(themeId, skinId), avatar: a.emoji })
                       }
                       className="cosmetic-avatar-item"
                       aria-pressed={selected}
@@ -1994,7 +2036,7 @@ function Game() {
                         tryUnlock("theme", t.id, idx, THEMES.length, () => {
                           setThemeId(t.id);
                           try { localStorage.setItem("slitherTheme", t.id); } catch { /* ignore */ }
-                        })
+                        }, { label: t.name, colors: t.colors })
                       }
                       className="cosmetic-theme-item" aria-pressed={selected}
                     >
@@ -2043,7 +2085,7 @@ function Game() {
                         tryUnlock("effect", e.id, idx, EFFECTS.length, () => {
                           setEffectId(e.id);
                           try { localStorage.setItem("slitherEffect", e.id); } catch { /* ignore */ }
-                        })
+                        }, { label: e.label, colors: resolveColors(themeId, skinId), effect: e.id })
                       }
                       className="effects-item"
                       aria-pressed={selected}
@@ -2119,7 +2161,7 @@ function Game() {
                 <span aria-hidden="true">🎮</span><strong>PLAY ONLINE</strong>
               </Button>
               <Button className="portrait-play-button offline" onClick={startGame}>
-                <span aria-hidden="true">🎮</span><strong>PLAY OFFLINE</strong>
+                <span aria-hidden="true">🎮</span><strong>{isPortalBuild ? "PLAY" : "PLAY OFFLINE"}</strong>
               </Button>
               <Button className="portrait-play-button custom" onClick={() => setShowCustom(true)}>
                 <span aria-hidden="true">⚙</span><strong>CUSTOM MATCH</strong>

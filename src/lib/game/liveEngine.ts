@@ -3,7 +3,7 @@ import { snakeRadius } from "./renderSnake";
 import { LIVE_RULES, liveBotCount, liveBotIsSmart, liveBotStartLength, normalizeAngle, turnTowards, type Difficulty, type LiveFood, type LivePose, type LivePower, type LiveSnake, type LiveSnapshot, type Point } from "./liveProtocol";
 import { SpatialGrid } from "./spatialGrid";
 import { botScale, botTraits } from "./arenaRules";
-import { isSkilledBot, smartSteer } from "./botBrain";
+import { botMind, casualSteer, isSkilledBot, smartSteer } from "./botBrain";
 import { botLevel, botName } from "./botNames";
 import { isSafeSpawn } from "./spawnSafety";
 
@@ -143,6 +143,14 @@ export class LiveWorld {
       brain.boost = choice.boost;
       brain.nextThink = Math.min(brain.nextThink, this.time + 0.1);
       return;
+    }
+    if (!brain.skilled) {
+      const mind = botMind(s.id, this.time * 1000);
+      // Alert spells need quick reactions; otherwise the slow default timing applies.
+      if (mind.attentive || mind.bold) brain.nextThink = Math.min(brain.nextThink, this.time + 0.25);
+      const human = [...this.snakes.values()].find((o) => !o.bot && o.alive && o.shield <= 0 && Math.hypot(o.x - s.x, o.y - s.y) < 420);
+      const heading = casualSteer(s, bodyGrid.nearby(s.x, s.y, 170).filter((hit) => hit.value.id !== s.id), human ?? null, mind);
+      if (heading !== null) { brain.heading = heading; brain.boost = false; return; }
     }
     if (brain.veryEasy) {
       if (best === Infinity) { vx = Math.cos(s.angle + (this.random() - .5) * 1.5); vy = Math.sin(s.angle + (this.random() - .5) * 1.5); }

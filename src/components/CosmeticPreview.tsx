@@ -12,7 +12,12 @@ export function CosmeticPreview({ colors, label, selected = false, avatar = "", 
     if (!canvas || !ctx) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
+    // Draw at the screen's real resolution so the preview stays sharp.
+    const sharp = Math.min(window.devicePixelRatio || 1, 3) * 2;
+    canvas.width = 240 * sharp;
+    canvas.height = 100 * sharp;
     const paint = (time = 0) => {
+      ctx.setTransform(sharp, 0, 0, sharp, 0, 0);
       ctx.clearRect(0, 0, 240, 100);
       const phase = selected && !reduced ? time / 900 : 0;
       const baseline = avatar ? 66 : 50;

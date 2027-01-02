@@ -42,3 +42,14 @@ test("online arena is doubled and its bots spawn safely with names and levels", 
   expect(new Set(bots.map((b) => b.name)).size).toBe(bots.length);
   expect(bots.every((b) => (b.level ?? 0) >= 1 && !/bot/i.test(b.name))).toBe(true);
 });
+
+test("ordinary bots dodge only when attentive and attack only when bold", async () => {
+  const { botMind, casualSteer } = await import("../src/lib/game/botBrain");
+  const me = { x: 0, y: 0, angle: 0 }, player = { x: 0, y: 300, angle: 0 };
+  expect(casualSteer(me, [{ x: 80, y: 5 }], null, { attentive: true, bold: false })).toBe(-1.4);
+  expect(casualSteer(me, [{ x: 80, y: 5 }], null, { attentive: false, bold: false })).toBeNull();
+  expect(casualSteer(me, [], player, { attentive: false, bold: true })).toBeGreaterThan(1);
+  const minds = Array.from({ length: 400 }, (_, i) => botMind(`bot-${i}`, 0));
+  expect(minds.filter((m) => m.attentive).length).toBeGreaterThan(140);
+  expect(minds.filter((m) => m.bold).length).toBeLessThan(140);
+});

@@ -52,7 +52,7 @@ describe("public live arena bot fill", () => {
     world.step();
     const easy = [...world.brains.values()].filter(brain => brain.veryEasy);
     expect(easy).toHaveLength(21);
-    expect(easy.every(brain => !brain.boost && brain.nextThink > world.time + .7)).toBe(true);
+    expect(easy.every(brain => !brain.boost && brain.nextThink > world.time + .2)).toBe(true); // alert spells react sooner
     expect([...world.brains.values()].filter(brain => !brain.veryEasy)).toHaveLength(3);
   });
 

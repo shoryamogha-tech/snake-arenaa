@@ -55,3 +55,37 @@ export function smartSteer(view: BotView) {
   }
   return { angle: best, boost: Boolean(target) && nearest < 320 && bestDanger === 0 && view.length > 60 };
 }
+
+/*
+ * A light touch of "human" play for ordinary bots: attention and boldness come and
+ * go in short spells, so they sometimes dodge or attack and often simply miss.
+ */
+const chance = (text: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 1000) / 1000;
+};
+export const botMind = (id: string, timeMs: number) => ({
+  attentive: chance(`${id}:a:${Math.floor(timeMs / 1300)}`) < 0.5,
+  bold: chance(`${id}:nerve`) < 0.4 && chance(`${id}:b:${Math.floor(timeMs / 4000)}`) < 0.6,
+});
+
+/** Returns a new heading, or null to let the bot carry on as before. */
+export function casualSteer(
+  me: { x: number; y: number; angle: number }, bodies: Iterable<{ x: number; y: number }>,
+  player: { x: number; y: number; angle: number } | null, mind: ReturnType<typeof botMind>,
+) {
+  if (mind.attentive) {
+    const cos = Math.cos(me.angle), sin = Math.sin(me.angle);
+    for (const point of bodies) {
+      const dx = point.x - me.x, dy = point.y - me.y;
+      const along = dx * cos + dy * sin, side = dy * cos - dx * sin;
+      if (along > 0 && along < 150 && Math.abs(side) < 45) return me.angle + (side > 0 ? -1.4 : 1.4);
+    }
+  }
+  if (mind.bold && player && Math.hypot(player.x - me.x, player.y - me.y) < 420) {
+    // Head for the spot just in front of the player, to cut them off.
+    return Math.atan2(player.y + Math.sin(player.angle) * 90 - me.y, player.x + Math.cos(player.angle) * 90 - me.x);
+  }
+  return null;
+}
